@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.4.1";
+  const VERSION = "2.4.2";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -535,16 +535,18 @@
     // round controls, the way car apps do it
     const ctrl = (act, ic, label, sub, tone, extra = "") => `<button class="ctrl ${tone}" data-act="${act}" ${extra}><span class="c-ic">${icon(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
     const ctrls = [
-      has("ACCESS") ? ctrl(locked === false ? "lock" : "unlock", locked === false ? "unlock" : "lock", locked == null ? "Lock" : locked ? "Locked" : "Unlocked", locked === false ? "Tap to lock" : "Tap to unlock", locked === false ? "warn" : "") : "",
+      has("ACCESS") ? ctrl(locked === false ? "lock" : "unlock", locked === false ? "unlock" : "lock", locked == null ? "Lock" : locked ? "Locked" : "Unlocked", locked === false ? "Tap to lock" : "Tap to unlock", locked === false ? "warn" : locked ? "safe" : "") : "",
       cl ? ctrl(climateOn ? "ac_stop" : "ac_start", "fan", climateOn ? "Climate on" : "Climate", climateOn ? "Tap to stop" : `${S.temp.toFixed(1)} °C`, climateOn ? "on" : "") : "",
       d.charging ? ctrl(charging ? "charge_stop" : "charge_start", "bolt", charging ? "Charging" : "Charge", charging ? "Tap to stop" : plugged ? "Tap to start" : "Unplugged", charging ? "on" : "", !plugged && !charging ? "disabled" : "") : "",
       has("HONK_AND_FLASH") ? ctrl("honk_flash", "horn", "Honk", "and flash", "") : "",
       X() && !has("HONK_AND_FLASH") ? ctrl("wakeup", "wake", "Wake", "fresh data", "") : "",
     ].filter(Boolean);
     const target = ch.targetPct ?? null;
+    // battery health colours: green from 50%, amber from 20%, red below
+    const lvl = pct == null ? "" : pct >= 50 ? "lv-ok" : pct >= 20 ? "lv-mid" : "lv-low";
 
     view.innerHTML = `
-      <section class="hero2 full ${charging ? "charging" : ""}">
+      <section class="hero2 full ${charging ? "charging" : ""} ${lvl}">
         <div class="hero-img">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
         <div class="hero-top">
           ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}

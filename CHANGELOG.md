@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.2] – 2026-12-11
+
+### Changed
+- **Battery in health colours.** The percentage and the battery bar are green from 50%, amber from 20% and red below. While charging, the bar flows in the same colour.
+- **Lock state in colour.** The lock control is green with a green padlock when the car is locked, and amber when it's unlocked.
+
+### Fixed
+- **Content showed through the header, the charging sub-tabs and the tab bar.** All three are solid now, the status-bar area above the header is covered, and the page fades out before it reaches the floating tab bar.
+
 ## [2.4.1] – 2026-12-11
 
 ### Changed
@@ -343,6 +352,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.4.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.1...v2.4.2
 [2.4.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.2.0...v2.3.0

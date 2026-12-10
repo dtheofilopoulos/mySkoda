@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.4.2";
+  const VERSION = "2.5.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -43,7 +43,7 @@
     async req(path, opts = {}) {
       if (path !== "/api/login") await this.fresh();
       let res;
-      const slow = setTimeout(() => toast("Waking up the bridge…"), 4000);
+      const slow = setTimeout(() => toast("Connecting…"), 4000);
       try {
         res = await fetch(this.url + path, {
           ...opts,
@@ -51,7 +51,7 @@
             ...(settings.apiKey ? { "X-Api-Key": settings.apiKey } : {}), "Content-Type": "application/json", ...(opts.headers || {}) },
         });
       } catch (e) {
-        throw new Error("Can't reach the bridge at " + this.url);
+        throw Object.assign(new Error("Can't connect right now. Check your internet connection."), { offline: true });
       } finally { clearTimeout(slow); }
       const at = res.headers.get("X-Access-Token"), rt = res.headers.get("X-Refresh-Token");
       if (at) settings.access = at;
@@ -235,7 +235,7 @@
       if (force && errs.length) toast("Some data unavailable: " + errs.join(", "), "");
     } catch (e) {
       if (e.handled) return;
-      if (S.data && /reach the bridge/.test(e.message)) { S.offline = true; render(); toast("Offline: showing the last known status", "bad"); return; }
+      if (S.data && (e.offline || /connect right now/.test(e.message))) { S.offline = true; render(); toast("Offline: showing the last known status", "bad"); return; }
       toast(e.message, "bad");
       if (!S.data) view.innerHTML = `<div class="card full empty">${icon("warn")}<div>${esc(e.message)}</div><br><button class="btn" data-act="settings">Open settings</button></div>`;
     } finally { S.loading = false; spin(false); }
@@ -670,7 +670,7 @@
         <div class="row"><span class="lbl">${icon("flame")}Driver's seat heating</span>${toggle("seat_left", !!c.seatLeft)}</div>
         <div class="row"><span class="lbl">${icon("flame")}Passenger seat heating</span>${toggle("seat_right", !!c.seatRight)}</div>` : ""}
         ${c.acAtUnlock != null ? `<div class="row"><span class="lbl">${icon("unlock")}Start climate when unlocked</span>${X() ? toggle("ac_at_unlock", !!c.acAtUnlock) : `<span class="chip ${c.acAtUnlock ? "" : "off"}">${c.acAtUnlock ? "On" : "Off"}</span>`}</div>` : ""}
-        ${c.withoutExternalPower != null ? `<div class="row"><span class="lbl">${icon("bolt")}<div><div>Run on battery</div><div class="muted small">Off: only while plugged in</div></div></span>${X() ? toggle("ac_without_external_power", !!c.withoutExternalPower) : `<span class="chip ${c.withoutExternalPower ? "" : "off"}">${c.withoutExternalPower ? "On" : "Off"}</span>`}</div>` : ""}
+        ${c.withoutExternalPower != null ? `<div class="row"><span class="lbl">${icon("bolt")}Run on battery</span>${X() ? toggle("ac_without_external_power", !!c.withoutExternalPower) : `<span class="chip ${c.withoutExternalPower ? "" : "off"}">${c.withoutExternalPower ? "On" : "Off"}</span>`}</div>` : ""}
       </div>
       ${X() && (c.camping != null || has("CAMPING_MODE") && caps().length) ? `<div class="card">
         <h3>Camping mode</h3>
@@ -710,8 +710,8 @@
           <div class="inner"><b>${num(soc)}%</b><span>${num(c.rangeKm)} km</span></div>
         </div>
         <span class="state-pill ${charging ? "on" : ""}">${icon("bolt")}${nice(c.state || "Unknown")}${charging && c.powerKw ? ` · ${num(c.powerKw, 1)} kW` : ""}</span>
-        ${charging ? `<p class="muted small">${[c.fullAt ? `${num(c.targetPct)}% at ${hhmmOf(c.fullAt)}` : c.minutesToFull != null ? `${num(c.targetPct)}% in ${minutes(c.minutesToFull)}` : null,
-            c.minutesToFull != null && c.fullAt ? minutes(c.minutesToFull) + " to go" : null, c.rateKmh ? `+${num(c.rateKmh)} km per hour` : null].filter(Boolean).join(" · ")}</p>` : "<br>"}
+        ${charging ? `<div class="chips center-chips">${[c.fullAt ? `${num(c.targetPct)}% at ${hhmmOf(c.fullAt)}` : null,
+            c.minutesToFull != null ? `${minutes(c.minutesToFull)} left` : null, c.rateKmh ? `+${num(c.rateKmh)} km/h` : null].filter(Boolean).map((t) => `<span class="chip off">${esc(t)}</span>`).join("")}</div>` : ""}
         ${c.errorReason && c.errorReason !== "OFF" ? `<p class="notice">${esc(nice(c.errorReason))}</p>` : ""}
         <div class="actions" style="margin-top:6px">
           ${charging ? `<button class="btn danger block" data-act="charge_stop">Stop charging</button>` : `<button class="btn ok block" data-act="charge_start">Start charging</button>`}
@@ -720,12 +720,12 @@
       <div class="card">
         <h3>Charge limit</h3>
         <div class="seg">${limits.map((l) => `<button class="${c.targetPct === l ? "on" : ""}" data-limit="${l}">${l}</button>`).join("")}</div>
-        <p class="muted small" style="margin:10px 0 0">80% is kinder to the battery for daily driving.</p>
+        <div class="chips" style="margin-top:var(--s3)"><span class="chip">80% for daily driving</span>${c.batteryCare === "ACTIVATED" && c.careTargetPct ? `<span class="chip off">Battery care ${c.careTargetPct}%</span>` : ""}</div>
       </div>
       ${(c.modes || []).length > 1 && op("setChargeMode") ? `<div class="card">
         <h3>When to charge</h3>
         <div class="seg">${c.modes.map((m) => `<button class="${c.mode === m ? "on" : ""}" data-mode="${esc(m)}">${esc(MODE_LABEL[m] || nice(m))}</button>`).join("")}</div>
-        <p class="muted small" style="margin:10px 0 0">${c.mode === "PREFERRED_CHARGING_TIMES" ? "Charges in the cheaper-rate hours of the charging location." : c.mode === "MANUAL" ? "Charges as soon as the cable is plugged in." : esc(MODE_LABEL[c.mode] || nice(c.mode || ""))}</p>
+
       </div>` : ""}
       <div class="card">
         <h3>Settings</h3>
@@ -1082,31 +1082,38 @@
         <div class="field"><label for="sName">Name</label><input id="sName" type="text" maxlength="40" value="${esc(settings.carName)}" placeholder="${esc(S.data?.vehicle?.name || "From Škoda")}"></div>
         <div class="field"><label for="sPlate">Number plate</label><input id="sPlate" type="text" maxlength="15" autocapitalize="characters" spellcheck="false" value="${esc(settings.plate)}" placeholder="${esc(S.data?.vehicle?.plate || "IKX-1234")}"></div>
       </div>
-      <p class="muted small">Shown in mySkoda only. Leave empty to use what Škoda has on file.</p>
       ${cars}
       <h3 class="about-h">Škoda's official API</h3>
-      <div class="row"><span class="lbl">${icon("lock")}<div><div>${settings.apiKey ? `API key ${keyHint(settings.apiKey)}` : "No API key yet"}</div>
-        <div class="muted small">${[S.data?.keyExpiresAt ? "valid until " + day(S.data.keyExpiresAt) : null, settings.vin ? "VIN " + esc(settings.vin) : null].filter(Boolean).join(" · ")}</div></div></span>
+      <div class="row"><span class="lbl">${icon("lock")}${settings.apiKey ? `API key ${keyHint(settings.apiKey)}` : "No API key yet"}</span>
         <button class="btn small-btn" type="button" id="sKeyEdit">${settings.apiKey ? "Change" : "Add"}</button></div>
-      ${quotaText() ? `<p class="muted small" style="margin:4px 0 0">${esc(quotaText())}</p>` : ""}
+      <div class="chips">${[S.data?.keyExpiresAt ? `<span class="chip ${Date.parse(S.data.keyExpiresAt) - Date.now() < 14 * 864e5 ? "warn" : ""}">Until ${day(S.data.keyExpiresAt)}</span>` : "",
+        S.data?.quota?.remaining != null ? `<span class="chip ${S.data.quota.remaining <= 5 ? "warn" : "off"}">${S.data.quota.remaining}/${S.data.quota.limit ?? "?"} requests left</span>` : "",
+        settings.vin ? `<span class="chip off">${esc(settings.vin)}</span>` : ""].join("")}</div>
       <div id="sKeyBox" ${settings.apiKey ? "hidden" : ""}>
         <div class="field"><label for="sKey">New API key</label><input id="sKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key from the MyŠkoda app"></div>
         ${cars ? "" : `<div class="field"><label for="sVinTxt">VIN</label><input id="sVinTxt" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}"></div>`}
         <p class="small" style="margin:0"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create a key in the MyŠkoda app</a></p>
       </div>
-      <h3 class="about-h">Extras (Škoda ID)</h3>
-      <p class="muted small">Lock, honk, trips, charging history, departure timers and service, which the official API doesn't have yet. They use your Škoda ID while Škoda still allows it.</p>
-      ${extrasOn ? `<div class="row"><span class="lbl">Signed in</span><span class="val">${esc(settings.email || "Škoda ID")}</span></div>
-        <div class="actions"><button class="btn" value="extras_off">Sign out of extras</button></div>`
-        : `<div class="field"><label for="sEmail">Email</label><input id="sEmail" type="email" autocomplete="username" value="${esc(settings.email)}"></div>
+      <h3 class="about-h">Extras</h3>
+      <div class="row"><span class="lbl">${icon("unlock")}${extrasOn ? esc(settings.email || "Škoda ID") : "Škoda ID sign-in"}</span>
+        <label class="switch"><input type="checkbox" id="sExtras" ${extrasOn ? "checked" : ""}><span></span></label></div>
+      <div class="chips">${["Lock", "Honk", "Trips", "History", "Timers", "Service"].map((t) => `<span class="chip ${extrasOn ? "" : "off"}">${t}</span>`).join("")}</div>
+      ${extrasOn ? `<button class="btn" value="extras_off" id="sExtrasOff" hidden></button>` : `<div id="sExtrasBox" hidden>
+        <div class="field"><label for="sEmail">Email</label><input id="sEmail" type="email" autocomplete="username" value="${esc(settings.email)}"></div>
         <div class="field"><label for="sPw">Password</label><input id="sPw" type="password" autocomplete="current-password"></div>
-        <div class="actions"><button class="btn" value="extras_on">Sign in for extras</button></div>`}
+        <div class="actions"><button class="btn" value="extras_on">Sign in</button></div>
+        <p class="muted small" style="margin-top:var(--s2)">Password goes only to Škoda, never saved.</p>
+      </div>`}
       <div class="actions"><button class="btn primary" value="save">Save</button></div>
       <div class="actions"><button class="btn danger" value="logout">Sign out completely</button></div>
       <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     const vals = () => ({ key: $("#sKey", sheet)?.value.trim(), vin: ($("#sVin", sheet)?.value || $("#sVinTxt", sheet)?.value || "").trim().toUpperCase(),
       url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
     let v0 = null;
+    $("#sExtras", sheet)?.addEventListener("change", (e) => {
+      if (extrasOn && !e.target.checked) { $("#sExtrasOff", sheet).click(); return; }
+      const box = $("#sExtrasBox", sheet); if (box) { box.hidden = !e.target.checked; if (!box.hidden) $("#sEmail", sheet).focus(); }
+    });
     $("#sKeyEdit", sheet)?.addEventListener("click", () => { const b = $("#sKeyBox", sheet); b.hidden = !b.hidden; if (!b.hidden) $("#sKey", sheet).focus(); });
     sheet.querySelectorAll("button[value]").forEach((b) => b.addEventListener("click", () => { v0 = vals(); }));
     sheet.addEventListener("close", async function done() {
@@ -1198,27 +1205,20 @@
       <div class="about-rows">
         <div class="row"><span class="lbl">App</span><span class="val" id="abApp">${esc(VERSION)}</span></div>
         <div id="abUpdate"></div>
-        <div class="row"><span class="lbl">Bridge</span><span class="val" id="abBridge">…</span></div>
         ${car ? `<div class="row"><span class="lbl">Car</span><span class="val">${esc(car.title || car.name || "")}${car.software ? ` · software ${esc(car.software)}` : ""}</span></div>` : ""}
-        ${settings.apiKey ? `<div class="row"><span class="lbl">Official API</span><span class="val">key ${keyHint(settings.apiKey)}${S.data?.keyExpiresAt ? " · until " + day(S.data.keyExpiresAt) : ""}</span></div>` : ""}
-        ${quotaText() ? `<div class="row"><span class="lbl">Requests</span><span class="val small">${esc(quotaText())}</span></div>` : ""}
+        ${settings.apiKey ? `<div class="row"><span class="lbl">API key</span><span class="val">${keyHint(settings.apiKey)}</span></div>` : ""}
         ${settings.refresh ? `<div class="row"><span class="lbl">Extras</span><span class="val">${esc(settings.email || "Škoda ID")}</span></div>` : ""}
       </div>
       <h3 class="about-h">How it works</h3>
-      <p>The app talks to a small bridge, which talks to Škoda's official <a href="https://public.api.connect.skoda-auto.cz/docs" target="_blank" rel="noopener">MyŠkoda Public API</a> with the API key you made in the MyŠkoda app. The bridge keeps the last answer for a few minutes and saves the hour's last few requests for commands, because Škoda limits requests per car each hour. The optional extras use your Škoda ID and the older app interface.</p>
+      <div class="chips"><span class="chip">Official MyŠkoda API</span><span class="chip">Your own API key</span><span class="chip off">${S.data?.quota?.limit ?? "Limited"} requests per hour</span><span class="chip off">Recent data reused</span></div>
       <h3 class="about-h">Your data</h3>
-      <ul class="about-list">
-        <li>Your API key is kept on this device only. <b>Sign out completely</b> removes it.</li>
-        <li>For the extras, your password goes to Škoda once, at sign-in, and is never stored. This device keeps Škoda's sign-in key, like the official app.</li>
-        <li>Your S-PIN is typed each time and never stored.</li>
-        <li>The bridge keeps nothing about you, apart from the car's last status for a few minutes (filed under a scrambled form of your key).</li>
-      </ul>
+      <div class="chips"><span class="chip">Key stays on this device</span><span class="chip">Password never saved</span><span class="chip">S-PIN never saved</span><span class="chip">No personal data kept</span></div>
       <h3 class="about-h">Credits</h3>
-      <p>Uses Škoda's MyŠkoda Public API. The extras follow the community <a href="https://github.com/skodaconnect/myskoda" target="_blank" rel="noopener">myskoda</a> library (end of life). Maps by Google. Font: Geist.</p>
+      <div class="chips"><a class="chip off" href="https://public.api.connect.skoda-auto.cz/docs" target="_blank" rel="noopener">MyŠkoda Public API</a><a class="chip off" href="https://github.com/skodaconnect/myskoda" target="_blank" rel="noopener">myskoda library</a><span class="chip off">Google Maps</span><span class="chip off">Geist font</span></div>
       <div class="actions">
         <a class="btn" href="${REPO}" target="_blank" rel="noopener">GitHub</a>
         <a class="btn" href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a>
-        <a class="btn" href="${REPO}/issues/new" target="_blank" rel="noopener">Report a problem</a>
+        <a class="btn" href="${REPO}/issues/new" target="_blank" rel="noopener">Report issue</a>
       </div>
       <p class="small muted center">Unofficial project, not affiliated with or endorsed by Škoda Auto a.s. Use at your own risk. MIT licence.</p>`);
     const showUpdate = (u) => {
@@ -1233,10 +1233,6 @@
     };
     showUpdate(S.update);
     checkForUpdate(true).then(showUpdate);
-    const url = bridgeUrl();
-    const el = $("#abBridge", sheet);
-    if (!url) { el.textContent = "not set"; return; }
-    fetch(url + "/api/ping").then((r) => r.json()).then((p) => { el.textContent = `${p.version} · online`; }).catch(() => { el.textContent = "unreachable"; });
   }
 
   function welcome(msg) {
@@ -1259,14 +1255,14 @@
           <div class="field"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password"></div>
         </details>
         <button class="btn primary block" type="submit" id="lGo">Connect</button>
-        <p class="small muted center">The API key stays on this device. Škoda limits requests per car each hour, so the app refreshes sparingly.</p>
+        <div class="chips center-chips"><span class="chip">Key stays on this device</span><span class="chip off">Limited requests per hour</span></div>
         <p class="works center">Works with Škoda Connect</p>
       </form>`;
     installHint();
     if (!DEFAULT_BRIDGE && !settings.url && !msg) {
       const n = document.createElement("p");
       n.className = "notice";
-      n.textContent = "Connecting isn't available: the mySkoda bridge address is missing from config.js.";
+      n.textContent = "Connecting isn't available right now: this copy of mySkoda isn't set up yet.";
       $("#lKey", view).closest(".field").before(n);
     }
     $("#loginForm").addEventListener("submit", async (e) => {
@@ -1274,7 +1270,7 @@
       const key = $("#lKey").value.trim(), vin = $("#lVin").value.trim().toUpperCase().replace(/\s+/g, "");
       const email = $("#lEmail").value.trim(), pw = $("#lPw").value;
       const url = bridgeUrl();
-      if (!url) { toast("The mySkoda bridge address is missing from config.js.", "bad"); return; }
+      if (!url) { toast("This copy of mySkoda isn't set up yet.", "bad"); return; }
       if (!key && !(email && pw)) { toast("Paste your API key, or sign in with your Škoda ID under Extras.", "bad"); return; }
       if (key && vin && !/^[A-Z0-9]{17}$/.test(vin)) { toast("A VIN has 17 letters and numbers.", "bad"); return; }
       if (key && !vin && !(email && pw)) { toast("Enter the car's VIN too.", "bad"); return; }

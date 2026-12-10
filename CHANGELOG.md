@@ -2,6 +2,26 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.5.0] – 2026-12-11
+
+### Changed
+- **One spacing system, applied everywhere.**
+  - Spacing on a 4-point grid (4, 8, 12, 16, 20, 24).
+  - Radii: 18 for blocks, 12 for controls, round for tags.
+  - Heights: 44 for every button and field, 40 for the header buttons, 56 for tab bar items.
+  - Fixed text sizes.
+  - The header lines up with the content.
+  - Cards, tiles and sheets share the same padding, and every row is at least 48 high.
+- **Tags instead of sentences.**
+  - **Charging:** time full, time left and km per hour while charging, a daily-driving hint, and the battery care level.
+  - **API key:** expiry, requests left and VIN.
+  - **About:** how it works, your data and credits.
+  - **Start screen:** the footnote.
+- **Toggles instead of forms.**
+  - The Škoda ID extras are a single switch with the features they add as tags. Turning it on shows the sign-in fields and turning it off signs out.
+  - The API key fields stay hidden until you tap **Change**.
+- **No talk of the bridge in the app.** About no longer shows the bridge's version. Connection problems now say to check your internet connection. Your data is summed up as "No personal data kept".
+
 ## [2.4.2] – 2026-12-11
 
 ### Changed
@@ -352,6 +372,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.2...v2.5.0
 [2.4.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.1...v2.4.2
 [2.4.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.3.0...v2.4.0

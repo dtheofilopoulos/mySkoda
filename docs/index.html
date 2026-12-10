@@ -2,14 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1428">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Self-hosted web app for your connected Škoda: status, lock, climate, charging, location, trips and service.">
 <title>mySkoda</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<meta name="apple-mobile-web-app-title" content="mySkoda">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -61,7 +65,7 @@
   <main id="view"></main>
 
   <nav class="tabs" id="tabs">
-    <button data-tab="car" class="active"><svg><use href="#i-car"/></svg><span>Car</span></button>
+    <button data-tab="car" class="active"><svg><use href="#i-car"/></svg><span>Home</span></button>
     <button data-tab="climate"><svg><use href="#i-fan"/></svg><span>Climate</span></button>
     <button data-tab="charge" data-cap="charge"><svg><use href="#i-bolt"/></svg><span>Charging</span></button>
     <button data-tab="map"><svg><use href="#i-pin"/></svg><span>Location</span></button>
@@ -71,6 +75,7 @@
 
 <dialog id="sheet"></dialog>
 <div id="toasts" aria-live="polite"></div>
+<div id="ptr" aria-hidden="true"><svg><use href="#i-refresh"/></svg></div>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="config.js" defer></script>

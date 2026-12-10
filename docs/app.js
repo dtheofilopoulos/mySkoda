@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.3.0";
+  const VERSION = "1.4.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -61,14 +61,14 @@
   function makeApi() { api = settings.demo ? window.DemoApi : (bridgeUrl() && settings.refresh ? new BridgeApi(bridgeUrl()) : null); }
   function signedOut(msg) {
     settings.access = ""; settings.refresh = ""; save();
-    S.vehicles = []; S.data = null; S.plans = null; S.history = null; S.trips = null;
+    S.vehicles = []; S.data = null; S.plans = null; S.history = null; S.trips = null; S.week = null;
     api = null;
     if (sheet.open) sheet.close();
     welcome(msg);
   }
 
   // ------------------------------------------------------------------ state
-  const S = { tab: "car", vehicles: [], data: null, loading: false, trips: null, period: "week", offset: 0, temp: null, map: null, chargeView: "now", plans: null, history: null, months: 6, showAll: false };
+  const S = { tab: ["car", "climate", "charge", "map", "trips"].includes(settings.tab) ? settings.tab : "car", vehicles: [], data: null, loading: false, trips: null, period: "week", offset: 0, temp: null, map: null, chargeView: "now", plans: null, history: null, months: 6, showAll: false };
   const caps = () => (S.data && S.data.vehicle && S.data.vehicle.capabilities) || [];
   const has = (...c) => !caps().length || c.some((x) => caps().includes(x));
 
@@ -160,61 +160,133 @@
 
   function viewCar() {
     const d = S.data, st = d.status || {}, r = d.range || {}, m = d.maintenance || {}, h = d.health || {};
-    const ch = d.charging || {};
-    const ev = (r.primary?.socPct != null) || ch.socPct != null;
+    const ch = d.charging || {}, cl = d.climate || null, pos = d.position || null;
+    const ev = r.primary?.socPct != null || ch.socPct != null;
     const pct = ev ? (ch.socPct ?? r.primary?.socPct) : r.primary?.fuelPct;
     const range = r.totalKm ?? ch.rangeKm ?? r.primary?.km;
     const mileage = h.mileageKm ?? m.mileageKm;
     const locked = st.locked;
-    const open = [["doors", "Doors"], ["windows", "Windows"], ["trunk", "Boot"], ["bonnet", "Bonnet"], ["sunroof", "Sunroof"]]
-      .filter(([k]) => st[k] && st[k] !== "UNSUPPORTED");
+    const charging = ch.state === "CHARGING";
+    const plugged = cl?.plug === "CONNECTED" || charging || ["READY_FOR_CHARGING", "CONSERVING", "CHARGING"].includes(ch.state);
+    const climateOn = cl && cl.state && !["OFF", "INVALID"].includes(cl.state);
+    if (S.temp == null) S.temp = cl?.targetC ?? 21;
+    const clock = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    // one line that says what the battery is doing
+    let chargeLine = "";
+    if (charging) chargeLine = `Charging${ch.powerKw ? ` · ${num(ch.powerKw, 1)} kW` : ""}${ch.minutesToFull != null ? ` · ${num(ch.targetPct)}% at ${clock(ch.minutesToFull)}` : ""}`;
+    else if (ev && plugged) chargeLine = `Plugged in${ch.targetPct != null ? ` · limit ${ch.targetPct}%` : ""}`;
+    else if (ev && ch.targetPct != null) chargeLine = `Charge limit ${ch.targetPct}%`;
+
+    // doors & windows summary
+    const parts = [["doors", "doors"], ["windows", "windows"], ["trunk", "boot"], ["bonnet", "bonnet"], ["sunroof", "sunroof"]];
+    const open = parts.filter(([k]) => st[k] === "OPEN").map(([, l]) => l);
+    const bodyText = open.length ? `${open.join(", ")} open`.replace(/^\w/, (c) => c.toUpperCase()) : (st.doors ? "All closed" : "Unknown");
+    const lightsOn = st.lights === "ON";
+
+    // next departure (loaded in the background)
+    const dep = S.plans?.departure;
+    const next = dep?.timers?.find((t) => t.id === dep.firstTimerId && t.enabled) || dep?.timers?.find((t) => t.enabled);
     const warnings = (h.warnings || []).filter((w) => w.defects);
+    const svcDue = m.inspectionDays != null ? `${num(m.inspectionDays)} days` : m.inspectionKm != null ? `${num(m.inspectionKm)} km` : null;
+    const C = 2 * Math.PI * 42;
 
     view.innerHTML = `
-      <section class="hero full">
-        ${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}
-        <div class="stats">
-          <div class="stat"><b>${num(pct)}<small>%</small></b><span>${ev ? "Battery" : "Fuel"}</span></div>
-          <div class="stat"><b>${num(range)}<small> km</small></b><span>Range</span></div>
-          <div class="stat"><b>${num(mileage)}</b><span>km total</span></div>
+      <section class="dash-hero full">
+        <div class="hero-img">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
+        <div class="hero-main">
+          <div class="soc ${charging ? "charging" : ""}">
+            <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" cx="50" cy="50" r="42" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - (pct || 0) / 100)}"/></svg>
+            <div><b>${num(pct)}<small>%</small></b></div>
+          </div>
+          <div class="hero-text">
+            <div class="big">${num(range)} <small>km</small></div>
+            <div class="muted">${chargeLine ? esc(chargeLine) : ev ? "Battery" : "Fuel"}</div>
+            <div class="muted small">${num(mileage)} km total · updated ${rel(st.updated || r.updated || ch.updated)}</div>
+          </div>
         </div>
-        <div class="updated" title="When the car last reported">Car reported ${rel(st.updated || r.updated)}</div>
       </section>
 
-      ${has("ACCESS") ? `
-      <button class="lock-btn ${locked === false ? "unlocked" : ""}" data-act="${locked === false ? "lock" : "unlock"}">
-        <div class="ring">${icon(locked === false ? "unlock" : "lock")}</div>
-        <div><b>${locked == null ? "Lock state unknown" : locked ? "Locked" : "Unlocked"}</b>
-        <span>Tap to ${locked === false ? "lock" : "unlock"} · needs your S-PIN</span></div>
-      </button>` : ""}
+      <div class="actions3 full">
+        ${has("ACCESS") ? `<button class="act ${locked === false ? "warn" : "ok"}" data-act="${locked === false ? "lock" : "unlock"}">
+          ${icon(locked === false ? "unlock" : "lock")}<b>${locked == null ? "Lock" : locked ? "Locked" : "Unlocked"}</b><span>${locked === false ? "Tap to lock" : "Tap to unlock"}</span></button>` : ""}
+        ${cl ? `<button class="act ${climateOn ? "on" : ""}" data-act="${climateOn ? "ac_stop" : "ac_start"}">
+          ${icon("fan")}<b>${climateOn ? nice(cl.state) : "Climate"}</b><span>${climateOn ? "Tap to stop" : `${S.temp.toFixed(1)} °C`}</span></button>` : ""}
+        ${d.charging ? `<button class="act ${charging ? "on" : ""}" data-act="${charging ? "charge_stop" : "charge_start"}" ${!plugged && !charging ? "disabled" : ""}>
+          ${icon("bolt")}<b>${charging ? "Charging" : "Charge"}</b><span>${charging ? "Tap to stop" : plugged ? "Tap to start" : "Not plugged in"}</span></button>` : ""}
+      </div>
 
-      <div class="quick">
+      <div class="tiles full">
+        ${cl ? `<button class="tile" data-tab="climate">
+          <span class="t-h">${icon("fan")}Cabin</span>
+          <b>${cl.targetC != null ? num(cl.targetC, 1) + " °C" : "–"}</b>
+          <span class="t-s">${climateOn ? nice(cl.state) + (cl.readyAt ? " · ready " + new Date(cl.readyAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : cl.camping ? "Camping mode on" : "Off"}${cl.outsideC != null ? ` · outside ${num(cl.outsideC, 0)}°` : ""}</span>
+        </button>` : ""}
+        <button class="tile" data-tab="map">
+          <span class="t-h">${icon("pin")}Parked</span>
+          <b class="clip2">${pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "Unknown"}</b>
+          <span class="t-s">${pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) + " · " : ""}${pos ? rel(pos.updated) : "No position while driving"}</span>
+        </button>
+        <button class="tile ${open.length || lightsOn ? "alert" : ""}" data-tab="car" data-scroll="status">
+          <span class="t-h">${icon("car")}Doors & windows</span>
+          <b>${esc(bodyText)}</b>
+          <span class="t-s">${lightsOn ? "Lights on" : "Lights off"}</span>
+        </button>
+        ${has("DEPARTURE_TIMERS") ? `<button class="tile" data-tab="charge" data-cview="timers">
+          <span class="t-h">${icon("wake")}Next departure</span>
+          <b>${next ? esc(next.time) : dep ? "None set" : "…"}</b>
+          <span class="t-s">${next ? esc(daysText(next)) + (next.charging && next.targetSoc ? ` · ${next.targetSoc}%` : "") : dep ? "Tap to set a timer" : "Loading"}</span>
+        </button>` : ""}
+        <button class="tile ${warnings.length ? "alert" : ""}" data-tab="car" data-scroll="service">
+          <span class="t-h">${icon("wrench")}Service</span>
+          <b>${warnings.length ? `${warnings.length} warning${warnings.length > 1 ? "s" : ""}` : svcDue ? "In " + svcDue : "All good"}</b>
+          <span class="t-s">${warnings.length ? "Check the details" : svcDue ? "Inspection due" : "No warnings"}</span>
+        </button>
+        <button class="tile" data-tab="trips">
+          <span class="t-h">${icon("route")}This week</span>
+          <b>${S.week ? num(S.week.totalKm) + " km" : "…"}</b>
+          <span class="t-s">${S.week ? (S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : minutes(S.week.totalMinutes) + " driving") : "Loading"}</span>
+        </button>
+      </div>
+
+      <div class="quick full">
         ${has("HONK_AND_FLASH") ? `<button class="btn" data-act="honk_flash">${icon("horn")}Honk & flash</button>
         <button class="btn" data-act="flash">${icon("light")}Flash</button>` : ""}
         <button class="btn" data-act="wakeup" title="Ask the car to send fresh data (uses a little battery)">${icon("wake")}Wake car</button>
       </div>
 
-      <div class="card">
-        <h3>Status</h3>
-        ${open.map(([k, l]) => `<div class="row"><span class="lbl">${l}</span><span class="chip ${st[k] === "OPEN" ? "warn" : st[k] === "CLOSED" ? "" : "off"}">${nice(st[k])}</span></div>`).join("")}
-        ${st.lights ? `<div class="row"><span class="lbl">Lights</span><span class="chip ${st.lights === "ON" ? "warn" : "off"}">${nice(st.lights)}</span></div>` : ""}
-        ${!open.length && !st.lights ? `<div class="muted small">No status reported.</div>` : ""}
+      <div class="card" id="status">
+        <h3>Doors, windows & lights</h3>
+        ${parts.filter(([k]) => st[k] && st[k] !== "UNSUPPORTED").map(([k, l]) => `<div class="row"><span class="lbl">${l.replace(/^\w/, (c) => c.toUpperCase())}</span><span class="chip ${st[k] === "OPEN" ? "warn" : st[k] === "CLOSED" ? "" : "off"}">${nice(st[k])}</span></div>`).join("")}
+        ${st.lights ? `<div class="row"><span class="lbl">Lights</span><span class="chip ${lightsOn ? "warn" : "off"}">${nice(st.lights)}</span></div>` : ""}
       </div>
 
-      <div class="card">
+      <div class="card" id="service">
         <h3>Service <small>${m.updated ? rel(m.updated) : ""}</small></h3>
         ${m.inspectionDays != null || m.inspectionKm != null ? `<div class="row"><span class="lbl">${icon("wrench")}Inspection due</span><span class="val">${[m.inspectionDays != null ? num(m.inspectionDays) + " days" : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" / ")}</span></div>` : ""}
         ${m.oilDays != null || m.oilKm != null ? `<div class="row"><span class="lbl">${icon("flame")}Oil service</span><span class="val">${[m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ")}</span></div>` : ""}
         ${warnings.length ? warnings.map((w) => `<div class="row"><span class="lbl" style="color:var(--warn)">${icon("warn")}${nice(w.category)}</span><span class="val">${w.defects} warning${w.defects > 1 ? "s" : ""}</span></div>`).join("") : `<div class="row"><span class="lbl">${icon("car")}Warning lights</span><span class="chip">None</span></div>`}
         ${m.partner ? `<div class="row"><span class="lbl"><div><div>${esc(m.partner.name)}</div><div class="muted small">${esc([m.partner.street, m.partner.house].filter(Boolean).join(" "))}${m.partner.city ? ", " + esc(m.partner.city) : ""}</div></div></span>
-          <span class="top-actions">${m.partner.phone ? `<a class="icon-btn" href="tel:${esc(m.partner.phone)}" title="Call">${icon("phone")}</a>` : ""}${m.partner.lat ? `<a class="icon-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${m.partner.lat},${m.partner.lon}" title="Directions">${icon("nav")}</a>` : ""}</span></div>` : ""}
+          <span class="top-actions">${m.partner.phone ? `<a class="icon-btn" href="tel:${esc(m.partner.phone)}" title="Call">${icon("phone")}</a>` : ""}${m.partner.lat ? `<a class="icon-btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${m.partner.lat},${m.partner.lon}" title="Directions">${icon("nav")}</a>` : ""}</span></div>` : ""}
       </div>
+
       ${d.vehicle.title || d.vehicle.software ? `<div class="card full"><h3>Vehicle</h3>
         <div class="row"><span class="lbl">Model</span><span class="val">${esc(d.vehicle.title || d.vehicle.model)} ${esc(d.vehicle.modelYear || "")}</span></div>
         <div class="row"><span class="lbl">VIN</span><span class="val small">${esc(d.vehicle.vin)}</span></div>
         ${d.vehicle.software ? `<div class="row"><span class="lbl">Software</span><span class="val">${esc(d.vehicle.software)}</span></div>` : ""}
       </div>` : ""}
     `;
+
+    // fetch this week's trips quietly for the "This week" tile
+    if (!S.week && !S.weekLoading && api?.trips) {
+      S.weekLoading = true;
+      api.trips(settings.vin, "week", 0).then((t) => { S.week = t; if (S.tab === "car") viewCar(); }).catch(() => { S.week = { totalKm: null }; }).finally(() => { S.weekLoading = false; });
+    }
+    // fetch the departure timers quietly for the "Next departure" tile
+    if (has("DEPARTURE_TIMERS") && !S.plans && !S.plansLoading && api?.plans) {
+      S.plansLoading = true;
+      api.plans(settings.vin).then((p) => { S.plans = p; if (S.tab === "car") viewCar(); }).catch(() => {}).finally(() => { S.plansLoading = false; });
+    }
   }
   window.__sil = silhouette;
 
@@ -318,7 +390,7 @@
       <div class="card full">
         <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`)}</div><div class="muted small">Parked · ${rel(p.updated)}</div></div></span>
           <span class="top-actions">
-            <a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking">${icon("nav")}Walk there</a>
+            <a class="btn primary" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w">${icon("nav")}Walk there</a>
           </span></div>
       </div>`;
     const go = () => {
@@ -680,11 +752,18 @@
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile]");
     if (!t) return;
-    if (t.dataset.cview) { S.chargeView = t.dataset.cview; viewCharge(); return; }
+    if (t.dataset.cview && !t.dataset.tab) { S.chargeView = t.dataset.cview; viewCharge(); return; }
     if (t.dataset.months) { S.months = Number(t.dataset.months); S.showAll = false; chargeHistory($("#cbody")); return; }
     if (t.dataset.editTimer) return editTimer(Number(t.dataset.editTimer));
     if (t.dataset.editProfile) return editProfile(Number(t.dataset.editProfile));
-    if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
+    if (t.dataset.tab) {
+      if (t.dataset.cview) S.chargeView = t.dataset.cview;
+      S.tab = t.dataset.tab; settings.tab = S.tab; save();
+      render();
+      const target = t.dataset.scroll && document.getElementById(t.dataset.scroll);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); else window.scrollTo(0, 0);
+      return;
+    }
     if (t.dataset.temp) {
       S.temp = Math.min(30, Math.max(16, (S.temp ?? 21) + Number(t.dataset.temp)));
       $("#temp").innerHTML = `${S.temp.toFixed(1)}<sup>°C</sup>`;
@@ -735,6 +814,33 @@
     render();
     refresh(false);
   }
+
+  // ------------------------------------------------------------------ pull to refresh
+  (() => {
+    const ptr = $("#ptr");
+    let y0 = null, pull = 0;
+    document.addEventListener("touchstart", (e) => {
+      if (window.scrollY > 0 || sheet.open || !api || e.target.closest("#map, .leaflet-container, input, .seg")) { y0 = null; return; }
+      y0 = e.touches[0].clientY; pull = 0;
+    }, { passive: true });
+    document.addEventListener("touchmove", (e) => {
+      if (y0 == null) return;
+      pull = Math.max(0, e.touches[0].clientY - y0) * 0.5;
+      if (window.scrollY > 0) { pull = 0; }
+      ptr.style.opacity = Math.min(1, pull / 60);
+      ptr.style.transform = `translateY(${Math.min(pull, 80) - 70}px) rotate(${pull * 4}deg)`;
+    }, { passive: true });
+    document.addEventListener("touchend", () => {
+      if (y0 == null) return;
+      y0 = null;
+      if (pull > 60 && !S.loading) {
+        ptr.classList.add("go"); ptr.style.transform = "translateY(10px)";
+        S.plans = null; S.history = null; S.trips = null; S.week = null;
+        refresh(true).finally(() => { ptr.classList.remove("go"); ptr.style.opacity = 0; ptr.style.transform = ""; });
+      } else { ptr.style.opacity = 0; ptr.style.transform = ""; }
+      pull = 0;
+    });
+  })();
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   makeApi();

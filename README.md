@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.3.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.4.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -19,7 +19,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
 
 ## Features
 
-- **Car**: battery or fuel level, range, mileage, doors, windows, boot, bonnet and lights, lock and unlock (with your S-PIN), honk and flash, wake the car
+- **Home dashboard**: battery and range with what the charger is doing (power, and when it reaches your limit). One-tap lock/unlock (with your S-PIN), climate and charging. Tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving; each opens its full screen. Also honk & flash and wake the car
 - **Climate**: start or stop climate at a set temperature (16–30 °C), camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
 - **Charging**, in four sections:
   - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), battery care, reduced AC current, cable release
@@ -34,7 +34,7 @@ Every value shows when the car last reported it, so you can tell fresh data from
 
 **Try it without a car:** open <https://dtheofilopoulos.github.io/mySkoda/> and choose **Try the demo car**.
 
-| Car | Charging | Departure timers | Charging history |
+| Home | Charging | Departure timers | Charging history |
 |---|---|---|---|
 | ![](screenshots/car.jpg) | ![](screenshots/charging.jpg) | ![](screenshots/timers.jpg) | ![](screenshots/history.jpg) |
 | **Charging locations** | **Climate** | **Trips** | |

@@ -2,6 +2,27 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.4.0] – 2026-12-10
+
+### Added
+- **Home dashboard** with everything important on one screen:
+  - battery, range and what charging is doing (power, and the time it reaches your limit);
+  - one-tap **Lock**, **Climate** and **Charge** buttons;
+  - tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving, each opening its full screen.
+- **Home-screen icon** on iPhone and Android (PNG icons; iOS ignores SVG ones).
+- **Pull down to refresh** on every screen.
+- The app reopens on the tab you used last.
+- The font and map library are kept offline, so the app opens without a connection.
+
+### Fixed
+- **The page no longer slides or wobbles sideways** on iPhone:
+  - text boxes use 16 px, so iOS stops zooming in when you tap them;
+  - sideways scrolling and bouncing are switched off;
+  - big numbers shrink to fit small screens, and long addresses wrap.
+- Buttons respond instantly: no double-tap zoom, no text-selection bubbles, and no highlights stuck after a tap.
+- The page behind an open sheet no longer scrolls.
+- Directions open in Apple Maps.
+
 ## [1.3.0] – 2026-12-10
 
 ### Changed
@@ -63,6 +84,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/63e078d...v1.1.0

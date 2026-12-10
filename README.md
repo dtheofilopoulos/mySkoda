@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.2.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.3.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -149,7 +149,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 - Škoda Auto's [MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs)
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda) (MIT, end of life): how the extras talk to the older app interface
 - Google Maps (keyless embed) for the parked position
-- [Inter](https://rsms.me/inter/) typeface
+- [Geist](https://vercel.com/font) typeface (SIL Open Font License)
 
 ## Licence
 

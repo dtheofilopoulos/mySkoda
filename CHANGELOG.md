@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.3.0] – 2026-12-11
+
+### Added
+- **Light and dark mode.** A sun and moon switch at the top lights up the current mode and remembers your choice on this device. Until you choose, the app follows the phone's setting. It opens straight in the right mode with no flash, and the iPhone status bar matches.
+
+### Changed
+- **New blue colours:** deep navy with a blue-to-cyan accent in dark mode, and a crisp blue-white with a deeper blue accent in light mode. Status colours stay mint (good), amber (attention) and rose (stop).
+- **New font: [Geist](https://vercel.com/font)**, a clean modern sans with sharper numbers, replacing Inter.
+
 ## [2.2.0] – 2026-12-11
 
 ### Changed
@@ -309,6 +318,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.1...v2.0.2

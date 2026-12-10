@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.2.0";
+  const VERSION = "2.3.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -1216,7 +1216,7 @@
         <li>The bridge keeps nothing about you, apart from the car's last status for a few minutes (filed under a scrambled form of your key).</li>
       </ul>
       <h3 class="about-h">Credits</h3>
-      <p>Uses Škoda's MyŠkoda Public API. The extras follow the community <a href="https://github.com/skodaconnect/myskoda" target="_blank" rel="noopener">myskoda</a> library (end of life). Maps by Google. Font: Inter.</p>
+      <p>Uses Škoda's MyŠkoda Public API. The extras follow the community <a href="https://github.com/skodaconnect/myskoda" target="_blank" rel="noopener">myskoda</a> library (end of life). Maps by Google. Font: Geist.</p>
       <div class="actions">
         <a class="btn" href="${REPO}" target="_blank" rel="noopener">GitHub</a>
         <a class="btn" href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a>
@@ -1388,6 +1388,20 @@
   $("#refreshBtn").addEventListener("click", () => refresh(true));
   $("#settingsBtn").addEventListener("click", openSettings);
   $("#aboutBtn").addEventListener("click", openAbout);
+  // light / dark: follows the phone until you choose, then sticks
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = t;
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = t === "light" ? "#f2f6fc" : "#08101f";
+    $("#themeBtn").setAttribute("aria-label", t === "light" ? "Switch to dark mode" : "Switch to light mode");
+  }
+  applyTheme(settings.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", (e) => { if (!settings.theme) applyTheme(e.matches ? "light" : "dark"); });
+  $("#themeBtn").addEventListener("click", () => {
+    settings.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.startViewTransition && !reduce) document.startViewTransition(() => applyTheme(settings.theme)); else applyTheme(settings.theme);
+  });
   $("#carName").addEventListener("click", () => S.vehicles.length > 1 && openSettings());
   document.addEventListener("visibilitychange", () => { if (!document.hidden && api && Date.now() - lastAuto > 120000) auto(); });
 

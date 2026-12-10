@@ -20,6 +20,7 @@
     constructor(url, token) { this.url = url.replace(/\/+$/, ""); this.token = token; }
     async req(path, opts = {}) {
       let res;
+      const slow = setTimeout(() => toast("Waking up the bridge…"), 4000);
       try {
         res = await fetch(this.url + path, {
           ...opts,
@@ -27,7 +28,7 @@
         });
       } catch (e) {
         throw new Error("Can't reach the bridge at " + this.url);
-      }
+      } finally { clearTimeout(slow); }
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(body.error || "HTTP " + res.status), { status: res.status });
       return body;
@@ -572,7 +573,7 @@
       ? `<div class="field"><label>Vehicle</label><select id="sVin">${S.vehicles.map((v) => `<option value="${esc(v.vin)}" ${v.vin === settings.vin ? "selected" : ""}>${esc(v.name || v.title || v.vin)}</option>`).join("")}</select></div>` : "";
     openSheet(`
       <h2>Settings<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
-      <p>The app talks to your own mySkoda bridge, which holds your MyŠkoda login. See the README to set it up.</p>
+      <p>Your mySkoda bridge holds your MyŠkoda login. Paste its address (e.g. https://myskoda-you.koyeb.app) and your access token. The README shows how to set it up.</p>
       <div class="field"><label for="sUrl">Bridge address</label><input id="sUrl" type="url" placeholder="https://car.example.com" value="${esc(settings.url)}"></div>
       <div class="field"><label for="sTok">Access token</label><input id="sTok" type="password" autocomplete="off" value="${esc(settings.token)}"></div>
       ${cars}
@@ -603,7 +604,7 @@
       <div class="welcome full">
         <img class="logo" src="icon.svg" alt="">
         <h1>Your car, in the browser</h1>
-        <p class="muted">Check status, lock or unlock, warm up the cabin, manage charging, find where you parked and review trips. The app talks to a small bridge you run at home, so your MyŠkoda login stays with you.</p>
+        <p class="muted">Check status, lock or unlock, warm up the cabin, manage charging, find where you parked and review trips. The app talks to your own small bridge (free to run on Koyeb), which keeps your MyŠkoda login, never this page.</p>
         <button class="btn primary block" data-act="settings">Connect to my bridge</button>
         <button class="btn block" data-act="demo">Try the demo car</button>
         <p class="works center">Works with Škoda Connect</p>

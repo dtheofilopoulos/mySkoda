@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- Setup for running the bridge free on Koyeb, so no home server is needed. The README walks through Koyeb and adding the app to the iPhone.
+- A "Waking up the bridge…" notice when the bridge takes a few seconds to start from sleep.
+
+### Changed
+- The welcome and settings screens describe the bridge without assuming it runs at home.
+
 ## [1.1.0] – 2026-12-10
 
 EV features for the Elroq and other electric Škodas.

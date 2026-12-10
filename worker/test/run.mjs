@@ -201,6 +201,9 @@ await t("public API: overview from the API key alone", async () => {
   assert.equal(d.charging.plug, "CONNECTED"); assert.equal(d.climate.targetC, 21); assert.equal(d.climate.plug, "CONNECTED");
   assert.equal(d.position.address, "Syntagma, Athens"); assert.equal(d.odometer.km, 1512);
   assert.equal(d.profiles.profiles[0].minSoc, 20); assert.equal(d.errors.climate, "Not supported");
+  assert.equal(d.charging.rateKmh, 58); assert.equal(d.charging.maxAmpere, 32); assert.deepEqual(d.charging.modes, ["MANUAL", "PREFERRED_CHARGING_TIMES"]);
+  assert.equal(d.vent.durationMin, 10); assert.equal(d.aux, null); assert.equal(d.status.doorsLocked, "YES");
+  assert.deepEqual(d.profiles.profiles[0].timers[0].days, ["MONDAY", "FRIDAY"]); assert.ok(d.freshness.Charging);
   assert.equal(d.quota.limit, 20); assert.equal(d.quota.remaining, 19); assert.equal(d.keyExpiresAt, "2027-03-01T00:00:00Z");
   assert.equal(r.headers.get("access-control-allow-headers").includes("X-Api-Key"), true);
 });
@@ -236,6 +239,13 @@ await t("public API: commands", async () => {
   assert.equal(state.pubLast.path, "/charging-profiles/1"); assert.equal(state.pubLast.body.settings.targetStateOfChargeInPercent, 70);
   assert.deepEqual(state.pubLast.body.preferredChargingTimes, [{ id: 1, enabled: false, startTime: "23:00", endTime: "05:00" }]);
   assert.equal("tings" in state.pubLast.body, false);
+  await call("POST", `/api/vehicles/${VIN}/actions/charge_current`, { key: "KEY1", body: { ampere: 13 } });
+  assert.deepEqual(state.pubLast, { path: "/charging/current", method: "PUT", body: { maxChargingCurrentAmpere: 13 } });
+  await call("POST", `/api/vehicles/${VIN}/actions/charge_mode`, { key: "KEY1", body: { mode: "PREFERRED_CHARGING_TIMES" } });
+  assert.deepEqual(state.pubLast.body, { chargeMode: "PREFERRED_CHARGING_TIMES" });
+  r = await call("POST", `/api/vehicles/${VIN}/actions/charging_profile`, { key: "KEY1", body: { id: 1, timers: [{ id: 1, enabled: false, time: "08:00", days: ["MONDAY"] }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(state.pubLast.body.timers[0], { id: 1, enabled: false, time: "08:00", type: "RECURRING", recurringOn: ["MONDAY"] });
 });
 await t("public API: extras need the Škoda ID", async () => {
   const r = await call("POST", `/api/vehicles/${VIN}/actions/lock`, { key: "KEY1", body: { spin: "1234" } });

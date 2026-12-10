@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.1.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.2.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -117,11 +117,11 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 **Actions through the public API:**
 - `charge_start` / `charge_stop`
 - `charge_limit` `{limit}`
-- `reduced_current` `{enabled}`
+- `reduced_current` `{enabled}`, `charge_current` `{ampere}` (5/10/13/32), `charge_mode` `{mode}`
 - `ac_start` `{temperature}` / `ac_stop`
 - `aux_heating_start` `{spin}` / `aux_heating_stop`
 - `ventilation_start` / `ventilation_stop`
-- `charging_profile` `{id, targetSoc, minSoc, maxCurrent, autoUnlock, times}`
+- `charging_profile` `{id, targetSoc, minSoc, minSocOn, maxCurrent, autoUnlock, times, timers}`
 
 **Actions that need the extras (Škoda ID):**
 - `lock` / `unlock` `{spin}`

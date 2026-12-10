@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.1.0";
+  const VERSION = "2.2.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -110,7 +110,11 @@
   const has = (...c) => !caps().length || c.some((x) => caps().includes(x));
   /** Features only the Škoda ID sign-in (old API) has: lock, trips, history, service… */
   const X = () => !S.data || S.data.source !== "public" || !!S.data.extras;
-  const PUBLIC_CMDS = ["charge_start", "charge_stop", "charge_limit", "reduced_current", "ac_start", "ac_stop", "aux_heating_start", "aux_heating_stop", "ventilation_start", "ventilation_stop", "charging_profile"];
+  const op = (n) => (S.data?.vehicle?.operations || []).find((o) => o.name === n);
+  const hhmmOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const MODE_LABEL = { MANUAL: "Now", TIMER: "Departure timer", TIMER_CHARGING_WITH_CLIMATISATION: "Timer + climate", PREFERRED_CHARGING_TIMES: "Cheaper hours",
+    ONLY_OWN_CURRENT: "Own power only", IMMEDIATE_DISCHARGING: "Discharge", HOME_STORAGE_CHARGING: "Home storage" };
+  const PUBLIC_CMDS = ["charge_current", "charge_mode", "charge_start", "charge_stop", "charge_limit", "reduced_current", "ac_start", "ac_stop", "aux_heating_start", "aux_heating_stop", "ventilation_start", "ventilation_stop", "charging_profile"];
 
   // ------------------------------------------------------------------ format
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -487,6 +491,45 @@
     const svcDue = m.inspectionDays != null ? `${num(m.inspectionDays)} days` : m.inspectionKm != null ? `${num(m.inspectionKm)} km` : null;
     const C = 2 * Math.PI * 42;
 
+    // 5S: one check line that only speaks up when something needs attention
+    const checks = [];
+    if (locked != null) checks.push({ k: locked ? "ok" : "warn", t: locked ? "Locked" : "Unlocked" });
+    if (st.doors || open.length) checks.push({ k: open.length ? "warn" : "ok", t: open.length ? bodyText : "All closed" });
+    if (lightsOn) checks.push({ k: "warn", t: "Lights on" });
+    if (ev && d.charging) checks.push({ k: "ok", t: plugged ? "Plugged in" : "Unplugged", quiet: !plugged });
+    if (warnings.length) checks.push({ k: "bad", t: `${warnings.length} warning light${warnings.length > 1 ? "s" : ""}` });
+    if ((m.inspectionDays != null && m.inspectionDays <= 30) || (m.inspectionKm != null && m.inspectionKm <= 1000)) checks.push({ k: "warn", t: "Service due " + svcDue });
+    if (d.connection?.softwareUpdate && /AVAILABLE|DOWNLOAD|INSTALL|READY/i.test(d.connection.softwareUpdate)) checks.push({ k: "warn", t: "Software update" });
+    if (cl?.outsideC != null) checks.push({ k: "info", t: `${num(cl.outsideC, 0)} °C outside` });
+    const attention = checks.filter((c) => c.k === "warn" || c.k === "bad").length;
+
+    // plan tile: next departure (extras) or the next cheaper charging window (official API)
+    const prof = d.profiles || S.plans?.profiles;
+    const curProf = prof?.profiles?.find((x) => x.id === prof.currentId) || null;
+    const win = curProf?.times?.find((t) => t.enabled);
+    const planTile = has("DEPARTURE_TIMERS") && X() && (!dep || next || dep.timers?.length)
+      ? `<button class="tile" data-tab="charge" data-cview="timers">
+          <span class="t-h">${icon("wake")}Next departure</span>
+          <b>${next ? esc(next.time) : dep ? "None on" : "…"}</b>
+          <span class="t-s">${next ? esc(daysText(next)) + (next.charging && next.targetSoc ? ` · ${next.targetSoc}%` : "") : dep ? "Tap to set a timer" : "Loading"}</span>
+        </button>`
+      : ev && d.charging ? `<button class="tile" data-tab="charge" data-cview="${curProf ? "locations" : "now"}">
+          <span class="t-h">${icon("bolt")}Charging plan</span>
+          <b>${prof?.nextChargingTime ? "From " + esc(prof.nextChargingTime) : win ? `${esc(win.start)}–${esc(win.end)}` : `Up to ${num(ch.targetPct)}%`}</b>
+          <span class="t-s">${[curProf ? esc(curProf.name) : null, (curProf?.targetSoc ?? ch.targetPct) != null ? `limit ${curProf?.targetSoc ?? ch.targetPct}%` : null].filter(Boolean).join(" · ") || "Charge limit"}</span>
+        </button>` : "";
+    const distTile = X()
+      ? `<button class="tile" data-tab="trips">
+          <span class="t-h">${icon("route")}This week</span>
+          ${(() => { const w = S.week && !S.week.failed ? weekDistance(S.week) : null; S._wd = w; return `<b>${w ? (w.km == null ? "–" : num(w.km) + " km") : S.week?.failed ? "–" : "…"}</b>`; })()}
+          <span class="t-s">${S.week?.failed ? "Not available right now" : S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + " driving" : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
+        </button>`
+      : `<div class="tile">
+          <span class="t-h">${icon("route")}Odometer</span>
+          <b>${mileage != null ? num(mileage) + " km" : "–"}</b>
+          <span class="t-s">${(() => { const w = odoWeek(); return w && w.km ? `${num(w.km)} km this week` : "Total distance"; })()}</span>
+        </div>`;
+
     view.innerHTML = `
       <section class="dash-hero full">
         <div class="hero-img ${charging ? "charging" : ""}">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
@@ -498,14 +541,20 @@
           <div class="hero-text">
             ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}
             <div class="big">${num(range)} <small>km</small></div>
-            <div class="muted">${chargeLine ? esc(chargeLine) : ev ? "Battery" : "Fuel"}</div>
-            <div class="muted small">${[mileage != null ? `${num(mileage)} km total` : null, cl?.outsideC != null ? `${num(cl.outsideC, 0)} °C outside` : null, rel(st.updated || r.updated || ch.updated) ? `updated ${rel(st.updated || r.updated || ch.updated)}` : null].filter(Boolean).join(" · ")}</div>
+            <div class="muted">${chargeLine ? esc(chargeLine) : ev ? "Range" : "Fuel"}</div>
+            <div class="muted small">${rel(st.updated || r.updated || ch.updated) ? `Updated ${rel(st.updated || r.updated || ch.updated)}` : ""}</div>
           </div>
         </div>
       </section>
 
       ${keyNotice()}
-      ${d.connection?.softwareUpdate && /AVAILABLE|DOWNLOAD|INSTALL|READY/i.test(d.connection.softwareUpdate) ? `<p class="notice full">Software update: ${esc(nice(d.connection.softwareUpdate))}</p>` : ""}
+
+      <button class="checks full ${attention ? "attn" : ""}" data-details="1" aria-label="Car details">
+        <span class="checks-h">${attention ? `${icon("warn")}${attention} thing${attention > 1 ? "s" : ""} to check` : `${icon("check")}All good`}</span>
+        <span class="chips">${checks.filter((c) => !c.quiet || attention).map((c) => `<span class="chip ${c.k === "ok" ? "" : c.k === "info" ? "off" : c.k}">${esc(c.t)}</span>`).join("")}</span>
+        <span class="checks-more">Details ›</span>
+      </button>
+
       <div class="actions3 full">
         ${has("ACCESS") ? `<button class="act ${locked === false ? "warn" : "ok"}" data-act="${locked === false ? "lock" : "unlock"}">
           ${icon(locked === false ? "unlock" : "lock")}<b>${locked == null ? "Lock" : locked ? "Locked" : "Unlocked"}</b><span>${locked === false ? "Tap to lock" : "Tap to unlock"}</span></button>` : ""}
@@ -516,68 +565,19 @@
       </div>
 
       <div class="tiles full">
-        <button class="tile" data-tab="map">
-          <span class="t-h">${icon("pin")}Parked</span>
+        <button class="tile wide" data-tab="map">
+          <span class="t-h">${icon("pin")}${d.connection?.inMotion ? "Driving" : "Parked"}</span>
           <b class="clip2">${pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "Unknown"}</b>
-          <span class="t-s">${[pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : null, pos ? rel(pos.updated) || null : "No position while driving"].filter(Boolean).join(" · ")}</span>
+          <span class="t-s">${[pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : null, pos ? null : "No position while driving"].filter(Boolean).join(" · ")}</span>
         </button>
-        <button class="tile ${open.length || lightsOn ? "alert" : ""}" data-tab="car" data-scroll="status">
-          <span class="t-h">${icon("car")}Doors & windows</span>
-          <b>${esc(bodyText)}</b>
-          <span class="t-s">${locked === false ? "Unlocked · " : locked ? "Locked · " : ""}${lightsOn ? "lights on" : "lights off"}</span>
-        </button>
-        ${has("DEPARTURE_TIMERS") && (!dep || next || dep.timers?.length) ? `<button class="tile" data-tab="charge" data-cview="timers">
-          <span class="t-h">${icon("wake")}Next departure</span>
-          <b>${next ? esc(next.time) : dep ? "None on" : "…"}</b>
-          <span class="t-s">${next ? esc(daysText(next)) + (next.charging && next.targetSoc ? ` · ${next.targetSoc}%` : "") : dep ? "Tap to set a timer" : "Loading"}</span>
-        </button>` : ""}
-        ${X() ? `<button class="tile" data-tab="trips">
-          <span class="t-h">${icon("route")}This week</span>
-          ${(() => { const w = S.week && !S.week.failed ? weekDistance(S.week) : null; S._wd = w; return `<b>${w ? (w.km == null ? "–" : num(w.km) + " km") : S.week?.failed ? "–" : "…"}</b>`; })()}
-          <span class="t-s">${S.week?.failed ? "Not available right now" : S.week ? [S._wd?.note || null, S.week.totalMinutes && !S._wd?.note?.startsWith("Škoda") ? minutes(S.week.totalMinutes) + " driving" : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
-        </button>` : ""}
-        ${!X() ? `<div class="tile">
-          <span class="t-h">${icon("route")}Odometer</span>
-          <b>${mileage != null ? num(mileage) + " km" : "–"}</b>
-          <span class="t-s">${(() => { const w = odoWeek(); return w && w.km ? `${num(w.km)} km this week` : rel(d.odometer?.updated) || "Total distance"; })()}</span>
-        </div>` : ""}
-        ${X() ? `<button class="tile ${warnings.length ? "alert" : ""}" data-tab="car" data-scroll="service">
-          <span class="t-h">${icon("wrench")}Service</span>
-          <b>${warnings.length ? `${warnings.length} warning${warnings.length > 1 ? "s" : ""}` : svcDue ? "In " + svcDue : "All good"}</b>
-          <span class="t-s">${warnings.length ? "Check the details" : svcDue ? "Inspection due" : "No warnings"}</span>
-        </button>` : ""}
-        ${!X() && d.charging ? `<button class="tile" data-tab="charge">
-          <span class="t-h">${icon("plug")}Cable</span>
-          <b>${d.charging.plug === "CONNECTED" ? "Plugged in" : d.charging.plug === "DISCONNECTED" ? "Unplugged" : "–"}</b>
-          <span class="t-s">${d.charging.plugLock ? (d.charging.plugLock === "LOCKED" ? "Locked to the car" : "Released") : `Limit ${num(d.charging.targetPct)}%`}</span>
-        </button>` : ""}
+        ${planTile}
+        ${distTile}
       </div>
 
-      <div class="quick full">
+      ${has("HONK_AND_FLASH") || X() ? `<div class="quick full">
         ${has("HONK_AND_FLASH") ? `<button class="btn" data-act="honk_flash">${icon("horn")}Honk & flash</button>
         <button class="btn" data-act="flash">${icon("light")}Flash</button>` : ""}
         ${X() ? `<button class="btn" data-act="wakeup" title="Ask the car to send fresh data (uses a little battery)">${icon("wake")}Wake car</button>` : ""}
-      </div>
-
-      <div class="card" id="status">
-        <h3>Doors, windows & lights</h3>
-        ${parts.filter(([k]) => st[k] && st[k] !== "UNSUPPORTED").map(([k, l]) => `<div class="row"><span class="lbl">${l.replace(/^\w/, (c) => c.toUpperCase())}</span><span class="chip ${st[k] === "OPEN" ? "warn" : st[k] === "CLOSED" ? "" : "off"}">${nice(st[k])}</span></div>`).join("")}
-        ${st.lights ? `<div class="row"><span class="lbl">Lights</span><span class="chip ${lightsOn ? "warn" : "off"}">${nice(st.lights)}</span></div>` : ""}
-      </div>
-
-      ${X() ? `<div class="card" id="service">
-        <h3>Service <small>${m.updated ? rel(m.updated) : ""}</small></h3>
-        ${m.inspectionDays != null || m.inspectionKm != null ? `<div class="row"><span class="lbl">${icon("wrench")}Inspection due</span><span class="val">${[m.inspectionDays != null ? num(m.inspectionDays) + " days" : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" / ")}</span></div>` : ""}
-        ${m.oilDays != null || m.oilKm != null ? `<div class="row"><span class="lbl">${icon("flame")}Oil service</span><span class="val">${[m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ")}</span></div>` : ""}
-        ${warnings.length ? warnings.map((w) => `<div class="row"><span class="lbl" style="color:var(--warn)">${icon("warn")}${nice(w.category)}</span><span class="val">${w.defects} warning${w.defects > 1 ? "s" : ""}</span></div>`).join("") : `<div class="row"><span class="lbl">${icon("car")}Warning lights</span><span class="chip">None</span></div>`}
-        ${m.partner ? `<div class="row"><span class="lbl"><div><div>${esc(m.partner.name)}</div><div class="muted small">${esc([m.partner.street, m.partner.house].filter(Boolean).join(" "))}${m.partner.city ? ", " + esc(m.partner.city) : ""}</div></div></span>
-          <span class="top-actions">${m.partner.phone ? `<a class="icon-btn" href="tel:${esc(m.partner.phone)}" title="Call">${icon("phone")}</a>` : ""}${m.partner.lat ? `<a class="icon-btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${m.partner.lat},${m.partner.lon}" title="Directions">${icon("nav")}</a>` : ""}</span></div>` : ""}
-      </div>` : ""}
-
-      ${d.vehicle.title || d.vehicle.software ? `<div class="card full"><h3>Vehicle</h3>
-        <div class="row"><span class="lbl">Model</span><span class="val">${esc(d.vehicle.title || d.vehicle.model)} ${esc(d.vehicle.modelYear || "")}</span></div>
-        <div class="row"><span class="lbl">VIN</span><span class="val small">${esc(d.vehicle.vin)}</span></div>
-        ${d.vehicle.software ? `<div class="row"><span class="lbl">Software</span><span class="val">${esc(d.vehicle.software)}</span></div>` : ""}
       </div>` : ""}
     `;
 
@@ -598,6 +598,46 @@
     }
   }
   window.__sil = silhouette;
+
+  /** Everything that used to crowd the dashboard: body, service, vehicle. */
+  function openDetails() {
+    const d = S.data; if (!d) return;
+    const st = d.status || {}, m = d.maintenance || {}, h = d.health || {}, ch = d.charging || {};
+    const parts = [["doors", "Doors"], ["windows", "Windows"], ["trunk", "Boot"], ["bonnet", "Bonnet"], ["sunroof", "Sunroof"]];
+    const warnings = (h.warnings || []).filter((w) => w.defects);
+    const mileage = d.odometer?.km ?? h.mileageKm ?? m.mileageKm;
+    const row = (l, v) => `<div class="row"><span class="lbl">${l}</span>${v}</div>`;
+    const chip = (v, warnIf) => `<span class="chip ${v === warnIf ? "warn" : v === "UNSUPPORTED" || v == null ? "off" : ""}">${esc(nice(v || "Unknown"))}</span>`;
+    openSheet(`
+      <h2>Car details<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
+      <h3 class="about-h">Body</h3>
+      ${st.locked != null ? row("Lock", `<span class="chip ${st.locked ? "" : "warn"}">${st.locked ? "Locked" : "Unlocked"}</span>`) : ""}
+      ${parts.filter(([k]) => st[k] && st[k] !== "UNSUPPORTED").map(([k, l]) => row(l, chip(st[k], "OPEN"))).join("")}
+      ${st.lights ? row("Lights", chip(st.lights, "ON")) : ""}
+      ${st.doorsLocked && st.doorsLocked !== "UNKNOWN" ? row("Doors locked", `<span class="val">${esc(nice(st.doorsLocked))}</span>`) : ""}
+      ${d.climate?.windowHeatingFront && d.climate.windowHeatingFront !== "UNSUPPORTED" ? row("Window heating", `<span class="val">front ${esc(nice(d.climate.windowHeatingFront).toLowerCase())} · rear ${esc(nice(d.climate.windowHeatingRear || "–").toLowerCase())}</span>`) : ""}
+      ${ch.plug ? row("Cable", `<span class="val">${ch.plug === "CONNECTED" ? "Plugged in" : "Unplugged"}${ch.plugLock ? ` · ${ch.plugLock === "LOCKED" ? "locked" : "released"}` : ""}</span>`) : ""}
+      ${d.maintenance || d.health ? `<h3 class="about-h">Service</h3>
+        ${m.inspectionDays != null || m.inspectionKm != null ? row(`${icon("wrench")}Inspection due`, `<span class="val">${[m.inspectionDays != null ? num(m.inspectionDays) + " days" : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" / ")}</span>`) : ""}
+        ${m.oilDays != null || m.oilKm != null ? row(`${icon("flame")}Oil service`, `<span class="val">${[m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ")}</span>`) : ""}
+        ${warnings.length ? warnings.map((w) => row(`<span style="color:var(--warn)">${icon("warn")}${esc(nice(w.category))}</span>`, `<span class="val">${w.defects} warning${w.defects > 1 ? "s" : ""}</span>`)).join("") : row(`${icon("car")}Warning lights`, `<span class="chip">None</span>`)}
+        ${m.partner ? row(`<div><div>${esc(m.partner.name)}</div><div class="muted small">${esc([m.partner.street, m.partner.house].filter(Boolean).join(" "))}${m.partner.city ? ", " + esc(m.partner.city) : ""}</div></div>`,
+          `<span class="top-actions">${m.partner.phone ? `<a class="icon-btn" href="tel:${esc(m.partner.phone)}" title="Call">${icon("phone")}</a>` : ""}${m.partner.lat ? `<a class="icon-btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${m.partner.lat},${m.partner.lon}" title="Directions">${icon("nav")}</a>` : ""}</span>`) : ""}` : ""}
+      <h3 class="about-h">Vehicle</h3>
+      ${d.vehicle.title || d.vehicle.model ? row("Model", `<span class="val">${esc(d.vehicle.title || d.vehicle.model)} ${esc(d.vehicle.modelYear || "")}</span>`) : ""}
+      ${mileage != null ? row("Odometer", `<span class="val">${num(mileage)} km</span>`) : ""}
+      ${d.climate?.outsideC != null ? row("Outside", `<span class="val">${num(d.climate.outsideC, 0)} °C</span>`) : ""}
+      ${row("VIN", `<span class="val small">${esc(d.vehicle.vin || settings.vin)}</span>`)}
+      ${d.vehicle.software ? row("Software", `<span class="val">${esc(d.vehicle.software)}${d.connection?.softwareUpdate ? ` · ${esc(nice(d.connection.softwareUpdate))}` : ""}</span>`) : ""}
+      ${d.range?.secondary ? row("Second engine", `<span class="val">${num(d.range.secondary.km)} km</span>`) : ""}
+      ${d.range?.adBlueKm != null ? row("AdBlue range", `<span class="val">${num(d.range.adBlueKm)} km</span>`) : ""}
+      ${(d.vehicle.operations || []).length ? `<h3 class="about-h">Remote commands</h3>
+        <div class="chips">${d.vehicle.operations.map((o) => `<span class="chip off">${esc(nice(o.name.replace(/([A-Z])/g, " $1")))}${o.spin ? " · S-PIN" : ""}</span>`).join("")}</div>` : ""}
+      ${Object.keys(d.freshness || {}).length ? `<h3 class="about-h">Last reported by the car</h3>
+        ${Object.entries(d.freshness).map(([k, t]) => row(esc(k), `<span class="val small">${esc(rel(t) || new Date(t).toLocaleString())}</span>`)).join("")}` : ""}
+      ${Object.entries(d.errors || {}).filter(([k]) => k !== "extras" && !d[k]).length ? `<h3 class="about-h">Not available</h3>
+        ${Object.entries(d.errors).filter(([k]) => k !== "extras" && !d[k]).map(([k, m]) => row(esc(nice(k)), `<span class="val small">${esc(m)}</span>`)).join("")}` : ""}`);
+  }
 
   function viewClimate() {
     const c = S.data.climate;
@@ -626,9 +666,9 @@
         <h3>Extras</h3>
         ${X() ? `<div class="row"><span class="lbl">${icon("window")}Window heating</span>${toggle("window_heating", winOn)}</div>`
           : c.windowHeatingFront && c.windowHeatingFront !== "UNSUPPORTED" ? `<div class="row"><span class="lbl">${icon("window")}Window heating</span><span class="chip ${winOn ? "" : "off"}">${winOn ? "On" : "Off"}</span></div>` : ""}
-        ${has("ACTIVE_VENTILATION") && caps().length ? `<div class="row"><span class="lbl">${icon("fan")}Ventilation</span>
+        ${has("ACTIVE_VENTILATION") && caps().length ? `<div class="row"><span class="lbl">${icon("fan")}<div><div>Ventilation</div><div class="muted small">${[S.data.vent?.state ? nice(S.data.vent.state) : null, S.data.vent?.durationMin ? `runs ${S.data.vent.durationMin} min` : null].filter(Boolean).join(" · ")}</div></div></span>
           <span class="top-actions"><button class="btn" data-act="ventilation_start">Start</button><button class="btn" data-act="ventilation_stop">Stop</button></span></div>` : ""}
-        ${has("AUXILIARY_HEATING") && caps().length ? `<div class="row"><span class="lbl">${icon("flame")}Auxiliary heating</span>
+        ${has("AUXILIARY_HEATING") && caps().length ? `<div class="row"><span class="lbl">${icon("flame")}<div><div>Auxiliary heating</div><div class="muted small">${[S.data.aux?.state ? nice(S.data.aux.state) : null, S.data.aux?.startMode ? nice(S.data.aux.startMode) : null, S.data.aux?.durationMin ? `${S.data.aux.durationMin} min` : null, S.data.aux?.targetC != null ? `${num(S.data.aux.targetC, 1)} °C` : null, S.data.aux?.readyAt ? `ready ${hhmmOf(S.data.aux.readyAt)}` : null].filter(Boolean).join(" · ")}</div></div></span>
           <span class="top-actions"><button class="btn" data-act="aux_heating_start">Start</button><button class="btn" data-act="aux_heating_stop">Stop</button></span></div>` : ""}
         ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Charging cable</span><span class="chip ${c.plug === "CONNECTED" ? "" : "off"}">${nice(c.plug)}</span></div>` : ""}
         ${X() && (c.seatLeft != null || c.seatRight != null) ? `
@@ -675,7 +715,9 @@
           <div class="inner"><b>${num(soc)}%</b><span>${num(c.rangeKm)} km</span></div>
         </div>
         <span class="state-pill ${charging ? "on" : ""}">${icon("bolt")}${nice(c.state || "Unknown")}${charging && c.powerKw ? ` · ${num(c.powerKw, 1)} kW` : ""}</span>
-        ${charging ? `<p class="muted small">${c.minutesToFull != null ? `Full (to ${num(c.targetPct)}%) in ${minutes(c.minutesToFull)}` : ""}${c.rateKmh ? ` · +${num(c.rateKmh)} km/h` : ""}</p>` : "<br>"}
+        ${charging ? `<p class="muted small">${[c.fullAt ? `${num(c.targetPct)}% at ${hhmmOf(c.fullAt)}` : c.minutesToFull != null ? `${num(c.targetPct)}% in ${minutes(c.minutesToFull)}` : null,
+            c.minutesToFull != null && c.fullAt ? minutes(c.minutesToFull) + " to go" : null, c.rateKmh ? `+${num(c.rateKmh)} km per hour` : null].filter(Boolean).join(" · ")}</p>` : "<br>"}
+        ${c.errorReason && c.errorReason !== "OFF" ? `<p class="notice">${esc(nice(c.errorReason))}</p>` : ""}
         <div class="actions" style="margin-top:6px">
           ${charging ? `<button class="btn danger block" data-act="charge_stop">Stop charging</button>` : `<button class="btn ok block" data-act="charge_start">Start charging</button>`}
         </div>
@@ -685,13 +727,21 @@
         <div class="seg">${limits.map((l) => `<button class="${c.targetPct === l ? "on" : ""}" data-limit="${l}">${l}</button>`).join("")}</div>
         <p class="muted small" style="margin:10px 0 0">80% is kinder to the battery for daily driving.</p>
       </div>
+      ${(c.modes || []).length > 1 && op("setChargeMode") ? `<div class="card">
+        <h3>When to charge</h3>
+        <div class="seg">${c.modes.map((m) => `<button class="${c.mode === m ? "on" : ""}" data-mode="${esc(m)}">${esc(MODE_LABEL[m] || nice(m))}</button>`).join("")}</div>
+        <p class="muted small" style="margin:10px 0 0">${c.mode === "PREFERRED_CHARGING_TIMES" ? "Charges in the cheaper-rate hours of the charging location." : c.mode === "MANUAL" ? "Charges as soon as the cable is plugged in." : esc(MODE_LABEL[c.mode] || nice(c.mode || ""))}</p>
+      </div>` : ""}
       <div class="card">
         <h3>Settings</h3>
         ${c.batteryCare != null ? `<div class="row"><span class="lbl">${icon("leaf")}Battery care${c.careTargetPct ? ` <span class="muted small">(${c.careTargetPct}%)</span>` : ""}</span>${X() ? toggle("battery_care", c.batteryCare === "ACTIVATED") : `<span class="chip ${c.batteryCare === "ACTIVATED" ? "" : "off"}">${c.batteryCare === "ACTIVATED" ? "On" : "Off"}</span>`}</div>` : ""}
-        ${c.maxCurrent != null ? `<div class="row"><span class="lbl">${icon("bolt")}Reduced AC current</span>${toggle("reduced_current", c.maxCurrent === "REDUCED")}</div>` : ""}
+        ${op("setChargingCurrent")?.params?.includes("maxChargingCurrentAmpere") ? `<div class="row col"><span class="lbl">${icon("bolt")}AC current</span>
+          <div class="seg">${[5, 10, 13, 32].map((a) => `<button class="${c.maxAmpere === a ? "on" : ""}" data-amp="${a}">${a} A</button>`).join("")}</div></div>`
+          : c.maxCurrent != null ? `<div class="row"><span class="lbl">${icon("bolt")}Reduced AC current</span>${toggle("reduced_current", c.maxCurrent === "REDUCED")}</div>` : ""}
         ${c.autoUnlockPlug != null ? `<div class="row"><span class="lbl">${icon("plug")}Release cable when charged</span>${X() ? toggle("auto_unlock_plug", c.autoUnlockPlug !== "OFF") : `<span class="chip ${c.autoUnlockPlug !== "OFF" ? "" : "off"}">${c.autoUnlockPlug !== "OFF" ? "On" : "Off"}</span>`}</div>` : ""}
         ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Cable</span><span class="val">${c.plug === "CONNECTED" ? "Plugged in" : "Unplugged"}${c.plugLock ? ` · ${c.plugLock === "LOCKED" ? "locked" : "released"}` : ""}</span></div>` : ""}
-        <div class="row"><span class="lbl">Charger type</span><span class="val">${esc(c.type || "–")}</span></div>
+        <div class="row"><span class="lbl">Charger type</span><span class="val">${esc(c.type && c.type !== "OFF" ? c.type : "–")}</span></div>
+        ${c.atSavedLocation != null ? `<div class="row"><span class="lbl">${icon("pin")}At a saved charging location</span><span class="val">${c.atSavedLocation ? esc(S.data.profiles?.currentName || "Yes") : "No"}</span></div>` : ""}
       </div>`;
   }
 
@@ -863,9 +913,11 @@
         <div class="card">
           <h3>${esc(x.name)} ${x.id === pr.currentId ? `<span class="chip">Car is here</span>` : ""}</h3>
           <div class="row"><span class="lbl">${icon("bolt")}Charge to</span><span class="val">${num(x.targetSoc)} %</span></div>
-          <div class="row"><span class="lbl">${icon("leaf")}Charge right away up to</span><span class="val">${num(x.minSoc)} %</span></div>
+          <div class="row"><span class="lbl">${icon("leaf")}Charge right away up to</span><span class="val">${x.minSocOn === false ? "Off" : num(x.minSoc) + " %"}</span></div>
           <div class="row"><span class="lbl">${icon("plug")}Current</span><span class="val">${x.maxCurrent === "REDUCED" ? "Reduced" : "Maximum"}${x.autoUnlock && x.autoUnlock !== "OFF" ? " · cable released when done" : ""}</span></div>
           <div class="row"><span class="lbl">${icon("wake")}Cheaper-rate hours</span><span class="val">${(x.times || []).filter((t) => t.enabled).map((t) => `${t.start}–${t.end}`).join(", ") || "Any time"}</span></div>
+          ${(x.timers || []).length ? `<h3 style="margin-top:12px">Timers</h3>${x.timers.map((t) => `<div class="row"><span class="lbl">${icon("wake")}<div><div>${esc(t.time || "–")}</div><div class="muted small">${t.type === "ONE_OFF" ? esc(nice(t.oneOffDay || "Once")) : esc(daysText({ days: t.days, type: "RECURRING" }))}</div></div></span>
+            <label class="switch"><input type="checkbox" data-ptimer="${x.id}:${t.id}" ${t.enabled ? "checked" : ""}><span></span></label></div>`).join("")}` : ""}
           ${x.id === pr.currentId && pr.nextChargingTime ? `<p class="muted small" style="margin:6px 0 0">Next charging starts at ${esc(pr.nextChargingTime)}</p>` : ""}
           <button class="btn block" style="margin-top:10px" data-edit-profile="${x.id}">Edit</button>
         </div>`).join("");
@@ -1264,8 +1316,16 @@
   }
 
   // ------------------------------------------------------------------ events
+  document.addEventListener("change", (e) => {
+    const sw = e.target.closest("[data-ptimer]");
+    if (!sw) return;
+    const [pid, tid] = sw.dataset.ptimer.split(":").map(Number);
+    S.plans = null;
+    act("charging_profile", { id: pid, timers: [{ id: tid, enabled: sw.checked }] }, `Charging timer ${sw.checked ? "on" : "off"}`);
+  });
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile],[data-minsoc]");
+    if (e.target.closest("[data-details]")) return openDetails();
+    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-mode],[data-amp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile],[data-minsoc]");
     if (!t) { const w = e.target.closest("[data-why]"); if (w) toast(w.dataset.why); return; }
     if (t.dataset.minsoc) { S.plans = null; return act("departure_min_soc", { minSoc: Number(t.dataset.minsoc) }, `Minimum charge ${t.dataset.minsoc}%`); }
     if (t.dataset.cview && !t.dataset.tab) { S.chargeView = t.dataset.cview; viewCharge(); return; }
@@ -1290,6 +1350,8 @@
       });
       return;
     }
+    if (t.dataset.mode) { act("charge_mode", { mode: t.dataset.mode }, `Charge: ${MODE_LABEL[t.dataset.mode] || nice(t.dataset.mode)}`); return; }
+    if (t.dataset.amp) { act("charge_current", { ampere: Number(t.dataset.amp) }, `AC current ${t.dataset.amp} A`); return; }
     if (t.dataset.limit) { act("charge_limit", { limit: Number(t.dataset.limit) }, `Charge limit ${t.dataset.limit}%`); return; }
     if (t.dataset.period) { S.period = t.dataset.period; S.offset = 0; viewTrips(); return; }
     if (t.dataset.offset) { S.offset = Math.max(0, S.offset + Number(t.dataset.offset)); viewTrips(); return; }

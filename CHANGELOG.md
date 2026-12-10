@@ -2,6 +2,24 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.2.0] – 2026-12-11
+
+### Changed
+- **Leaner home screen (5S).**
+  - **Sort:** the doors, service and vehicle cards moved off the dashboard.
+  - **Set in order:** battery and range first, then one check line, the main actions, the location and two tiles.
+  - **Shine:** the check line says **All good** or names what needs attention, such as an unlocked car, an open door, lights on, warning lights or service due. Tap it for **Car details**.
+  - **Standardize:** every tile has the same layout.
+- **New colours for 2027:** graphite layers, an electric cyan-to-mint accent on buttons, rings and selections, hairline borders and softer corners.
+
+### Added
+Everything Škoda's official API reports is now shown:
+- **Charging:** km gained per hour, the clock time it's full, the reason when charging stops with an error, and whether the car is at a saved charging location.
+- **Charging controls:** **when to charge** (now or cheaper hours, as the car offers) and the **AC current in amps** (5/10/13/32 A) on cars that take it.
+- **Charging locations:** their **charging timers**, each with its own on/off switch, and whether "charge right away" is switched on.
+- **Climate:** ventilation and auxiliary heating state, run time, target temperature and when it will be warm.
+- **Car details:** door lock detail, window heating front and rear, the remote commands your car accepts, when the car last reported each part, and which parts Škoda doesn't offer for it.
+
 ## [2.1.0] – 2026-12-11
 
 ### Changed
@@ -291,6 +309,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.0...v2.0.1

@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "2.1.0";
+export const VERSION = "2.2.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -277,7 +277,8 @@ export function normStatus(s) {
   const rel = g(s, "overall.reliableLockStatus"), raw = g(s, "overall.locked");
   const locked = rel === "LOCKED" ? true : rel === "UNLOCKED" ? false : raw === "YES" ? true : raw === "NO" ? false : null;
   return { updated: ts(s), locked, lockDetail: raw, doors: g(s, "overall.doors"), windows: g(s, "overall.windows"),
-    lights: g(s, "overall.lights"), trunk: g(s, "detail.trunk"), bonnet: g(s, "detail.bonnet"), sunroof: g(s, "detail.sunroof") };
+    lights: g(s, "overall.lights"), trunk: g(s, "detail.trunk"), bonnet: g(s, "detail.bonnet"), sunroof: g(s, "detail.sunroof"),
+    doorsLocked: g(s, "overall.doorsLocked") };
 }
 const eng = (e) => e && { type: e.engineType ?? null, fuelPct: e.currentFuelLevelInPercent ?? null, socPct: e.currentSoCInPercent ?? null, km: e.remainingRangeInKm ?? null };
 export function normRange(r) {
@@ -359,9 +360,12 @@ export function normDeparture(d) {
 export function normProfiles(p) {
   const cur = p.currentVehiclePositionProfile;
   return { updated: ts(p), currentId: cur ? cur.id : null, nextChargingTime: cur ? hhmm(cur.nextChargingTime) : null,
+    currentName: cur?.name ?? null, currentTargetSoc: cur?.targetStateOfChargeInPercent ?? null,
     profiles: (p.chargingProfiles || p.profiles || []).map((x) => ({ id: x.id, name: x.name, lat: g(x, "location.latitude"), lon: g(x, "location.longitude"),
       targetSoc: g(x, "settings.targetStateOfChargeInPercent"), minSoc: g(x, "settings.minBatteryStateOfCharge.minimumBatteryStateOfChargeInPercent"),
-      maxCurrent: g(x, "settings.maxChargingCurrent"), autoUnlock: g(x, "settings.autoUnlockPlugWhenCharged"), times: times(x.preferredChargingTimes) })) };
+      maxCurrent: g(x, "settings.maxChargingCurrent"), autoUnlock: g(x, "settings.autoUnlockPlugWhenCharged"), times: times(x.preferredChargingTimes),
+      minSocOn: g(x, "settings.minBatteryStateOfCharge.enabled"),
+      timers: (x.timers || []).map((t) => ({ id: t.id, enabled: !!t.enabled, time: hhmm(t.time), type: t.type ?? null, days: t.recurringOn || [], oneOffDay: t.oneOffDay ?? null })) })) };
 }
 
 // --------------------------------------------------------------------------- validation
@@ -550,6 +554,18 @@ function applyProfileEdits(profile, body) {
     }
     changed = true;
   }
+  if (Array.isArray(body.timers)) {
+    const byId = new Map((p.timers || []).map((x) => [x.id, x]));
+    for (const t of body.timers) {
+      const cur = byId.get(t.id);
+      if (!cur) throw bad("unknown timer");
+      if (t.enabled != null) cur.enabled = !!t.enabled;
+      if (t.time != null) cur.time = parseHHMM(t.time);
+      if (t.days != null) { cur.type = "RECURRING"; cur.recurringOn = parseDays(t.days); delete cur.oneOffDay; }
+    }
+    changed = true;
+  }
+  if (typeof body.minSocOn === "boolean") { p.settings.minBatteryStateOfCharge = { ...(p.settings.minBatteryStateOfCharge || {}), enabled: body.minSocOn }; changed = true; }
   if (!changed) throw bad("nothing to change");
   for (const x of p.preferredChargingTimes || []) { x.startTime = hhmm(x.startTime); x.endTime = hhmm(x.endTime); }
   for (const x of p.timers || []) if (typeof x.time === "string") x.time = x.time.slice(0, 5);
@@ -742,13 +758,19 @@ export function normPublic(raw, fetchedAt = Date.now()) {
   const ch = v.charging;
   const charging = ch ? { ...normCharging(ch), plug: g(ch, "status.plugConnectionState"), plugLock: g(ch, "status.plugLockState"),
     fullAt: g(ch, "status.fullyChargedAt"), careTargetPct: g(ch, "settings.batteryCareModeTargetValueInPercent"),
-    maxAmpere: g(ch, "settings.maxChargeCurrentAcAmpere"), modes: g(ch, "settings.availableChargeModes") } : null;
+    maxAmpere: g(ch, "settings.maxChargeCurrentAcAmpere"), modes: g(ch, "settings.availableChargeModes"),
+    errorReason: g(ch, "status.chargingErrorReason") } : null;
   const a = v.airConditioning;
   const climate = a ? { updated: ts(a), state: a.state ?? null, targetC: celsius(a.targetTemperature), outsideC: null,
     windowHeatingFront: g(a, "windowHeating.front"), windowHeatingRear: g(a, "windowHeating.rear"),
     seatLeft: null, seatRight: null, acAtUnlock: a.airConditioningAtUnlock ?? null, withoutExternalPower: a.airConditioningWithoutExternalPower ?? null,
     readyAt: a.estimatedReachOfTargetTemperatureAt ?? null, plug: charging?.plug ?? null, camping: null, campingEndsAt: null, timers: [],
+    windowHeatingOn: g(a, "windowHeating.enabled"),
     auxState: g(v, "auxiliaryHeating.state"), ventilationState: g(v, "activeVentilation.state") } : null;
+  const ax = v.auxiliaryHeating, vt = v.activeVentilation;
+  const aux = ax && ax.state !== "UNSUPPORTED" ? { state: ax.state ?? null, startMode: ax.startMode ?? null, durationMin: ax.durationInSeconds != null ? Math.round(ax.durationInSeconds / 60) : null,
+    targetC: celsius(ax.targetTemperature), readyAt: ax.estimatedReachOfTargetTemperatureAt ?? null, updated: ts(ax) } : null;
+  const vent = vt && vt.state !== "UNSUPPORTED" ? { state: vt.state ?? null, durationMin: vt.durationInSeconds != null ? Math.round(vt.durationInSeconds / 60) : null, updated: ts(vt) } : null;
   const pp = v.parkingPosition;
   const position = pp && g(pp, "gpsCoordinates.latitude") != null ? { updated: ts(v.status) || null, state: pp.state ?? null,
     lat: g(pp, "gpsCoordinates.latitude"), lon: g(pp, "gpsCoordinates.longitude"), address: pp.formattedAddress ?? null } : null;
@@ -760,7 +782,11 @@ export function normPublic(raw, fetchedAt = Date.now()) {
     charging, climate, position,
     odometer: v.odometer ? { km: v.odometer.mileageInKm ?? null, updated: ts(v.odometer) } : null,
     profiles: v.chargingProfiles ? normProfiles(v.chargingProfiles) : null,
+    aux, vent,
     connection: pp ? { inMotion: pp.state === "IN_MOTION" } : null,
+    // when the car last reported each part
+    freshness: Object.fromEntries([["Status", v.status], ["Range", v.fuelStatus], ["Odometer", v.odometer], ["Climate", v.airConditioning],
+      ["Auxiliary heating", ax], ["Ventilation", vt], ["Charging", ch], ["Charging locations", v.chargingProfiles]].map(([k, o]) => [k, o ? ts(o) : null]).filter(([, t]) => t)),
     errors,
     fetched: new Date(fetchedAt).toISOString(),
   };
@@ -821,7 +847,7 @@ async function plansPublic(pub, oldApi, vin) {
   return out;
 }
 
-const PUB_ACTIONS = new Set(["charge_start", "charge_stop", "charge_limit", "reduced_current", "ac_start", "ac_stop",
+const PUB_ACTIONS = new Set(["charge_start", "charge_stop", "charge_limit", "reduced_current", "charge_current", "charge_mode", "ac_start", "ac_stop",
   "aux_heating_start", "aux_heating_stop", "ventilation_start", "ventilation_stop", "charging_profile"]);
 
 async function actionPublic(pub, vin, name, b) {
@@ -833,6 +859,16 @@ async function actionPublic(pub, vin, name, b) {
     charge_stop: () => pub.req("POST", `${base}/charging/stop`),
     charge_limit: () => pub.req("PUT", `${base}/charging/limit`, { targetStateOfChargeInPercent: parsePct(b.limit, 50, 100) }),
     reduced_current: () => pub.req("PUT", `${base}/charging/current`, { chargingCurrent: b.enabled ? "REDUCED" : "MAXIMUM" }),
+    charge_current: () => {
+      const a = Number(b.ampere);
+      if (![5, 10, 13, 32].includes(a)) throw bad("AC current must be 5, 10, 13 or 32 A");
+      return pub.req("PUT", `${base}/charging/current`, { maxChargingCurrentAmpere: a });
+    },
+    charge_mode: () => {
+      const modes = ["MANUAL", "TIMER", "TIMER_CHARGING_WITH_CLIMATISATION", "PREFERRED_CHARGING_TIMES", "ONLY_OWN_CURRENT", "IMMEDIATE_DISCHARGING", "HOME_STORAGE_CHARGING"];
+      if (!modes.includes(b.mode)) throw bad("unknown charge mode");
+      return pub.req("PUT", `${base}/charging/mode`, { chargeMode: b.mode });
+    },
     ac_start: () => pub.req("POST", `${base}/air-conditioning/start`, dropNulls({ targetTemperature: temp(b.temperature),
       airConditioningWithoutExternalPower: b.withoutExternalPower == null ? null : !!b.withoutExternalPower })),
     ac_stop: () => pub.req("POST", `${base}/air-conditioning/stop`),
@@ -841,7 +877,8 @@ async function actionPublic(pub, vin, name, b) {
       const params = o?.vehicleDependentParameters?.map((p) => p.name) || [];
       return pub.req("POST", `${base}/auxiliary-heating/start`, dropNulls({ spin: parseSpin(b.spin),
         targetTemperature: params.includes("targetTemperature") && b.temperature != null ? temp(b.temperature) : null,
-        startMode: params.includes("startMode") ? (b.startMode === "VENTILATION" ? "VENTILATION" : "HEATING") : null }));
+        startMode: params.includes("startMode") ? (b.startMode === "VENTILATION" ? "VENTILATION" : "HEATING") : null,
+        durationInSeconds: b.minutes != null ? Math.max(10, Math.min(60, Math.round(Number(b.minutes) || 0))) * 60 : null }));
     },
     aux_heating_stop: () => pub.req("POST", `${base}/auxiliary-heating/stop`),
     ventilation_start: () => pub.req("POST", `${base}/active-ventilation/start`),

@@ -1,1 +1,1 @@
-{"version":"2.1.0","date":"2026-12-11","notes":["Keeps the hour's last requests for commands","Caches longer when Škoda's hourly requests run low"]}
+{"version":"2.2.0","date":"2026-12-11","notes":["Cleaner home screen: one check line, details on tap","Shows everything Škoda's official API reports: charging speed, AC current, charge mode, charging timers, ventilation and more"]}

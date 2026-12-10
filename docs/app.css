@@ -606,3 +606,6 @@ main { padding-top: calc(env(safe-area-inset-top) + var(--top-h) + 4px); }
   .subnav { top: var(--top-h); }
 }
 .hero2 .hero-img img { margin: -14px 0 -22px; }
+.pair2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair2 .field { margin: 0; }
+.small-btn { padding: 7px 14px; min-height: 0; font-size: 13.5px; flex: none; }

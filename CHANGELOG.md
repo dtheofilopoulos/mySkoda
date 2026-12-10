@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.1] – 2026-12-11
+
+### Changed
+- **Tidier Settings.**
+  - **Your car** (name and number plate, side by side) comes first.
+  - **Škoda's official API** is now a single line with the key's last characters, its expiry date and the VIN. **Change** opens the fields for a new key only when you need them.
+  - The extras text is shorter.
+- **The bridge address is no longer in the app.** It comes from `config.js`, so there's nothing to set or show. A stored address is ignored unless it points to a local test bridge.
+
 ## [2.4.0] – 2026-12-11
 
 ### Changed
@@ -334,6 +343,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.4.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.1.0...v2.2.0

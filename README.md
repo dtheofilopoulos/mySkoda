@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.4.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.4.1-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -92,7 +92,7 @@ Its commands start and stop charging and climate, set the charge limit and curre
 2. **Workers & Pages → Create → Import a repository**, then connect GitHub and pick **mySkoda**.
 3. **Path** (under Advanced settings): `/worker`. Leave the build command empty; the deploy command is `npx wrangler deploy`.
 4. Deploy. The bridge gets an address like `https://myskoda.<you>.workers.dev`, and opening it shows `"ok": true`.
-5. Put that address in [`docs/config.js`](docs/config.js) (`window.MYSKODA_BRIDGE = "https://…"`). This repo's bridge runs at `https://myskoda.d-theofilopoulos-github.workers.dev`.
+5. Put that address in [`docs/config.js`](docs/config.js) (the app has no setting for it) (`window.MYSKODA_BRIDGE = "https://…"`). This repo's bridge runs at `https://myskoda.d-theofilopoulos-github.workers.dev`.
 
 Then, on the iPhone: open the app in **Safari**, connect with your API key and VIN, and tap **Share → Add to Home Screen**.
 

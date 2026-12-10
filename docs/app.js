@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.4.0";
+  const VERSION = "2.4.1";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -16,7 +16,8 @@
   );
   delete settings.token; delete settings.session; delete settings.demo;
   try { localStorage.removeItem("myskoda.last.demo"); } catch {}
-  const bridgeUrl = () => (settings.url || DEFAULT_BRIDGE).replace(/\/+$/, "");
+  // the bridge address comes from config.js; a stored address only counts for local testing
+  const bridgeUrl = () => ((settings.url && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(settings.url) ? settings.url : DEFAULT_BRIDGE || settings.url) || "").replace(/\/+$/, "");
   function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
   function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 
@@ -1074,19 +1075,25 @@
     const extrasOn = !!settings.refresh;
     openSheet(`
       <h2>Settings<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
-      <h3 class="about-h">Škoda's official API</h3>
-      ${settings.apiKey ? `<div class="row"><span class="lbl">API key</span><span class="val">${keyHint(settings.apiKey)}</span></div>
-        ${S.data?.keyExpiresAt ? `<div class="row"><span class="lbl">Expires</span><span class="val">${day(S.data.keyExpiresAt)}</span></div>` : ""}
-        ${quotaText() ? `<p class="muted small">${esc(quotaText())}</p>` : ""}` : `<p class="muted small">Not set up. With an API key from the MyŠkoda app the app uses Škoda's official API.</p>`}
-      <div class="field"><label for="sKey">${settings.apiKey ? "Replace API key" : "API key"}</label><input id="sKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key from the MyŠkoda app"></div>
-      <p class="small"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create or renew a key in the MyŠkoda app</a></p>
-      ${cars || `<div class="field"><label for="sVinTxt">VIN</label><input id="sVinTxt" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}"></div>`}
       <h3 class="about-h">Your car</h3>
-      <div class="field"><label for="sName">Name</label><input id="sName" type="text" maxlength="40" value="${esc(settings.carName)}" placeholder="${esc(S.data?.vehicle?.name || "From Škoda")}"></div>
-      <div class="field"><label for="sPlate">Number plate</label><input id="sPlate" type="text" maxlength="15" autocapitalize="characters" spellcheck="false" value="${esc(settings.plate)}" placeholder="${esc(S.data?.vehicle?.plate || "e.g. IKX-1234")}"></div>
+      <div class="pair2">
+        <div class="field"><label for="sName">Name</label><input id="sName" type="text" maxlength="40" value="${esc(settings.carName)}" placeholder="${esc(S.data?.vehicle?.name || "From Škoda")}"></div>
+        <div class="field"><label for="sPlate">Number plate</label><input id="sPlate" type="text" maxlength="15" autocapitalize="characters" spellcheck="false" value="${esc(settings.plate)}" placeholder="${esc(S.data?.vehicle?.plate || "IKX-1234")}"></div>
+      </div>
       <p class="muted small">Shown in mySkoda only. Leave empty to use what Škoda has on file.</p>
+      ${cars}
+      <h3 class="about-h">Škoda's official API</h3>
+      <div class="row"><span class="lbl">${icon("lock")}<div><div>${settings.apiKey ? `API key ${keyHint(settings.apiKey)}` : "No API key yet"}</div>
+        <div class="muted small">${[S.data?.keyExpiresAt ? "valid until " + day(S.data.keyExpiresAt) : null, settings.vin ? "VIN " + esc(settings.vin) : null].filter(Boolean).join(" · ")}</div></div></span>
+        <button class="btn small-btn" type="button" id="sKeyEdit">${settings.apiKey ? "Change" : "Add"}</button></div>
+      ${quotaText() ? `<p class="muted small" style="margin:4px 0 0">${esc(quotaText())}</p>` : ""}
+      <div id="sKeyBox" ${settings.apiKey ? "hidden" : ""}>
+        <div class="field"><label for="sKey">New API key</label><input id="sKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key from the MyŠkoda app"></div>
+        ${cars ? "" : `<div class="field"><label for="sVinTxt">VIN</label><input id="sVinTxt" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}"></div>`}
+        <p class="small" style="margin:0"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create a key in the MyŠkoda app</a></p>
+      </div>
       <h3 class="about-h">Extras (Škoda ID)</h3>
-      <p class="muted small">Lock and unlock, honk & flash, trips, charging history, departure timers, service and camping mode aren't in the official API yet. They use your Škoda ID and the older app interface, which Škoda is switching off for unofficial apps.</p>
+      <p class="muted small">Lock, honk, trips, charging history, departure timers and service, which the official API doesn't have yet. They use your Škoda ID while Škoda still allows it.</p>
       ${extrasOn ? `<div class="row"><span class="lbl">Signed in</span><span class="val">${esc(settings.email || "Škoda ID")}</span></div>
         <div class="actions"><button class="btn" value="extras_off">Sign out of extras</button></div>`
         : `<div class="field"><label for="sEmail">Email</label><input id="sEmail" type="email" autocomplete="username" value="${esc(settings.email)}"></div>
@@ -1094,14 +1101,11 @@
         <div class="actions"><button class="btn" value="extras_on">Sign in for extras</button></div>`}
       <div class="actions"><button class="btn primary" value="save">Save</button></div>
       <div class="actions"><button class="btn danger" value="logout">Sign out completely</button></div>
-      <details class="adv"><summary>Advanced</summary>
-        <div class="field"><label for="sUrl">Bridge address</label><input id="sUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
-        <button class="btn block" value="save">Save address</button>
-      </details>
       <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     const vals = () => ({ key: $("#sKey", sheet)?.value.trim(), vin: ($("#sVin", sheet)?.value || $("#sVinTxt", sheet)?.value || "").trim().toUpperCase(),
       url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
     let v0 = null;
+    $("#sKeyEdit", sheet)?.addEventListener("click", () => { const b = $("#sKeyBox", sheet); b.hidden = !b.hidden; if (!b.hidden) $("#sKey", sheet).focus(); });
     sheet.querySelectorAll("button[value]").forEach((b) => b.addEventListener("click", () => { v0 = vals(); }));
     sheet.addEventListener("close", async function done() {
       sheet.removeEventListener("close", done);
@@ -1255,24 +1259,20 @@
         <button class="btn primary block" type="submit" id="lGo">Connect</button>
         <p class="small muted center">The API key stays on this device. Škoda limits requests per car each hour, so the app refreshes sparingly.</p>
         <p class="works center">Works with Škoda Connect</p>
-        <details class="adv"><summary class="small muted">Advanced</summary>
-          <div class="field"><label for="lUrl">Bridge address</label><input id="lUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
-        </details>
       </form>`;
     installHint();
     if (!DEFAULT_BRIDGE && !settings.url && !msg) {
       const n = document.createElement("p");
       n.className = "notice";
-      n.textContent = "Connecting isn't available: the mySkoda bridge address is missing (see Advanced).";
+      n.textContent = "Connecting isn't available: the mySkoda bridge address is missing from config.js.";
       $("#lKey", view).closest(".field").before(n);
     }
     $("#loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const key = $("#lKey").value.trim(), vin = $("#lVin").value.trim().toUpperCase().replace(/\s+/g, "");
       const email = $("#lEmail").value.trim(), pw = $("#lPw").value;
-      settings.url = $("#lUrl").value.trim();
       const url = bridgeUrl();
-      if (!url) { toast("The bridge address is missing (see Advanced).", "bad"); return; }
+      if (!url) { toast("The mySkoda bridge address is missing from config.js.", "bad"); return; }
       if (!key && !(email && pw)) { toast("Paste your API key, or sign in with your Škoda ID under Extras.", "bad"); return; }
       if (key && vin && !/^[A-Z0-9]{17}$/.test(vin)) { toast("A VIN has 17 letters and numbers.", "bad"); return; }
       if (key && !vin && !(email && pw)) { toast("Enter the car's VIN too.", "bad"); return; }

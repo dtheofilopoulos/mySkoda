@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "2.0.0";
+export const VERSION = "2.1.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -615,7 +615,8 @@ async function action(api, vin, name, b) {
 
 const PUB = "https://public.api.connect.skoda-auto.cz";
 const PUB_PARTS = "info,status,fuelStatus,odometer,parkingPosition,airConditioning,auxiliaryHeating,activeVentilation,charging,chargingProfiles,operations";
-const PUB_TTL = { normal: 8 * 60, force: 90, fresh: 0 }; // seconds a cached answer is good for
+const PUB_TTL = { normal: 8 * 60, force: 90, fresh: 0 }; // seconds a cached answer is good for (longer when requests run low)
+const PUB_RESERVE = 5;
 
 function parseQuota(h) {
   const num = (v) => (v == null || v === "" || isNaN(Number(v)) ? null : Number(v));
@@ -676,10 +677,19 @@ async function pubVehicle(pub, vin, mode = "normal") {
   let hit = null;
   if (ck) { const r = await cache.match(ck); if (r) hit = await r.json(); }
   const age = hit ? (Date.now() - hit.at) / 1000 : Infinity;
-  const quotaGone = hit?.quota && hit.quota.remaining != null && hit.quota.remaining <= 1 && hit.quota.resetAt && Date.parse(hit.quota.resetAt) > Date.now();
-  if (hit && (age < PUB_TTL[mode] || (quotaGone && mode !== "fresh"))) {
+  // Budget: keep the last PUB_RESERVE requests of the hour for commands and the checks right after them.
+  const q = hit?.quota;
+  const resetLater = q?.resetAt && Date.parse(q.resetAt) > Date.now();
+  const left = q?.remaining != null && resetLater ? q.remaining : null;
+  const share = left != null && q.limit ? left / q.limit : 1;
+  // the fewer requests left, the longer a cached answer stays good
+  const ttl = mode === "fresh" ? 0 : PUB_TTL[mode] * (share < 0.25 ? 4 : share < 0.5 ? 2 : 1);
+  // the check right after a command (cache made stale by it) may use the reserve, down to the last request
+  const afterCommand = hit && hit.at === 0;
+  const saving = mode !== "fresh" && left != null && (afterCommand ? left <= 1 : left <= PUB_RESERVE);
+  if (hit && (age < ttl || saving)) {
     pub.quota = hit.quota; pub.keyExpiresAt = hit.keyExpiresAt;
-    return { raw: hit.raw, at: hit.at, cached: true };
+    return { raw: hit.raw, at: hit.at, cached: true, note: saving && mode === "force" ? `Saving Škoda's last ${left} requests this hour for commands, so this is the latest data the bridge already has.` : null };
   }
   try {
     const raw = await pub.req("GET", `/api/v1/vehicles/${vin}?include=${PUB_PARTS}`);
@@ -693,8 +703,15 @@ async function pubVehicle(pub, vin, mode = "normal") {
   }
 }
 async function pubForget(pub, vin) {
+  // keep the answer (and the quota it carries) but make it stale, so the next refresh asks Škoda again
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  if (cache?.delete) await cache.delete(await pubCacheKey(pub.key, vin)).catch(() => {});
+  if (!cache) return;
+  const ck = await pubCacheKey(pub.key, vin);
+  const r = await cache.match(ck).catch(() => null);
+  if (!r) return;
+  const e = await r.json();
+  e.at = 0; e.quota = pub.quota || e.quota;
+  await cache.put(ck, new Response(JSON.stringify(e), { headers: { "Cache-Control": "max-age=86400", "Content-Type": "application/json" } }));
 }
 
 const PUB_ERR_PART = [["CHARGING_PROFILES", "profiles"], ["VEHICLE_STATUS", "status"], ["FUEL_STATUS", "range"], ["ODOMETER", "odometer"],

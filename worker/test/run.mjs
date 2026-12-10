@@ -216,7 +216,7 @@ await t("public API: answers are cached so the hourly limit lasts", async () => 
     const c = await call("POST", `/api/vehicles/${VIN}/actions/charge_stop`, { key: "KEY1", body: {} });
     assert.equal(c.data.via, "public");
     await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1" });
-    assert.equal(state.pubCalls, 3, "a command clears the cache");
+    assert.equal(state.pubCalls, 3, "a command makes the cached answer stale");
     state.pubLimited = true;
     for (const [k, v] of store) { const e = await v.clone().json(); e.at -= 3600e3; store.set(k, new Response(JSON.stringify(e))); }
     const r = await call("GET", `/api/vehicles/${VIN}?refresh=1`, { key: "KEY1" });
@@ -264,5 +264,24 @@ await t("public API: expired or wrong key", async () => {
   assert.equal(r.status, 401); assert.equal(r.data.apiKey, true); assert.match(r.data.error, /expired/);
   r = await call("GET", `/api/vehicles/${VIN}`, { key: "OTHER" });
   assert.equal(r.status, 403); assert.equal(r.data.apiKey, true);
+});
+
+await t("public API: last requests of the hour are kept for commands", async () => {
+  const store = new Map();
+  globalThis.caches = { default: { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => { store.set(k.url, v); }, delete: async (k) => store.delete(k.url) } };
+  try {
+    state.pubCalls = 16;                       // fake answers with remaining = 20 - calls = 3
+    await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1" });
+    for (const [k, v] of store) { const e = await v.clone().json(); e.at -= 3600e3; store.set(k, new Response(JSON.stringify(e))); }
+    const before = state.pubCalls;
+    const r = await call("GET", `/api/vehicles/${VIN}?refresh=1`, { key: "KEY1" });
+    assert.equal(state.pubCalls, before, "no request spent on a refresh");
+    assert.match(r.data.notice, /Saving/);
+    const c = await call("POST", `/api/vehicles/${VIN}/actions/charge_stop`, { key: "KEY1", body: {} });
+    assert.equal(c.status, 200, "commands still go through");
+    const n = state.pubCalls;
+    await call("GET", `/api/vehicles/${VIN}?refresh=1`, { key: "KEY1" });
+    assert.equal(state.pubCalls, n + 1, "the check after a command may use the reserve");
+  } finally { delete globalThis.caches; state.pubCalls = 0; }
 });
 console.log(`\n${pass} checks passed`);

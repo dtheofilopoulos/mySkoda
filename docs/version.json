@@ -1,1 +1,1 @@
-{"version":"2.0.2","date":"2026-12-11","notes":["Set your number plate and car name in Settings"]}
+{"version":"2.1.0","date":"2026-12-11","notes":["Keeps the hour's last requests for commands","Caches longer when Škoda's hourly requests run low"]}

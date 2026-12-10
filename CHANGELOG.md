@@ -2,6 +2,14 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.1.0] – 2026-12-11
+
+### Changed
+- **Stays further inside Škoda's hourly request limit.**
+  - Cached answers last longer as the hour's requests run low: twice as long past half, four times past three quarters.
+  - The hour's **last 5 requests are kept for commands** and the check right after each one. Refreshes then show the last data with a note instead of spending them.
+  - After a command, the app checks the car after 25 seconds and again after 2 minutes.
+
 ## [2.0.2] – 2026-12-11
 
 ### Added
@@ -283,6 +291,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.2...v2.1.0
 [2.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.2...v2.0.0

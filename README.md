@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.0.2-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.1.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -76,7 +76,11 @@ Its commands start and stop charging and climate, set the charge limit and curre
 
 **Extras (optional).** Some features aren't in the public API yet: lock and unlock, honk & flash, wake, trips, charging history, departure timers, service and warning lights, seat heating and camping mode. If you also sign in with your **Škoda ID**, the bridge fetches these through the older app interface and merges them in, with the public API's values winning. When Škoda switches that interface off, the extras disappear and the rest keeps working.
 
-- **Škoda allows about 20 requests per hour per car**, and failed requests count too. The bridge caches each answer: 8 minutes for normal refreshes, 90 seconds for a pull-to-refresh, cleared after a command. When the limit is used up, it shows the last answer. Settings shows how many requests are left and when the key expires.
+- **Škoda limits requests per car each hour** (shown in Settings), and failed requests count too. mySkoda keeps within it:
+  - **One request fetches everything:** status, battery, charging, climate, position and charging locations.
+  - **The bridge caches each answer**, shared by all your devices: 8 minutes for normal refreshes and 90 seconds for pull-to-refresh. These double when half the hour's requests are used up and quadruple when three quarters are.
+  - **The last 5 requests of the hour are kept for commands** and the check right after each one. Refreshes then show the last data with a note.
+  - **The app only refreshes while it's on screen:** every 5 minutes, and when you come back to it after 2 minutes or more. After a command it checks the car twice, after 25 seconds and after 2 minutes.
 - **The API key stays on your iPhone.** The bridge files its short cache under a hash of the key and keeps nothing else.
 - **Your password is never stored.** It is only used for the extras: it goes through the bridge to Škoda once, at sign-in.
 - **Your S-PIN is never stored.** You type it each time you lock, unlock or start auxiliary heating.
@@ -133,7 +137,7 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 ## Good to know
 
 - Features appear only if your car supports them, based on the capabilities the car reports.
-- Commands go to the car through Škoda's cloud. A sleeping car can take a minute to respond. After a public-API command, the app checks the car again after 20 and 75 seconds, which keeps it within the hourly limit.
+- Commands go to the car through Škoda's cloud. A sleeping car can take a minute to respond. After a public-API command, the app checks the car again after 25 seconds and 2 minutes.
 - API keys expire. The dashboard warns you two weeks before; then create a new key in the MyŠkoda app and paste it in Settings.
 
 ## Updating

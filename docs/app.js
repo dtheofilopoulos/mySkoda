@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.0.2";
+  const VERSION = "2.1.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -297,7 +297,7 @@
       S.pending[name] = "waiting"; markPending();
       if (["departure_timer", "charging_profile", "departure_min_soc"].includes(name)) { S.plans = null; delete S.pending[name]; if (S.tab === "charge") viewCharge(); }
       const pub = S.data?.source === "public" && PUBLIC_CMDS.includes(name);
-      (pub ? [20000, 75000] : [8000, 20000, 45000]).forEach((ms, i, all) => setTimeout(async () => {
+      (pub ? [25000, 120000] : [8000, 20000, 45000]).forEach((ms, i, all) => setTimeout(async () => {
         if (i === all.length - 2) delete S.pending[name];
         if (!S.loading) await refresh(true); else render();
       }, ms));
@@ -1155,7 +1155,7 @@
         ${settings.refresh ? `<div class="row"><span class="lbl">Extras</span><span class="val">${esc(settings.email || "Škoda ID")}</span></div>` : ""}
       </div>
       <h3 class="about-h">How it works</h3>
-      <p>The app talks to a small bridge, which talks to Škoda's official <a href="https://public.api.connect.skoda-auto.cz/docs" target="_blank" rel="noopener">MyŠkoda Public API</a> with the API key you made in the MyŠkoda app. The bridge keeps the last answer for a few minutes, because Škoda allows about 20 requests per hour per car. The optional extras use your Škoda ID and the older app interface.</p>
+      <p>The app talks to a small bridge, which talks to Škoda's official <a href="https://public.api.connect.skoda-auto.cz/docs" target="_blank" rel="noopener">MyŠkoda Public API</a> with the API key you made in the MyŠkoda app. The bridge keeps the last answer for a few minutes and saves the hour's last few requests for commands, because Škoda limits requests per car each hour. The optional extras use your Škoda ID and the older app interface.</p>
       <h3 class="about-h">Your data</h3>
       <ul class="about-list">
         <li>Your API key is kept on this device only. <b>Sign out completely</b> removes it.</li>
@@ -1209,7 +1209,7 @@
           <div class="field"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password"></div>
         </details>
         <button class="btn primary block" type="submit" id="lGo">Connect</button>
-        <p class="small muted center">The API key stays on this device. Škoda allows about 20 requests per hour per car, so the app refreshes sparingly.</p>
+        <p class="small muted center">The API key stays on this device. Škoda limits requests per car each hour, so the app refreshes sparingly.</p>
         <p class="works center">Works with Škoda Connect</p>
         <details class="adv"><summary class="small muted">Advanced</summary>
           <div class="field"><label for="lUrl">Bridge address</label><input id="lUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>

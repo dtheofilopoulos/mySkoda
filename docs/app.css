@@ -258,3 +258,4 @@ dialog::backdrop { background: rgba(4,9,20,.6); backdrop-filter: blur(3px); }
 input[type=time]::-webkit-calendar-picker-indicator { filter: invert(.8); }
 .slot input[type=time] { padding: 9px 8px; font-size: 14px; text-align: center; }
 .slot input[type=time]::-webkit-calendar-picker-indicator { display: none; }
+.works { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--ok); }

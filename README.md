@@ -7,11 +7,13 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.1.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.1.1-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="Python" src="https://img.shields.io/badge/bridge-Python%203.13-1a2d5c">
 <img alt="Docker" src="https://img.shields.io/badge/runs%20on-Synology%20%7C%20Raspberry%20Pi-1a2d5c">
 </p>
+
+<p align="center"><img alt="Works with Škoda Connect" src="https://img.shields.io/badge/works%20with-%C5%A0koda%20Connect-34d6a0"></p>
 
 <p align="center"><a href="https://dtheofilopoulos.github.io/mySkoda/">Try the demo</a> · <a href="#setup">Set it up</a> · <a href="CHANGELOG.md">What's new</a></p>
 

@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover
     MySkoda = None  # type: ignore[assignment]
     CapabilityId = None  # type: ignore[assignment]
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 LOG = logging.getLogger("myskoda")
 

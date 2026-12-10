@@ -578,6 +578,7 @@
       ${cars}
       <div class="row"><span class="lbl">Demo mode (sample car)</span><label class="switch"><input type="checkbox" id="sDemo" ${settings.demo ? "checked" : ""}><span></span></label></div>
       <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="save" id="sSave">Save & connect</button></div>
+      <p class="works center">Works with Škoda Connect</p>
       <p class="small center">mySkoda is unofficial and not affiliated with Škoda Auto.</p>`);
     sheet.addEventListener("close", function done() {
       sheet.removeEventListener("close", done);
@@ -605,6 +606,7 @@
         <p class="muted">Check status, lock or unlock, warm up the cabin, manage charging, find where you parked and review trips. The app talks to a small bridge you run at home, so your MyŠkoda login stays with you.</p>
         <button class="btn primary block" data-act="settings">Connect to my bridge</button>
         <button class="btn block" data-act="demo">Try the demo car</button>
+        <p class="works center">Works with Škoda Connect</p>
         <p class="small muted center">Unofficial project, not affiliated with Škoda Auto.</p>
       </div>`;
   }

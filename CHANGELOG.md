@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.1.1] – 2026-12-10
+
+### Added
+- "Works with Škoda Connect" label on the welcome and settings screens and in the README.
+
 ## [1.1.0] – 2026-12-10
 
 EV features for the Elroq and other electric Škodas.
@@ -35,5 +40,6 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.1.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/63e078d...v1.1.0
 [1.0.0]: https://github.com/dtheofilopoulos/mySkoda/commit/63e078d

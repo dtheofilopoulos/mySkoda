@@ -59,15 +59,15 @@
       <span class="plate" id="carPlate"></span>
     </button>
     <div class="top-actions">
-      <button class="icon-btn" id="aboutBtn" title="About mySkoda"><svg><use href="#i-info"/></svg></button>
-      <button class="icon-btn" id="refreshBtn" title="Refresh"><svg><use href="#i-refresh"/></svg></button>
-      <button class="icon-btn" id="settingsBtn" title="Settings"><svg><use href="#i-gear"/></svg></button>
+      <button class="icon-btn" id="aboutBtn" title="About mySkoda" aria-label="About mySkoda"><svg><use href="#i-info"/></svg></button>
+      <button class="icon-btn" id="refreshBtn" title="Refresh" aria-label="Refresh"><svg><use href="#i-refresh"/></svg></button>
+      <button class="icon-btn" id="settingsBtn" title="Settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
     </div>
   </header>
 
   <main id="view"></main>
 
-  <nav class="tabs" id="tabs">
+  <nav class="tabs" id="tabs" aria-label="Sections">
     <button data-tab="car" class="active"><svg><use href="#i-car"/></svg><span>Home</span></button>
     <button data-tab="climate"><svg><use href="#i-fan"/></svg><span>Climate</span></button>
     <button data-tab="charge" data-cap="charge"><svg><use href="#i-bolt"/></svg><span>Charging</span></button>
@@ -76,7 +76,7 @@
   </nav>
 </div>
 
-<dialog id="sheet"></dialog>
+<dialog id="sheet" aria-modal="true"></dialog>
 <div id="toasts" aria-live="polite"></div>
 <div id="ptr" aria-hidden="true"><svg><use href="#i-refresh"/></svg></div>
 

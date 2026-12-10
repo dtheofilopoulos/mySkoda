@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.7.0";
+  const VERSION = "1.8.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -161,28 +161,65 @@
   }
 
   // ------------------------------------------------------------------ actions
+  // Which on-screen controls belong to which command (for the "sending / waiting" state)
+  const CONTROLS = {
+    lock: '[data-act="lock"],[data-act="unlock"]', unlock: '[data-act="lock"],[data-act="unlock"]',
+    ac_start: '[data-act="ac_start"],[data-act="ac_stop"]', ac_stop: '[data-act="ac_start"],[data-act="ac_stop"]',
+    target_temperature: '[data-act="target_temperature"]',
+    charge_start: '[data-act="charge_start"],[data-act="charge_stop"]', charge_stop: '[data-act="charge_start"],[data-act="charge_stop"]',
+    charge_limit: "[data-limit]", departure_min_soc: "[data-minsoc]",
+    window_heating_start: '[data-toggle="window_heating"]', window_heating_stop: '[data-toggle="window_heating"]',
+    seat_heating: '[data-toggle="seat_left"],[data-toggle="seat_right"]',
+    camping_start: '[data-toggle="camping"]', camping_stop: '[data-toggle="camping"]',
+    departure_timer: "[data-timer-toggle]",
+  };
+  const controlsFor = (name) => CONTROLS[name] || `[data-act="${name}"],[data-toggle="${name}"]`;
+  S.pending = {};
+  function markPending() {
+    for (const [name, phase] of Object.entries(S.pending)) {
+      document.querySelectorAll(controlsFor(name)).forEach((el) => {
+        const host = el.matches("input") ? el.closest(".switch") || el : el;
+        host.classList.add("pending");
+        host.setAttribute("aria-busy", "true");
+        el.disabled = true;
+        const sub = host.matches(".act, .lock-btn") && host.querySelector("span");
+        if (sub) sub.textContent = phase === "sending" ? "Sending…" : "Waiting for car…";
+      });
+    }
+  }
+
   async function act(name, body = {}, label = "Command") {
-    if (!api) return;
+    if (!api || S.pending[name]) return;
     if (["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin) {
       const spin = await askPin(label);
-      if (!spin) return;
+      if (!spin) { render(); return; }
       body.spin = spin;
     }
-    toast(label + " sent…");
+    S.pending[name] = "sending"; markPending();
     try {
       await api.action(settings.vin, name, body);
       toast(label + ": accepted by the car", "ok");
-      if (["departure_timer", "charging_profile", "departure_min_soc"].includes(name)) { S.plans = null; if (S.tab === "charge") viewCharge(); }
-      for (const ms of [8000, 20000, 45000]) setTimeout(() => { if (!S.loading) refresh(true); }, ms);
+      S.pending[name] = "waiting"; markPending();
+      if (["departure_timer", "charging_profile", "departure_min_soc"].includes(name)) { S.plans = null; delete S.pending[name]; if (S.tab === "charge") viewCharge(); }
+      [8000, 20000, 45000].forEach((ms, i) => setTimeout(async () => {
+        if (i === 1) delete S.pending[name];
+        if (!S.loading) await refresh(true); else render();
+      }, ms));
     } catch (e) {
+      delete S.pending[name];
       toast(label + " failed: " + e.message, "bad");
+      render(); // puts switches back to what the car really reports
     }
   }
 
   // ------------------------------------------------------------------ views
   function render() {
     if (!S.data) { view.innerHTML = `<div class="skeleton full"></div><div class="skeleton"></div><div class="skeleton"></div>`; return; }
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === S.tab));
+    document.querySelectorAll(".tabs button").forEach((b) => {
+      const on = b.dataset.tab === S.tab;
+      b.classList.toggle("active", on);
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
     ({ car: viewCar, climate: viewClimate, charge: viewCharge, map: viewMap, trips: viewTrips }[S.tab] || viewCar)();
     if (S.offline || S.stale) {
       const n = document.createElement("p");
@@ -190,6 +227,8 @@
       n.textContent = S.offline ? `Offline. Showing the status from ${rel(S.data?.fetched)}.` : `Updating… showing the status from ${rel(S.data?.fetched)}.`;
       view.prepend(n);
     }
+    installHint();
+    markPending();
   }
 
   const silhouette = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 220" class="car-art" aria-hidden="true">
@@ -795,10 +834,31 @@
 
   // ------------------------------------------------------------------ sheets
   function openSheet(html) {
-    sheet.innerHTML = `<form method="dialog" class="sheet">${html}</form>`;
+    sheet.innerHTML = `<div class="grab" aria-hidden="true"></div><form method="dialog" class="sheet">${html}</form>`;
+    sheet.style.transform = "";
     if (!sheet.open) sheet.showModal();
     return sheet;
   }
+  // tap outside a sheet closes it; drag its top edge down to dismiss
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) sheet.close("cancel"); });
+  (() => {
+    let y0 = null, dy = 0;
+    sheet.addEventListener("touchstart", (e) => {
+      const onHandle = e.target.closest(".grab, .sheet h2");
+      y0 = onHandle || sheet.scrollTop <= 0 && e.target.closest(".grab") ? e.touches[0].clientY : null; dy = 0;
+    }, { passive: true });
+    sheet.addEventListener("touchmove", (e) => {
+      if (y0 == null) return;
+      dy = Math.max(0, e.touches[0].clientY - y0);
+      sheet.style.transform = `translateY(${dy}px)`;
+    }, { passive: true });
+    sheet.addEventListener("touchend", () => {
+      if (y0 == null) return;
+      y0 = null;
+      if (dy > 90) sheet.close("cancel");
+      sheet.style.transform = "";
+    });
+  })();
 
   function askPin(label) {
     return new Promise((resolve) => {
@@ -856,6 +916,17 @@
       makeApi();
       start();
     });
+  }
+
+  // ------------------------------------------------------------------ install hint
+  function installHint() {
+    const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    if (standalone || settings.hideInstall || !/iPhone|iPad|iPod/.test(navigator.userAgent) || $(".install", view)) return;
+    const n = document.createElement("div");
+    n.className = "install full";
+    n.innerHTML = `<span>Install mySkoda: tap <b>Share</b> then <b>Add to Home Screen</b>. It opens full screen with its own icon.</span><button class="icon-btn" aria-label="Dismiss">${icon("x")}</button>`;
+    n.querySelector("button").onclick = () => { settings.hideInstall = true; save(); n.remove(); };
+    view.prepend(n);
   }
 
   // ------------------------------------------------------------------ about
@@ -917,6 +988,7 @@
           <div class="field"><label for="lUrl">Bridge address</label><input id="lUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
         </details>
       </form>`;
+    installHint();
     if (!DEFAULT_BRIDGE && !settings.url && !msg) {
       const n = document.createElement("p");
       n.className = "notice";
@@ -958,8 +1030,10 @@
     if (t.dataset.editProfile) return editProfile(Number(t.dataset.editProfile));
     if (t.dataset.tab) {
       if (t.dataset.cview) S.chargeView = t.dataset.cview;
+      const changed = S.tab !== t.dataset.tab;
       S.tab = t.dataset.tab; settings.tab = S.tab; save();
-      render();
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (changed && document.startViewTransition && !reduce) document.startViewTransition(() => render()); else render();
       const target = t.dataset.scroll && document.getElementById(t.dataset.scroll);
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); else window.scrollTo(0, 0);
       return;
@@ -1010,6 +1084,9 @@
   $("#aboutBtn").addEventListener("click", openAbout);
   $("#carName").addEventListener("click", () => S.vehicles.length > 1 && openSettings());
   document.addEventListener("visibilitychange", () => { if (!document.hidden && api && Date.now() - lastAuto > 120000) auto(); });
+
+  // keep "updated 3 min ago" honest while the app stays open (not on the map, which would reload)
+  setInterval(() => { if (!document.hidden && S.data && !sheet.open && S.tab !== "map" && !S.loading) render(); }, 60000);
 
   let lastAuto = 0;
   function auto() { lastAuto = Date.now(); if (!S.loading && !sheet.open) refresh(false); }

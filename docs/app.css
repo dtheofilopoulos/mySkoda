@@ -49,7 +49,7 @@ a { color: var(--accent2); text-decoration: none; }
 .car-switch .plate { color: var(--muted); font-size: 12.5px; }
 .top-actions { display: flex; gap: 6px; }
 .icon-btn {
-  width: 40px; height: 40px; border-radius: 50%; border: 0;
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
   background: var(--surface); display: grid; place-items: center; color: var(--text);
   transition: background .15s, transform .15s;
 }
@@ -358,3 +358,47 @@ dialog { overscroll-behavior: contain; }
 .status-pill.warn { color: var(--warn); background: rgba(255,181,71,.14); }
 .status-pill.off { color: var(--bad); background: rgba(255,107,129,.13); }
 .status-pill.ok::before, .status-pill.drive::before { animation: pulse 1.6s ease-in-out infinite; }
+
+/* ================= 1.8: modern platform polish ================= */
+
+/* bottom sheets on phones: slide up, grab handle, drag down / tap outside to close */
+dialog { transition: transform .22s ease; }
+.grab { display: none; }
+@media (max-width: 640px) {
+  dialog {
+    width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 92dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  dialog[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .2, 1); }
+  .grab { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto -6px; cursor: grab; }
+  .sheet { padding-top: 14px; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
+dialog[open]::backdrop { animation: fade-in .2s ease; }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* commands: sending / waiting state */
+.pending { position: relative; pointer-events: none; }
+.act.pending, .lock-btn.pending { opacity: .85; }
+.act.pending svg, .lock-btn.pending .ring svg { animation: pulse 1.1s ease-in-out infinite; }
+.switch.pending span { opacity: .55; }
+.switch.pending::after { content: ""; position: absolute; right: -22px; top: 6px; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--muted); border-top-color: transparent; animation: spin .8s linear infinite; }
+.seg button.pending, .seg button[disabled] { opacity: .55; }
+button[disabled] { cursor: default; }
+
+/* keyboard focus is visible, taps are not */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; border-radius: 10px; }
+
+/* tab changes cross-fade */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+
+/* install hint */
+.install { display: flex; align-items: center; gap: 10px; padding: 10px 6px 10px 14px; border-radius: var(--r); background: rgba(77,141,255,.14); font-size: 13.5px; color: var(--text); }
+.install .icon-btn { width: 36px; height: 36px; background: transparent; flex: none; }
+.welcome .install { margin-bottom: 4px; }
+
+/* tap targets: tabs and segmented controls at least 44 px high */
+.tabs button { min-height: 48px; }
+.seg button { min-height: 40px; }

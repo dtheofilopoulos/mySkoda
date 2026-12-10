@@ -2,6 +2,25 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.8.0] – 2026-12-10
+
+Modern web-platform update for usability and speed.
+
+### Added
+- **Bottom sheets.** Settings, S-PIN, timer and location editors, and About slide up from the bottom like native iOS sheets. They have a grab handle; drag down or tap outside to close.
+- **Instant feedback on commands:**
+  - buttons and switches show *Sending…*, then *Waiting for car…*;
+  - they can't be double-tapped while busy;
+  - a switch flips back if the car refuses.
+- **Smooth tab changes**, using the browser's View Transitions; switched off when Reduce Motion is on.
+- **Live "updated … ago" times** that keep counting while the app is open.
+- **Install hint** in Safari ("Share → Add to Home Screen"), shown until dismissed and never shown inside the installed app.
+
+### Accessibility
+- Buttons are at least 44 px (Apple's guideline), and the tabs are 48 px tall.
+- VoiceOver labels on the icon buttons, and the current tab is announced.
+- Visible focus rings when using a keyboard, none when tapping.
+
 ## [1.7.0] – 2026-12-10
 
 ### Added
@@ -133,6 +152,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.8.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.4.0...v1.5.0

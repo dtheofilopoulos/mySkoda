@@ -1,8 +1,21 @@
-# mySkoda
+<p align="center"><img src="docs/icon.svg" width="96" alt=""></p>
 
-**mySkoda EV App (web version of MyŠkoda)**
+<h1 align="center">mySkoda</h1>
 
-A self-hosted web app for your connected Škoda. It works in any browser and can be installed on a phone's home screen.
+<p align="center"><b>mySkoda EV App (web version of MyŠkoda)</b><br>
+A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br>
+It works in any browser and can be installed on a phone's home screen.</p>
+
+<p align="center">
+<img alt="Version" src="https://img.shields.io/badge/version-1.1.0-4d8dff">
+<img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
+<img alt="Python" src="https://img.shields.io/badge/bridge-Python%203.13-1a2d5c">
+<img alt="Docker" src="https://img.shields.io/badge/runs%20on-Synology%20%7C%20Raspberry%20Pi-1a2d5c">
+</p>
+
+<p align="center"><a href="https://dtheofilopoulos.github.io/mySkoda/">Try the demo</a> · <a href="#setup">Set it up</a> · <a href="CHANGELOG.md">What's new</a></p>
+
+## Features
 
 - **Car**: battery or fuel level, range, mileage, doors, windows, boot, bonnet and lights, lock and unlock (with your S-PIN), honk and flash, wake the car
 - **Climate**: start or stop climate at a set temperature (16–30 °C), camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
@@ -19,9 +32,11 @@ Every value shows when the car last reported it, so you can tell fresh data from
 
 **Try it without a car:** open <https://dtheofilopoulos.github.io/mySkoda/> and choose **Try the demo car**.
 
-| Car | Climate | Charging | Trips |
+| Car | Charging | Departure timers | Charging history |
 |---|---|---|---|
-| ![](screenshots/car.jpg) | ![](screenshots/climate.jpg) | ![](screenshots/charging.jpg) | ![](screenshots/trips.jpg) |
+| ![](screenshots/car.jpg) | ![](screenshots/charging.jpg) | ![](screenshots/timers.jpg) | ![](screenshots/history.jpg) |
+| **Charging locations** | **Climate** | **Trips** | |
+| ![](screenshots/locations.jpg) | ![](screenshots/climate.jpg) | ![](screenshots/trips.jpg) | |
 
 > mySkoda is an unofficial project. It is not affiliated with, endorsed by or supported by Škoda Auto a.s. It uses the same cloud service as the MyŠkoda app, so it needs an active Škoda Connect subscription. Use it at your own risk.
 
@@ -100,6 +115,16 @@ Ten wrong tokens from one address within 5 minutes lock that address out for 5 m
 - Features appear only if your car supports them, based on the capabilities the car reports.
 - Commands go to the car through Škoda's cloud. A sleeping car can take a minute to respond. The app refreshes 15 seconds after a command.
 - Škoda also offers an [official public API](https://public.api.connect.skoda-auto.cz/docs) with per-vehicle API keys. Today it has no lock/unlock, trips or service data, and it allows about 20 requests per hour. If the community API ever stops working, the bridge can be switched to the official API with fewer features.
+
+## Updating
+
+```sh
+cd mySkoda
+git pull
+docker compose up -d --build
+```
+
+On your phone the app picks up the new version the next time it opens. See the [changelog](CHANGELOG.md) for what changed.
 
 ## Credits
 

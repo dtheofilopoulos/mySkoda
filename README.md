@@ -1,2 +1,2 @@
 # mySkoda
-mySkoda EV App
+mySkoda EV App (Web version of Mišková)

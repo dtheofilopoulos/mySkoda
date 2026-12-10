@@ -1,2 +1,2 @@
-// Address of the mySkoda bridge this copy of the app signs in through.
-window.MYSKODA_BRIDGE = "";
+// Address of the mySkoda bridge (Cloudflare Worker, deployed from worker/ in this repo).
+window.MYSKODA_BRIDGE = "https://myskoda.d-theofilopoulos-github.workers.dev";

@@ -63,9 +63,9 @@ You open <https://dtheofilopoulos.github.io/mySkoda/> and **sign in with your Š
 
 1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com) (free).
 2. **Workers & Pages → Create → Import a repository**, then connect GitHub and pick **mySkoda**.
-3. **Root directory:** `worker`. Leave the build command empty; the deploy command is `npx wrangler deploy`.
+3. **Path** (under Advanced settings): `/worker`. Leave the build command empty; the deploy command is `npx wrangler deploy`.
 4. Deploy. The bridge gets an address like `https://myskoda.<you>.workers.dev`, and opening it shows `"ok": true`.
-5. Put that address in [`docs/config.js`](docs/config.js) (`window.MYSKODA_BRIDGE = "https://…"`).
+5. Put that address in [`docs/config.js`](docs/config.js) (`window.MYSKODA_BRIDGE = "https://…"`). This repo's bridge runs at `https://myskoda.d-theofilopoulos-github.workers.dev`.
 
 Then, on the iPhone: open the app in **Safari**, sign in, and tap **Share → Add to Home Screen**.
 

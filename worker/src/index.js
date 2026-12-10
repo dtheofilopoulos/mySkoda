@@ -611,7 +611,7 @@ async function action(api, vin, name, b) {
 
 // --------------------------------------------------------------------------- Škoda's official public API
 // https://public.api.connect.skoda-auto.cz/docs — an API key made in the MyŠkoda app, personal use,
-// about 20 requests per hour per car (failed ones count too), so answers are cached here.
+// a limited number of requests per hour per car (failed ones count too), so answers are cached here.
 
 const PUB = "https://public.api.connect.skoda-auto.cz";
 const PUB_PARTS = "info,status,fuelStatus,odometer,parkingPosition,airConditioning,auxiliaryHeating,activeVentilation,charging,chargingProfiles,operations";

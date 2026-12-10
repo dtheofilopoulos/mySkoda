@@ -646,14 +646,19 @@
           <div class="field"><label for="lUrl">Bridge address</label><input id="lUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
         </details>
       </form>`;
-    if (!DEFAULT_BRIDGE && !settings.url) $(".adv", view).open = true;
+    if (!DEFAULT_BRIDGE && !settings.url && !msg) {
+      const n = document.createElement("p");
+      n.className = "notice";
+      n.textContent = "Sign-in isn't switched on yet: the mySkoda bridge is still being set up. Try the demo car meanwhile.";
+      $("#lEmail", view).closest(".field").before(n);
+    }
     $("#loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       settings.url = $("#lUrl").value.trim();
       settings.demo = false;
       settings.email = $("#lEmail").value.trim(); save();
       const url = bridgeUrl();
-      if (!url) { toast("Enter the bridge address under Advanced", "bad"); return; }
+      if (!url) { toast("Sign-in isn't switched on yet. The bridge is still being set up.", "bad"); return; }
       const btn = $("#lGo"); btn.disabled = true; btn.textContent = "Signing in…";
       try {
         const a = new BridgeApi(url);

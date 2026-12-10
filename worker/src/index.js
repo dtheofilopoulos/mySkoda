@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.6.0";
+export const VERSION = "1.7.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -320,7 +320,10 @@ export function normHealth(h) {
     warnings: (h.warningLights || []).map((w) => ({ category: w.category, defects: (w.defects || []).length })) };
 }
 export function normTrips(t) {
-  return { updated: ts(t), vehicleType: t.vehicleType ?? null, totalKm: t.overallMileageInKm ?? null, totalMinutes: t.overallTravelTimeInMin ?? null,
+  // Škoda's overall total can lag behind (or read 0) while the day-by-day figures are right.
+  const daySum = (t.detailedStatistics || []).reduce((a, d) => a + (Number(d.mileageInKm) || 0), 0);
+  const total = Math.max(Number(t.overallMileageInKm) || 0, daySum);
+  return { updated: ts(t), vehicleType: t.vehicleType ?? null, totalKm: t.overallMileageInKm == null && !daySum ? null : total, totalMinutes: t.overallTravelTimeInMin ?? null,
     avgSpeed: t.overallAverageSpeedInKmph ?? null, avgFuel: t.overallAverageFuelConsumption ?? null,
     avgElectric: t.overallAverageElectricConsumption ?? null, cost: g(t, "overallCost.totalCost"), currency: g(t, "overallCost.totalCostCurrency"),
     days: (t.detailedStatistics || []).map((d) => ({ date: d.date, km: d.mileageInKm ?? null, minutes: d.travelTimeInMin ?? null,

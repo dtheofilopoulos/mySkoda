@@ -2,6 +2,23 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.0] – 2026-12-10
+
+### Fixed
+- **The top bar (car name, ⓘ, refresh, settings) scrolled away on iPhone.** It stays pinned again; the earlier fix for sideways scrolling also stopped iOS from pinning the header.
+- **"This week: 0 km" next to "1 h 43 min driving".** Škoda's weekly total can read 0 while its day-by-day figures are right; the app and bridge now use the larger of the two.
+- **"unknown" was shown when Škoda sent no time** (for example for the parked position). Now nothing is shown.
+
+### Changed
+- **Dashboard tidy-up:**
+  - the Cabin tile is gone, as it repeated the Climate button;
+  - the outside temperature moved to the summary line under the range;
+  - Doors & windows also says whether the car is locked;
+  - This week shows driving time and consumption together;
+  - an odd last tile spans the full width instead of leaving a gap;
+  - less empty space under the picture of the car;
+  - Next departure is hidden when the car has no timers.
+
 ## [1.10.0] – 2026-12-10
 
 ### Added
@@ -174,6 +191,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.11.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.7.0...v1.8.0

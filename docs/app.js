@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.10.0";
+  const VERSION = "1.11.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -96,7 +96,7 @@
   const icon = (id) => `<svg><use href="#i-${id}"/></svg>`;
   const nice = (s) => (s == null ? "–" : String(s).replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()));
   function rel(iso) {
-    if (!iso) return "unknown";
+    if (!iso) return "";
     const m = Math.round((Date.now() - new Date(iso)) / 60000);
     if (m < 1) return "just now";
     if (m < 60) return m + " min ago";
@@ -104,6 +104,11 @@
     if (h < 24) return h + " h ago";
     return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
+  const weekKm = (t) => {
+    if (!t) return null;
+    const sum = (t.days || []).reduce((a, d) => a + (Number(d.km) || 0), 0);
+    return Math.max(Number(t.totalKm) || 0, sum);
+  };
   const minutes = (m) => (m == null ? "–" : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `${m} min`);
 
   // ------------------------------------------------------------------ toast
@@ -403,7 +408,7 @@
             ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}
             <div class="big">${num(range)} <small>km</small></div>
             <div class="muted">${chargeLine ? esc(chargeLine) : ev ? "Battery" : "Fuel"}</div>
-            <div class="muted small">${num(mileage)} km total · updated ${rel(st.updated || r.updated || ch.updated)}</div>
+            <div class="muted small">${[mileage != null ? `${num(mileage)} km total` : null, cl?.outsideC != null ? `${num(cl.outsideC, 0)} °C outside` : null, rel(st.updated || r.updated || ch.updated) ? `updated ${rel(st.updated || r.updated || ch.updated)}` : null].filter(Boolean).join(" · ")}</div>
           </div>
         </div>
       </section>
@@ -419,35 +424,30 @@
       </div>
 
       <div class="tiles full">
-        ${cl ? `<button class="tile" data-tab="climate">
-          <span class="t-h">${icon("fan")}Cabin</span>
-          <b>${cl.targetC != null ? num(cl.targetC, 1) + " °C" : "–"}</b>
-          <span class="t-s">${climateOn ? nice(cl.state) + (cl.readyAt ? " · ready " + new Date(cl.readyAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : cl.camping ? "Camping mode on" : "Off"}${cl.outsideC != null ? ` · outside ${num(cl.outsideC, 0)}°` : ""}</span>
-        </button>` : ""}
         <button class="tile" data-tab="map">
           <span class="t-h">${icon("pin")}Parked</span>
           <b class="clip2">${pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "Unknown"}</b>
-          <span class="t-s">${pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) + " · " : ""}${pos ? rel(pos.updated) : "No position while driving"}</span>
+          <span class="t-s">${[pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : null, pos ? rel(pos.updated) || null : "No position while driving"].filter(Boolean).join(" · ")}</span>
         </button>
         <button class="tile ${open.length || lightsOn ? "alert" : ""}" data-tab="car" data-scroll="status">
           <span class="t-h">${icon("car")}Doors & windows</span>
           <b>${esc(bodyText)}</b>
-          <span class="t-s">${lightsOn ? "Lights on" : "Lights off"}</span>
+          <span class="t-s">${locked === false ? "Unlocked · " : locked ? "Locked · " : ""}${lightsOn ? "lights on" : "lights off"}</span>
         </button>
-        ${has("DEPARTURE_TIMERS") ? `<button class="tile" data-tab="charge" data-cview="timers">
+        ${has("DEPARTURE_TIMERS") && (!dep || next || dep.timers?.length) ? `<button class="tile" data-tab="charge" data-cview="timers">
           <span class="t-h">${icon("wake")}Next departure</span>
-          <b>${next ? esc(next.time) : dep ? "None set" : "…"}</b>
+          <b>${next ? esc(next.time) : dep ? "None on" : "…"}</b>
           <span class="t-s">${next ? esc(daysText(next)) + (next.charging && next.targetSoc ? ` · ${next.targetSoc}%` : "") : dep ? "Tap to set a timer" : "Loading"}</span>
         </button>` : ""}
+        <button class="tile" data-tab="trips">
+          <span class="t-h">${icon("route")}This week</span>
+          <b>${S.week ? num(weekKm(S.week)) + " km" : "…"}</b>
+          <span class="t-s">${S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + " driving" : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
+        </button>
         <button class="tile ${warnings.length ? "alert" : ""}" data-tab="car" data-scroll="service">
           <span class="t-h">${icon("wrench")}Service</span>
           <b>${warnings.length ? `${warnings.length} warning${warnings.length > 1 ? "s" : ""}` : svcDue ? "In " + svcDue : "All good"}</b>
           <span class="t-s">${warnings.length ? "Check the details" : svcDue ? "Inspection due" : "No warnings"}</span>
-        </button>
-        <button class="tile" data-tab="trips">
-          <span class="t-h">${icon("route")}This week</span>
-          <b>${S.week ? num(S.week.totalKm) + " km" : "…"}</b>
-          <span class="t-s">${S.week ? (S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : minutes(S.week.totalMinutes) + " driving") : "Loading"}</span>
         </button>
       </div>
 
@@ -596,7 +596,7 @@
       <div class="gmap full"><iframe title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
         src="https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=16&hl=en&output=embed"></iframe></div>
       <div class="card full">
-        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || ll)}</div><div class="muted small">Parked · ${rel(p.updated)}<span id="dist"></span></div></div></span></div>
+        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || ll)}</div><div class="muted small">Parked${p.updated ? " · " + rel(p.updated) : ""}<span id="dist"></span></div></div></span></div>
         <div class="actions" style="margin-top:8px">
           <a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll)}&travelmode=walking">${icon("nav")}Google Maps</a>
           <a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(ll)}&dirflg=w">${icon("nav")}Apple Maps</a>
@@ -636,7 +636,7 @@
       $("#tripBody").innerHTML = `
         <p class="muted small center" style="margin:12px 0 4px">${range}</p>
         <div class="stats">
-          <div class="stat"><b>${num(t.totalKm)}</b><span>km</span></div>
+          <div class="stat"><b>${num(weekKm(t))}</b><span>km</span></div>
           <div class="stat"><b>${minutes(t.totalMinutes)}</b><span>driving</span></div>
           <div class="stat"><b>${cons}</b><span>per 100 km</span></div>
         </div>

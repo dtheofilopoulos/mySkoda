@@ -1,7 +1,9 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "date": "2026-12-10",
   "notes": [
-    "Update check: a dot on ⓘ when a new version is out, with Update now in About."
+    "Header stays at the top again",
+    "This week: correct km",
+    "Tidier dashboard: no duplicate cabin tile, outside temperature in the summary"
   ]
 }

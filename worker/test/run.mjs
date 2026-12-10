@@ -74,7 +74,7 @@ await t("no tokens -> sign in", async () => {
 const A = () => ({ access: tokens.accessToken, refresh: tokens.refreshToken });
 await t("trips + charging history + plans", async () => {
   let r = await call("GET", `/api/vehicles/${VIN}/trips?period=month`, A());
-  assert.equal(r.data.totalKm, 120); assert.equal(r.data.days[0].trips, 2);
+  assert.equal(r.data.totalKm, 40); assert.equal(r.data.days[0].trips, 2);
   r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
   assert.equal(r.data.sessions.length, 2); assert.equal(r.data.sessions[0].type, "DC");
   assert.deepEqual(r.data.months.map((m) => [m.month, m.kwh, m.dc]), [["2026-11", 30.5, 0], ["2026-12", 40, 40]]);
@@ -128,6 +128,12 @@ await t("car details are cached between refreshes", async () => {
   await call("GET", `/api/vehicles/${VIN}?refresh=1`, A());
   assert.equal(count() - before, 2, "pull-to-refresh fetches it again");
   delete globalThis.caches;
+});
+await t("week distance uses the day-by-day figures when Škoda's total says 0", async () => {
+  const { normTrips } = await import("../src/index.js");
+  const r = normTrips({ overallMileageInKm: 0, overallTravelTimeInMin: 103, detailedStatistics: [{ date: "2026-12-08", mileageInKm: 23 }, { date: "2026-12-09", mileageInKm: 41 }] });
+  assert.equal(r.totalKm, 64);
+  assert.equal(normTrips({}).totalKm, null);
 });
 await t("bad input is rejected before reaching Škoda", async () => {
   for (const [name, body, msg] of [["unlock", {}, /S-PIN/], ["charge_limit", { limit: 85 }, /steps of 10/], ["ac_start", { temperature: 40 }, /16–30/], ["nope", {}, /unknown action/], ["departure_min_soc", { minSoc: 70 }, /steps of 10/]]) {

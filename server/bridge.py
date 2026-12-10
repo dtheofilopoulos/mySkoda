@@ -10,12 +10,14 @@ Configuration is read from environment variables (see .env.example).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
+import re
 import hmac
 import json
 import logging
 import os
 import time
-from datetime import date, datetime, time as dtime
+from datetime import UTC, date, datetime, time as dtime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -29,7 +31,7 @@ except ImportError:  # pragma: no cover
     MySkoda = None  # type: ignore[assignment]
     CapabilityId = None  # type: ignore[assignment]
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 LOG = logging.getLogger("myskoda")
 
@@ -196,6 +198,8 @@ def norm_climate(a: Any) -> dict:
         "withoutExternalPower": pick(a, "air_conditioning_without_external_power"),
         "readyAt": pick(a, "estimated_date_time_to_reach_target_temperature"),
         "plug": pick(a, "charger_connection_state"),
+        "camping": pick(a, "camping_mode.enabled"),
+        "campingEndsAt": pick(a, "camping_mode.ends_at"),
         "timers": timers,
     }
 
@@ -269,6 +273,122 @@ def norm_trips(t: Any) -> dict:
         "currency": pick(t, "overall_cost.total_cost_currency"),
         "days": days,
     }
+
+
+def hhmm(value: Any) -> str | None:
+    v = plain(value)
+    return v[:5] if isinstance(v, str) else None
+
+
+def norm_history(sessions: list[Any]) -> dict:
+    out = []
+    for x in sessions or []:
+        out.append({
+            "start": pick(x, "start_at"),
+            "kwh": pick(x, "charged_in_kwh"),
+            "minutes": pick(x, "duration_in_minutes"),
+            "type": pick(x, "current_type"),
+        })
+    out.sort(key=lambda r: r["start"] or "", reverse=True)
+    months: dict[str, dict] = {}
+    for r in out:
+        key = (r["start"] or "")[:7]
+        m = months.setdefault(key, {"month": key, "kwh": 0.0, "sessions": 0, "ac": 0.0, "dc": 0.0})
+        kwh = r["kwh"] or 0
+        m["kwh"] += kwh
+        m["sessions"] += 1
+        m["dc" if r["type"] == "DC" else "ac"] += kwh
+    for m in months.values():
+        for k in ("kwh", "ac", "dc"):
+            m[k] = round(m[k], 1)
+    return {"sessions": out, "months": sorted(months.values(), key=lambda m: m["month"])}
+
+
+def norm_departure(d: Any) -> dict:
+    timers = []
+    for t in getattr(d, "timers", None) or []:
+        timers.append({
+            "id": pick(t, "id"),
+            "enabled": pick(t, "enabled"),
+            "time": hhmm(getattr(t, "time", None)),
+            "type": pick(t, "type"),
+            "days": pick(t, "recurring_on", []) or [],
+            "oneOffDay": pick(t, "one_off_day"),
+            "charging": pick(t, "charging"),
+            "climatisation": pick(t, "climatisation"),
+            "targetSoc": pick(t, "target_battery_state_of_charge_in_percent"),
+            "chargingTimes": [
+                {"id": pick(c, "id"), "enabled": pick(c, "enabled"),
+                 "start": hhmm(getattr(c, "start_time", None)), "end": hhmm(getattr(c, "end_time", None))}
+                for c in getattr(t, "preferred_charging_times", None) or []
+            ],
+        })
+    return {
+        "updated": ts(d),
+        "firstTimerId": pick(d, "first_occurring_timer_id"),
+        "minSoc": pick(d, "minimum_battery_state_of_charge_in_percent"),
+        "targetC": pick(d, "target_temperature.celsius"),
+        "timers": timers,
+    }
+
+
+def norm_profiles(p: Any) -> dict:
+    profiles = []
+    for x in getattr(p, "charging_profiles", None) or []:
+        profiles.append({
+            "id": pick(x, "id"),
+            "name": pick(x, "name"),
+            "lat": pick(x, "location.latitude"),
+            "lon": pick(x, "location.longitude"),
+            "targetSoc": pick(x, "settings.target_state_of_charge_in_percent"),
+            "minSoc": pick(x, "settings.min_battery_state_of_charge.minimum_battery_state_of_charge_in_percent"),
+            "maxCurrent": pick(x, "settings.max_charging_current"),
+            "autoUnlock": pick(x, "settings.auto_unlock_plug_when_charged"),
+            "times": [
+                {"id": pick(c, "id"), "enabled": pick(c, "enabled"),
+                 "start": hhmm(getattr(c, "start_time", None)), "end": hhmm(getattr(c, "end_time", None))}
+                for c in getattr(x, "preferred_charging_times", None) or []
+            ],
+        })
+    return {
+        "updated": ts(p),
+        "currentId": pick(p, "current_vehicle_position_profile.id"),
+        "nextChargingTime": hhmm(getattr(getattr(p, "current_vehicle_position_profile", None), "next_charging_time", None)),
+        "profiles": profiles,
+    }
+
+
+# --------------------------------------------------------------------------- input validation
+
+WEEKDAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
+
+
+def bad(msg: str) -> web.HTTPBadRequest:
+    return web.HTTPBadRequest(text=json.dumps({"error": msg}), content_type="application/json")
+
+
+def parse_hhmm(value: Any) -> dtime:
+    m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", str(value or ""))
+    if not m:
+        raise bad("time must be HH:MM")
+    return dtime(int(m.group(1)), int(m.group(2)))
+
+
+def parse_pct(value: Any, lo: int = 0, hi: int = 100, step: int = 10) -> int:
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        raise bad("percentage required") from None
+    if v < lo or v > hi or v % step:
+        raise bad(f"percentage must be {lo}–{hi} in steps of {step}")
+    return v
+
+
+def parse_days(value: Any) -> list[str]:
+    days = [str(d).upper() for d in (value or [])]
+    if not days or any(d not in WEEKDAYS for d in days):
+        raise bad("pick at least one weekday")
+    return [d for d in WEEKDAYS if d in days]
 
 
 # --------------------------------------------------------------------------- car service
@@ -396,6 +516,118 @@ class CarService:
             kwargs["offset_type"] = period
         return norm_trips(await client.get_trip_statistics(vin, **kwargs))
 
+
+    async def history(self, vin: str, months: int) -> dict:
+        key = f"history:{vin}:{months}"
+        hit = self._cache.get(key)
+        if hit and time.monotonic() - hit[0] < 600:
+            return hit[1]
+        client = await self.ensure()
+        end = datetime.now(UTC)
+        start = end - timedelta(days=31 * months)
+        data = norm_history(await client.get_all_charging_sessions(vin, start=start, end=end))
+        self._cache[key] = (time.monotonic(), data)
+        return data
+
+    async def plans(self, vin: str) -> dict:
+        client = await self.ensure()
+        caps = set(norm_info(await self.info(vin))["capabilities"])
+
+        def has(*names: str) -> bool:
+            return not caps or any(n in caps for n in names)
+
+        out: dict[str, Any] = {"departure": None, "profiles": None, "errors": {}}
+        jobs = {}
+        if has("DEPARTURE_TIMERS"):
+            jobs["departure"] = (client.get_departure_timers(vin), norm_departure)
+        if has("CHARGING_PROFILES"):
+            jobs["profiles"] = (client.get_charging_profiles(vin), norm_profiles)
+
+        async def run(name: str):
+            coro, norm = jobs[name]
+            try:
+                out[name] = norm(await coro)
+            except Exception as err:  # noqa: BLE001
+                out["errors"][name] = f"{type(err).__name__}: {err}"[:200]
+
+        await asyncio.gather(*(run(n) for n in jobs))
+        return out
+
+    async def update_departure_timer(self, vin: str, body: dict) -> None:
+        client = await self.ensure()
+        info = await client.get_departure_timers(vin)
+        timer = next((t for t in info.timers or [] if t.id == body.get("id")), None)
+        if timer is None:
+            raise bad("unknown departure timer")
+        changes: dict[str, Any] = {}
+        if "enabled" in body:
+            changes["enabled"] = bool(body["enabled"])
+        if "time" in body:
+            changes["time"] = parse_hhmm(body["time"])
+        if "charging" in body:
+            changes["charging"] = bool(body["charging"])
+        if "climatisation" in body:
+            changes["climatisation"] = bool(body["climatisation"])
+        if "targetSoc" in body and body["targetSoc"] is not None:
+            changes["target_battery_state_of_charge_in_percent"] = parse_pct(body["targetSoc"])
+        if "type" in body:
+            from myskoda.models.air_conditioning import TimerMode  # type: ignore
+            from myskoda.models.common import Weekday  # type: ignore
+
+            if body["type"] == "ONE_OFF":
+                day = str(body.get("oneOffDay") or "").upper()
+                if day not in WEEKDAYS:
+                    raise bad("pick the day for a one-off timer")
+                changes.update(type=TimerMode.ONE_OFF, one_off_day=Weekday(day), recurring_on=None)
+            else:
+                changes.update(type=TimerMode.RECURRING, one_off_day=None,
+                               recurring_on=[Weekday(d) for d in parse_days(body.get("days"))])
+        await client.set_departure_timer(vin, dataclasses.replace(timer, **changes))
+        self.invalidate(vin)
+
+    async def update_charging_profile(self, vin: str, body: dict) -> None:
+        client = await self.ensure()
+        profiles = await client.get_charging_profiles(vin)
+        profile = next((p for p in profiles.charging_profiles or [] if p.id == body.get("id")), None)
+        if profile is None:
+            raise bad("unknown charging location")
+        settings = profile.settings
+        s_changes: dict[str, Any] = {}
+        if body.get("targetSoc") is not None:
+            s_changes["target_state_of_charge_in_percent"] = parse_pct(body["targetSoc"], 50, 100)
+        if body.get("minSoc") is not None:
+            s_changes["min_battery_state_of_charge"] = dataclasses.replace(
+                settings.min_battery_state_of_charge,
+                minimum_battery_state_of_charge_in_percent=parse_pct(body["minSoc"], 0, 50),
+            )
+        if body.get("maxCurrent") in ("MAXIMUM", "REDUCED"):
+            from myskoda.models.charging import MaxChargeCurrent  # type: ignore
+
+            s_changes["max_charging_current"] = MaxChargeCurrent(body["maxCurrent"])
+        if body.get("autoUnlock") in ("PERMANENT", "ON", "OFF"):
+            from myskoda.models.charging import PlugUnlockMode  # type: ignore
+
+            s_changes["auto_unlock_plug_when_charged"] = PlugUnlockMode(body["autoUnlock"])
+        p_changes: dict[str, Any] = {}
+        if s_changes:
+            p_changes["settings"] = dataclasses.replace(settings, **s_changes)
+        if isinstance(body.get("times"), list):
+            by_id = {t.id: t for t in profile.preferred_charging_times or []}
+            new_times = []
+            for t in body["times"]:
+                cur = by_id.get(t.get("id"))
+                if cur is None:
+                    raise bad("unknown charging time slot")
+                new_times.append(dataclasses.replace(
+                    cur, enabled=bool(t.get("enabled")),
+                    start_time=parse_hhmm(t.get("start")), end_time=parse_hhmm(t.get("end"))))
+            keep = [t for t in profile.preferred_charging_times or [] if t.id not in {n.id for n in new_times}]
+            p_changes["preferred_charging_times"] = sorted(keep + new_times, key=lambda t: t.id)
+        if not p_changes:
+            raise bad("nothing to change")
+        await client.rest_api.set_charging_profile(vin, dataclasses.replace(profile, **p_changes))
+        self.invalidate(vin)
+
     async def action(self, vin: str, name: str, body: dict) -> None:
         client = await self.ensure()
         spin = str(body.get("spin") or "")
@@ -433,6 +665,10 @@ class CarService:
             "ventilation_stop": lambda: client.stop_ventilation(vin),
             "aux_heating_start": lambda: client.start_auxiliary_heating(vin, need_spin()),
             "aux_heating_stop": lambda: client.stop_auxiliary_heating(vin),
+            "camping_start": lambda: client.start_camping(vin, need_temp()),
+            "camping_stop": lambda: client.stop_camping(vin),
+            "departure_timer": lambda: self.update_departure_timer(vin, body),
+            "charging_profile": lambda: self.update_charging_profile(vin, body),
             "charge_start": lambda: client.start_charging(vin),
             "charge_stop": lambda: client.stop_charging(vin),
             "charge_limit": lambda: client.set_charge_limit(vin, self._limit(body)),
@@ -532,6 +768,18 @@ async def trips(request: web.Request) -> web.Response:
     return web.json_response(await request.app["svc"].trips(request.match_info["vin"], period, offset))
 
 
+async def history(request: web.Request) -> web.Response:
+    try:
+        months = max(1, min(24, int(request.query.get("months", "6"))))
+    except ValueError:
+        months = 6
+    return web.json_response(await request.app["svc"].history(request.match_info["vin"], months))
+
+
+async def plans(request: web.Request) -> web.Response:
+    return web.json_response(await request.app["svc"].plans(request.match_info["vin"]))
+
+
 async def action(request: web.Request) -> web.Response:
     try:
         body = await request.json()
@@ -567,6 +815,8 @@ def make_app(client_factory: Callable[[ClientSession], Any] | None = None) -> we
     app.router.add_get("/api/vehicles", vehicles)
     app.router.add_get("/api/vehicles/{vin}", overview)
     app.router.add_get("/api/vehicles/{vin}/trips", trips)
+    app.router.add_get("/api/vehicles/{vin}/charging-history", history)
+    app.router.add_get("/api/vehicles/{vin}/plans", plans)
     app.router.add_post("/api/vehicles/{vin}/actions/{name}", action)
     app.router.add_route("OPTIONS", "/{tail:.*}", lambda r: web.Response(status=204))
     if WEB_DIR.exists():

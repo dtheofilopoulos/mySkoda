@@ -236,3 +236,25 @@ dialog::backdrop { background: rgba(4,9,20,.6); backdrop-filter: blur(3px); }
 .empty svg { width: 34px; height: 34px; margin-bottom: 6px; }
 [data-tip] { position: relative; }
 .stat b small { font-size: 15px; font-weight: 550; color: var(--muted); margin-left: 2px; }
+
+/* ---------- EV sections ---------- */
+.subnav { margin-bottom: 0; }
+.cbody { display: contents; }
+@media (min-width: 900px) { .cbody { display: contents; } }
+.timer { align-items: center; }
+.timer-main { flex: 1; background: none; border: 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.timer-main b { font-size: 24px; font-weight: 650; letter-spacing: -.02em; }
+.daypick { display: flex; gap: 6px; justify-content: space-between; }
+.daypick button { flex: 1; border: 0; border-radius: 99px; padding: 9px 0; background: var(--bg2); color: var(--muted); font-weight: 600; font-size: 13px; }
+.daypick button.on { background: var(--accent); color: #fff; }
+.slot { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.slot input[type=time] { flex: 1; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 9px 10px; min-width: 0; }
+.bars .b i.stack { position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.bars .b i.stack i.dc { display: block; width: 100%; background: var(--warn); border-radius: 0; }
+.legend { display: flex; gap: 14px; justify-content: center; margin: 6px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.sw.ac { background: var(--accent); } .sw.dc { background: var(--warn); }
+input[type=time]::-webkit-calendar-picker-indicator { filter: invert(.8); }
+.slot input[type=time] { padding: 9px 8px; font-size: 14px; text-align: center; }
+.slot input[type=time]::-webkit-calendar-picker-indicator { display: none; }

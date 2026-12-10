@@ -5,8 +5,12 @@
 A self-hosted web app for your connected Škoda. It works in any browser and can be installed on a phone's home screen.
 
 - **Car**: battery or fuel level, range, mileage, doors, windows, boot, bonnet and lights, lock and unlock (with your S-PIN), honk and flash, wake the car
-- **Climate**: start or stop climate at a set temperature (16–30 °C), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
-- **Charging**: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), battery care, reduced AC current, cable release
+- **Climate**: start or stop climate at a set temperature (16–30 °C), camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
+- **Charging**, in four sections:
+  - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), battery care, reduced AC current, cable release
+  - *Timers*: departure timers that charge the battery and warm or cool the cabin by the time you leave (repeating or one-off)
+  - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours
+  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, and CSV export
 - **Location**: where the car is parked on a map, with walking directions from where you are
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, with a daily chart
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
@@ -85,7 +89,9 @@ All endpoints except `/api/ping` need the header `Authorization: Bearer <APP_TOK
 | GET | `/api/vehicles` | Cars on the account |
 | GET | `/api/vehicles/{vin}` | Everything at once: status, range, charging, climate, position, maintenance, health. Add `?refresh=1` to skip the cache |
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics |
-| POST | `/api/vehicles/{vin}/actions/{action}` | `lock`/`unlock` `{spin}`, `honk_flash`, `flash`, `wakeup`, `ac_start`/`target_temperature` `{temperature}`, `ac_stop`, `window_heating_start`/`_stop`, `ventilation_start`/`_stop`, `aux_heating_start` `{spin}`/`_stop`, `charge_start`/`_stop`, `charge_limit` `{limit}`, `battery_care`/`reduced_current`/`auto_unlock_plug` `{enabled}` |
+| GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (cached 10 minutes) |
+| GET | `/api/vehicles/{vin}/plans` | Departure timers and charging locations |
+| POST | `/api/vehicles/{vin}/actions/{action}` | `lock`/`unlock` `{spin}`, `honk_flash`, `flash`, `wakeup`, `ac_start`/`target_temperature` `{temperature}`, `ac_stop`, `window_heating_start`/`_stop`, `ventilation_start`/`_stop`, `aux_heating_start` `{spin}`/`_stop`, `charge_start`/`_stop`, `charge_limit` `{limit}`, `battery_care`/`reduced_current`/`auto_unlock_plug` `{enabled}`, `camping_start` `{temperature}`/`camping_stop`, `departure_timer` `{id, enabled, time, type, days, oneOffDay, charging, climatisation, targetSoc}`, `charging_profile` `{id, targetSoc, minSoc, maxCurrent, autoUnlock, times}` |
 
 Ten wrong tokens from one address within 5 minutes lock that address out for 5 minutes.
 

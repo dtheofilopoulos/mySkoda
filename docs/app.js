@@ -36,13 +36,15 @@
     vehicles() { return this.req("/api/vehicles"); }
     overview(vin, force) { return this.req(`/api/vehicles/${vin}${force ? "?refresh=1" : ""}`); }
     trips(vin, period, offset) { return this.req(`/api/vehicles/${vin}/trips?period=${period}&offset=${offset}`); }
+    history(vin, months) { return this.req(`/api/vehicles/${vin}/charging-history?months=${months}`); }
+    plans(vin) { return this.req(`/api/vehicles/${vin}/plans`); }
     action(vin, name, body) { return this.req(`/api/vehicles/${vin}/actions/${name}`, { method: "POST", body: JSON.stringify(body || {}) }); }
   }
   let api = null;
   function makeApi() { api = settings.demo ? window.DemoApi : (settings.url && settings.token ? new BridgeApi(settings.url, settings.token) : null); }
 
   // ------------------------------------------------------------------ state
-  const S = { tab: "car", vehicles: [], data: null, loading: false, trips: null, period: "week", offset: 0, temp: null, map: null };
+  const S = { tab: "car", vehicles: [], data: null, loading: false, trips: null, period: "week", offset: 0, temp: null, map: null, chargeView: "now", plans: null, history: null, months: 6, showAll: false };
   const caps = () => (S.data && S.data.vehicle && S.data.vehicle.capabilities) || [];
   const has = (...c) => !caps().length || c.some((x) => caps().includes(x));
 
@@ -115,6 +117,7 @@
     try {
       await api.action(settings.vin, name, body);
       toast(label + ": accepted by the car", "ok");
+      if (["departure_timer", "charging_profile"].includes(name)) { S.plans = null; if (S.tab === "charge") viewCharge(); }
       setTimeout(() => refresh(true), settings.demo ? 100 : 15000);
     } catch (e) {
       toast(label + " failed: " + e.message, "bad");
@@ -224,6 +227,12 @@
         ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Charging cable</span><span class="chip ${c.plug === "CONNECTED" ? "" : "off"}">${nice(c.plug)}</span></div>` : ""}
         <div class="row"><span class="lbl">Runs on battery</span><span class="val">${c.withoutExternalPower == null ? "–" : c.withoutExternalPower ? "Allowed" : "Plugged-in only"}</span></div>
       </div>
+      ${c.camping != null || has("CAMPING_MODE") && caps().length ? `<div class="card">
+        <h3>Camping mode</h3>
+        <div class="row"><span class="lbl">${icon("leaf")}<div><div>Keep the cabin at ${S.temp.toFixed(1)} °C while parked</div>
+          <div class="muted small">${c.camping ? (c.campingEndsAt ? "On until " + new Date(c.campingEndsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "On") : "Uses the high-voltage battery"}</div></div></span>
+          ${toggle("camping", !!c.camping)}</div>
+      </div>` : ""}
       <div class="card">
         <h3>Timers</h3>
         ${(c.timers || []).length ? c.timers.map((t) => `<div class="row"><span class="lbl"><div><b>${esc(String(t.time || "").slice(0, 5))}</b><div class="muted small">${t.type === "ONE_OFF" ? "Once" : (t.days || []).map((d) => d.slice(0, 2)).join(" ")}</div></div></span><span class="chip ${t.enabled ? "" : "off"}">${t.enabled ? "On" : "Off"}</span></div>`).join("")
@@ -232,6 +241,14 @@
   }
 
   function viewCharge() {
+    const views = [["now", "Now"], ["timers", "Timers"], ["locations", "Locations"], ["history", "History"]];
+    const seg = `<div class="seg full subnav">${views.map(([k, l]) => `<button class="${S.chargeView === k ? "on" : ""}" data-cview="${k}">${l}</button>`).join("")}</div>`;
+    view.innerHTML = seg + `<div id="cbody" class="cbody"></div>`;
+    const body = $("#cbody");
+    ({ now: chargeNow, timers: chargeTimers, locations: chargeLocations, history: chargeHistory }[S.chargeView] || chargeNow)(body);
+  }
+
+  function chargeNow(view) {
     const c = S.data.charging;
     if (!c) { view.innerHTML = emptyCard("bolt", "Charging data isn't available for this car.", S.data.errors?.charging); return; }
     const soc = c.socPct ?? 0;
@@ -335,6 +352,185 @@
     }
   }
 
+  // ------------------------------------------------------------------ EV: plans (timers + locations)
+  const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
+  const dayShort = (d) => new Date(2024, 0, 1 + DAYS.indexOf(d)).toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2);
+  const daysText = (t) => t.type === "ONE_OFF" ? `Once, ${t.oneOffDay ? dayShort(t.oneOffDay) : ""}` :
+    (t.days || []).length === 7 ? "Every day" : (t.days || []).length === 5 && !t.days.includes("SATURDAY") && !t.days.includes("SUNDAY") ? "Weekdays" : (t.days || []).map(dayShort).join(" ");
+
+  async function loadPlans(el) {
+    if (S.plans) return S.plans;
+    el.innerHTML = `<div class="skeleton"></div>`;
+    S.plans = await api.plans(settings.vin);
+    return S.plans;
+  }
+
+  async function chargeTimers(el) {
+    try {
+      const p = await loadPlans(el);
+      if (S.tab !== "charge" || S.chargeView !== "timers") return;
+      const d = p.departure;
+      if (!d) { el.innerHTML = emptyCard("wake", "Departure timers aren't available for this car.", p.errors?.departure); return; }
+      el.innerHTML = `
+        <div class="card full">
+          <h3>Departure timers <small>${rel(d.updated)}</small></h3>
+          <p class="muted small" style="margin:0 0 6px">The car charges and warms the cabin so it's ready when you leave.</p>
+          ${(d.timers || []).map((t) => `
+            <div class="row timer">
+              <button class="timer-main" data-edit-timer="${t.id}">
+                <b>${esc(t.time || "--:--")}</b>
+                <span class="muted small">${esc(daysText(t))}${t.id === d.firstTimerId && t.enabled ? " · next" : ""}</span>
+                <span class="chips">${t.charging ? `<span class="chip">Charge${t.targetSoc != null ? " to " + t.targetSoc + "%" : ""}</span>` : ""}${t.climatisation ? `<span class="chip">Climate</span>` : ""}</span>
+              </button>
+              <label class="switch"><input type="checkbox" data-timer-toggle="${t.id}" ${t.enabled ? "checked" : ""}><span></span></label>
+            </div>`).join("") || `<div class="muted small">No timers.</div>`}
+        </div>
+        <div class="card">
+          <h3>Shared settings</h3>
+          <div class="row"><span class="lbl">${icon("fan")}Cabin temperature</span><span class="val">${d.targetC != null ? num(d.targetC, 1) + " °C" : "–"}</span></div>
+          <div class="row"><span class="lbl">${icon("bolt")}Always charge to at least</span><span class="val">${d.minSoc != null ? d.minSoc + " %" : "–"}</span></div>
+        </div>`;
+    } catch (e) { el.innerHTML = emptyCard("warn", e.message); }
+  }
+
+  function editTimer(id) {
+    const t = S.plans?.departure?.timers?.find((x) => x.id === id);
+    if (!t) return;
+    let type = t.type === "ONE_OFF" ? "ONE_OFF" : "RECURRING";
+    let days = new Set(t.days?.length ? t.days : ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]);
+    let once = t.oneOffDay || DAYS[(new Date().getDay() + 6) % 7];
+    let soc = t.targetSoc ?? 80;
+    openSheet(`
+      <h2>Departure timer<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
+      <div class="field"><label>Leave at</label><input type="time" id="tTime" value="${esc(t.time || "07:30")}" required></div>
+      <div class="seg" id="tType"><button type="button" data-v="RECURRING">Repeat</button><button type="button" data-v="ONE_OFF">Once</button></div>
+      <div class="daypick" id="tDays">${DAYS.map((d) => `<button type="button" data-d="${d}">${dayShort(d)}</button>`).join("")}</div>
+      <div class="row"><span class="lbl">${icon("bolt")}Charge by then</span><label class="switch"><input type="checkbox" id="tCharge" ${t.charging ? "checked" : ""}><span></span></label></div>
+      <div class="seg" id="tSoc">${[50, 60, 70, 80, 90, 100].map((v) => `<button type="button" data-v="${v}">${v}%</button>`).join("")}</div>
+      <div class="row"><span class="lbl">${icon("fan")}Warm or cool the cabin</span><label class="switch"><input type="checkbox" id="tClimate" ${t.climatisation ? "checked" : ""}><span></span></label></div>
+      <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="save">Save</button></div>`);
+    const paint = () => {
+      sheet.querySelectorAll("#tType button").forEach((b) => b.classList.toggle("on", b.dataset.v === type));
+      sheet.querySelectorAll("#tDays button").forEach((b) => b.classList.toggle("on", type === "ONE_OFF" ? b.dataset.d === once : days.has(b.dataset.d)));
+      sheet.querySelectorAll("#tSoc button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === soc));
+      $("#tSoc", sheet).style.display = $("#tCharge", sheet).checked ? "" : "none";
+    };
+    sheet.querySelectorAll("#tType button").forEach((b) => b.onclick = () => { type = b.dataset.v; paint(); });
+    sheet.querySelectorAll("#tDays button").forEach((b) => b.onclick = () => {
+      const d = b.dataset.d;
+      if (type === "ONE_OFF") once = d; else if (days.has(d) && days.size > 1) days.delete(d); else days.add(d);
+      paint();
+    });
+    sheet.querySelectorAll("#tSoc button").forEach((b) => b.onclick = () => { soc = Number(b.dataset.v); paint(); });
+    $("#tCharge", sheet).onchange = paint;
+    paint();
+    sheet.addEventListener("close", function done() {
+      sheet.removeEventListener("close", done);
+      if (sheet.returnValue !== "save") return;
+      const body = { id, enabled: true, time: $("#tTime", sheet).value, type, charging: $("#tCharge", sheet).checked,
+        climatisation: $("#tClimate", sheet).checked };
+      if (type === "ONE_OFF") body.oneOffDay = once; else body.days = [...days];
+      if (body.charging) body.targetSoc = soc;
+      act("departure_timer", body, `Timer ${body.time}`);
+    });
+  }
+
+  async function chargeLocations(el) {
+    try {
+      const p = await loadPlans(el);
+      if (S.tab !== "charge" || S.chargeView !== "locations") return;
+      const pr = p.profiles;
+      if (!pr || !pr.profiles?.length) { el.innerHTML = emptyCard("pin", "No charging locations yet. Save one in the car when it's parked at a charger.", p.errors?.profiles); return; }
+      el.innerHTML = pr.profiles.map((x) => `
+        <div class="card">
+          <h3>${esc(x.name)} ${x.id === pr.currentId ? `<span class="chip">Car is here</span>` : ""}</h3>
+          <div class="row"><span class="lbl">${icon("bolt")}Charge to</span><span class="val">${num(x.targetSoc)} %</span></div>
+          <div class="row"><span class="lbl">${icon("leaf")}Charge right away up to</span><span class="val">${num(x.minSoc)} %</span></div>
+          <div class="row"><span class="lbl">${icon("plug")}Current</span><span class="val">${x.maxCurrent === "REDUCED" ? "Reduced" : "Maximum"}${x.autoUnlock && x.autoUnlock !== "OFF" ? " · cable released when done" : ""}</span></div>
+          <div class="row"><span class="lbl">${icon("wake")}Cheaper-rate hours</span><span class="val">${(x.times || []).filter((t) => t.enabled).map((t) => `${t.start}–${t.end}`).join(", ") || "Any time"}</span></div>
+          ${x.id === pr.currentId && pr.nextChargingTime ? `<p class="muted small" style="margin:6px 0 0">Next charging starts at ${esc(pr.nextChargingTime)}</p>` : ""}
+          <button class="btn block" style="margin-top:10px" data-edit-profile="${x.id}">Edit</button>
+        </div>`).join("");
+    } catch (e) { el.innerHTML = emptyCard("warn", e.message); }
+  }
+
+  function editProfile(id) {
+    const x = S.plans?.profiles?.profiles?.find((p) => p.id === id);
+    if (!x) return;
+    let target = x.targetSoc ?? 80, min = x.minSoc ?? 0;
+    openSheet(`
+      <h2>${esc(x.name)}<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
+      <div class="field"><label>Charge to</label><div class="seg" id="pT">${[50, 60, 70, 80, 90, 100].map((v) => `<button type="button" data-v="${v}">${v}%</button>`).join("")}</div></div>
+      <div class="field"><label>Charge right away (ignoring the hours below) up to</label><div class="seg" id="pM">${[0, 10, 20, 30, 40, 50].map((v) => `<button type="button" data-v="${v}">${v}%</button>`).join("")}</div></div>
+      <div class="row"><span class="lbl">Reduced current</span><label class="switch"><input type="checkbox" id="pCur" ${x.maxCurrent === "REDUCED" ? "checked" : ""}><span></span></label></div>
+      <div class="row"><span class="lbl">Release cable when charged</span><label class="switch"><input type="checkbox" id="pUnl" ${x.autoUnlock && x.autoUnlock !== "OFF" ? "checked" : ""}><span></span></label></div>
+      ${(x.times || []).length ? `<div class="field"><label>Cheaper-rate hours</label>${x.times.map((t) => `
+        <div class="slot" data-slot="${t.id}"><label class="switch"><input type="checkbox" ${t.enabled ? "checked" : ""}><span></span></label>
+        <input type="time" class="s" value="${esc(t.start)}"><span class="muted">–</span><input type="time" class="e" value="${esc(t.end)}"></div>`).join("")}</div>` : ""}
+      <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="save">Save</button></div>`);
+    const paint = () => {
+      sheet.querySelectorAll("#pT button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === target));
+      sheet.querySelectorAll("#pM button").forEach((b) => b.classList.toggle("on", Number(b.dataset.v) === min));
+    };
+    sheet.querySelectorAll("#pT button").forEach((b) => b.onclick = () => { target = Number(b.dataset.v); paint(); });
+    sheet.querySelectorAll("#pM button").forEach((b) => b.onclick = () => { min = Number(b.dataset.v); paint(); });
+    paint();
+    sheet.addEventListener("close", function done() {
+      sheet.removeEventListener("close", done);
+      if (sheet.returnValue !== "save") return;
+      const times = [...sheet.querySelectorAll("[data-slot]")].map((r) => ({ id: Number(r.dataset.slot),
+        enabled: r.querySelector("input[type=checkbox]").checked, start: r.querySelector(".s").value, end: r.querySelector(".e").value }));
+      const body = { id, targetSoc: target, minSoc: min, maxCurrent: $("#pCur", sheet).checked ? "REDUCED" : "MAXIMUM",
+        autoUnlock: $("#pUnl", sheet).checked ? (x.autoUnlock && x.autoUnlock !== "OFF" ? x.autoUnlock : "PERMANENT") : "OFF" };
+      if (times.length) body.times = times;
+      act("charging_profile", body, `${x.name} settings`);
+    });
+  }
+
+  // ------------------------------------------------------------------ EV: charging history
+  async function chargeHistory(el) {
+    el.innerHTML = `<div class="card full"><div class="pager"><span class="muted small">Last</span>
+      <div class="seg">${[3, 6, 12].map((m) => `<button class="${S.months === m ? "on" : ""}" data-months="${m}">${m} mo</button>`).join("")}</div></div>
+      <div id="hbody"><div class="skeleton" style="margin-top:14px"></div></div></div>`;
+    try {
+      const key = `${settings.vin}|${S.months}`;
+      if (!S.history || S.history.key !== key) S.history = { key, data: await api.history(settings.vin, S.months) };
+      if (S.tab !== "charge" || S.chargeView !== "history") return;
+      const h = S.history.data, ss = h.sessions || [];
+      if (!ss.length) { $("#hbody").innerHTML = `<div class="empty">${icon("bolt")}<div>No charging sessions in this period.</div></div>`; return; }
+      const tot = ss.reduce((a, x) => a + (x.kwh || 0), 0), dc = ss.filter((x) => x.type === "DC").reduce((a, x) => a + (x.kwh || 0), 0);
+      const max = Math.max(1, ...h.months.map((m) => m.kwh));
+      const list = S.showAll ? ss : ss.slice(0, 8);
+      $("#hbody").innerHTML = `
+        <div class="stats" style="margin-top:14px">
+          <div class="stat"><b>${num(tot)}<small>kWh</small></b><span>charged</span></div>
+          <div class="stat"><b>${ss.length}</b><span>sessions</span></div>
+          <div class="stat"><b>${num(tot ? (100 * dc) / tot : 0)}<small>%</small></b><span>fast (DC)</span></div>
+        </div>
+        <div class="bars">${h.months.map((m) => `<div class="b" title="${esc(m.month)}: ${num(m.kwh, 1)} kWh in ${m.sessions} sessions">
+          <i class="stack" style="height:${(100 * m.kwh) / max}%"><i class="dc" style="height:${m.kwh ? (100 * m.dc) / m.kwh : 0}%"></i></i>
+          <span>${new Date(m.month + "-15").toLocaleDateString(undefined, { month: "short" })}</span></div>`).join("")}</div>
+        <div class="legend small muted"><span><i class="sw ac"></i>AC</span><span><i class="sw dc"></i>DC</span></div>
+        ${list.map((x) => `<div class="row"><span class="lbl"><div><div>${new Date(x.start).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(x.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div><div class="muted small">${minutes(x.minutes)}</div></div></span>
+          <span class="val"><span class="chip ${x.type === "DC" ? "warn" : ""}">${esc(x.type || "?")}</span> <b style="color:var(--text)">${num(x.kwh, 1)} kWh</b></span></div>`).join("")}
+        <div class="actions" style="margin-top:10px">
+          ${ss.length > 8 ? `<button class="btn" data-act="history_more">${S.showAll ? "Show fewer" : `Show all ${ss.length}`}</button>` : ""}
+          <button class="btn" data-act="history_csv">Export CSV</button>
+        </div>`;
+    } catch (e) {
+      const b = $("#hbody"); if (b) b.innerHTML = `<div class="empty">${icon("warn")}<div>${esc(e.message)}</div></div>`;
+    }
+  }
+
+  function exportCsv() {
+    const ss = S.history?.data?.sessions || [];
+    const rows = [["start", "kwh", "minutes", "type"], ...ss.map((x) => [x.start, x.kwh, x.minutes, x.type])];
+    const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `charging-sessions-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   const toggle = (name, on) => `<label class="switch"><input type="checkbox" data-toggle="${name}" ${on ? "checked" : ""}><span></span></label>`;
   const emptyCard = (ic, msg, err) => `<div class="card full empty">${icon(ic)}<div>${esc(msg)}</div>${err ? `<div class="small" style="margin-top:6px">${esc(err)}</div>` : ""}</div>`;
 
@@ -393,8 +589,8 @@
       settings.demo = $("#sDemo", sheet).checked;
       if (vinSel) settings.vin = vinSel.value;
       save();
-      if (changed) { S.vehicles = []; S.data = null; S.trips = null; }
-      else { S.data = null; S.trips = null; }
+      S.data = null; S.trips = null; S.plans = null; S.history = null;
+      if (changed) S.vehicles = [];
       makeApi();
       start();
     });
@@ -415,8 +611,12 @@
 
   // ------------------------------------------------------------------ events
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset]");
+    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile]");
     if (!t) return;
+    if (t.dataset.cview) { S.chargeView = t.dataset.cview; viewCharge(); return; }
+    if (t.dataset.months) { S.months = Number(t.dataset.months); S.showAll = false; chargeHistory($("#cbody")); return; }
+    if (t.dataset.editTimer) return editTimer(Number(t.dataset.editTimer));
+    if (t.dataset.editProfile) return editProfile(Number(t.dataset.editProfile));
     if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
     if (t.dataset.temp) {
       S.temp = Math.min(30, Math.max(16, (S.temp ?? 21) + Number(t.dataset.temp)));
@@ -435,15 +635,20 @@
       ventilation_start: "Start ventilation", ventilation_stop: "Stop ventilation",
       aux_heating_start: "Start auxiliary heating", aux_heating_stop: "Stop auxiliary heating" };
     if (a === "settings") return openSettings();
+    if (a === "history_more") { S.showAll = !S.showAll; return chargeHistory($("#cbody")); }
+    if (a === "history_csv") return exportCsv();
     if (a === "demo") { settings.demo = true; save(); makeApi(); return start(); }
     if (a === "ac_start") return act("ac_start", { temperature: S.temp }, `Climate ${S.temp.toFixed(1)} °C`);
     if (a === "target_temperature") return act("target_temperature", { temperature: S.temp }, `Temperature ${S.temp.toFixed(1)} °C`);
     if (labels[a]) return act(a, {}, labels[a]);
   });
   document.addEventListener("change", (e) => {
+    const tt = e.target.closest("[data-timer-toggle]");
+    if (tt) return act("departure_timer", { id: Number(tt.dataset.timerToggle), enabled: tt.checked }, tt.checked ? "Timer on" : "Timer off");
     const t = e.target.closest("[data-toggle]");
     if (!t) return;
     const n = t.dataset.toggle, on = t.checked;
+    if (n === "camping") return act(on ? "camping_start" : "camping_stop", on ? { temperature: S.temp } : {}, on ? "Camping mode on" : "Camping mode off");
     if (n === "window_heating") return act(on ? "window_heating_start" : "window_heating_stop", {}, on ? "Window heating on" : "Window heating off");
     act(n, { enabled: on }, `${{ battery_care: "Battery care", reduced_current: "Reduced current", auto_unlock_plug: "Cable release" }[n]} ${on ? "on" : "off"}`);
   });

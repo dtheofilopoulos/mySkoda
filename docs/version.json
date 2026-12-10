@@ -1,9 +1,8 @@
 {
-  "version": "1.11.6",
+  "version": "1.12.0",
   "date": "2026-12-10",
   "notes": [
-    "Update dot is steady (no flicker or pulsing)",
-    "This week no longer gets stuck on Loading: the last known week shows straight away and updates quietly",
-    "Refresh icon gently fades instead of spinning when Reduce Motion is on"
+    "This week: real distance, from each trip's odometer readings",
+    "Trips screen lists every trip: when, from → to, km, time, consumption, battery used"
   ]
 }

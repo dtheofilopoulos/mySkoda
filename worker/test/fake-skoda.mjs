@@ -80,6 +80,9 @@ globalThis.fetch = async (input, init = {}) => {
       [`/v2/connection-status/${VIN}/readiness`]: { unreachable: false, inMotion: false, batteryProtectionLimitOn: false, ignitionOn: false },
       [`/v1/maps/positions`]: { positions: [{ type: "VEHICLE", gpsCoordinates: { latitude: 37.98, longitude: 23.72 } }], errors: [] },
       [`/v1/trip-statistics/${VIN}`]: { vehicleType: "ELECTRIC", overallMileageInKm: 0, overallTravelTimeInMin: 103, overallAverageElectricConsumption: 15.1, detailedStatistics: [{ date: "2026-12-09", mileageInKm: 40, travelTimeInMin: 50, tripIds: [1, 2] }] },
+      [`/v1/trip-statistics/${VIN}/single-trips`]: { dailyTrips: [
+        { date: "2026-12-08", overallMileage: null, trips: [{ startTimeUTC: "2026-12-08T07:10:00Z", startMileageInKm: 60, endMileageInKm: 95, mileageInKm: 0, travelTimeInMin: 48, startLocationName: "Galatsi", endLocationName: "Marousi", averageElectricConsumption: 16.2, startBatteryStateOfChargeInPercent: 100, endBatteryStateOfChargeInPercent: 92 }] },
+        { date: "2026-12-09", overallMileage: 0, trips: [{ startTimeUTC: "2026-12-09T17:00:00Z", startMileageInKm: 95, endMileageInKm: 120, mileageInKm: null, travelTimeInMin: 55 }] }] },
       [`/v1/charging/${VIN}/history`]: { periods: [{ totalChargedInKWh: 50, sessions: [{ startAt: "2026-11-20T20:00:00Z", chargedInKWh: 30.5, durationInMinutes: 200, currentType: "AC" }, { startAt: "2026-12-02T12:00:00Z", chargedInKWh: 40, durationInMinutes: 30, currentType: "DC" }] }] },
       [`/v1/vehicle-automatization/${VIN}/departure/timers`]: { firstOccurringTimerId: 1, minimumBatteryStateOfChargeInPercent: 20, targetTemperature: { celsius: 21 },
         timers: [{ id: 1, enabled: true, time: "07:30", type: "RECURRING", recurringOn: ["MONDAY"], charging: true, climatisation: true, targetBatteryStateOfChargeInPercent: 80, preferredChargingTimes: [] }, { id: 2, enabled: false, time: "09:00", type: "ONE_OFF", oneOffDay: "SATURDAY" }] },

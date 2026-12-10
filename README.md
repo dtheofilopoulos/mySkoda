@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.11.6-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.12.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -27,7 +27,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
   - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours
   - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, and CSV export
 - **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps
-- **Trips**: distance, driving time, consumption and estimated cost per week or month, with a daily chart
+- **Trips**: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used)
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
 
 An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.

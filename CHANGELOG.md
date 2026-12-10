@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.0] – 2026-12-10
+
+### Fixed
+- **This week still said 0 km.** Škoda's weekly summary (and its day-by-day figures) can leave the distance at 0 even after real driving. The bridge now also fetches the **individual trips** and takes each trip's distance from its odometer readings (end minus start). Each day uses the largest reliable figure.
+
+### Added
+- **Trip list on the Trips screen**: when, from → to, distance, time, consumption and battery at the start and end of each trip.
+- Tests reproducing this car's case (summary says 0 km, the trip odometers don't).
+
 ## [1.11.6] – 2026-12-10
 
 ### Fixed
@@ -227,6 +236,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.12.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.6...v1.12.0
 [1.11.6]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.5...v1.11.6
 [1.11.5]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.4...v1.11.5
 [1.11.4]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.3...v1.11.4

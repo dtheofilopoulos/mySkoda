@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.7.0";
+export const VERSION = "1.8.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -429,9 +429,52 @@ async function overview(api, vin, fresh = false) {
   return data;
 }
 
+function periodWindow(period, offset, now = new Date()) {
+  const y = now.getUTCFullYear(), m = now.getUTCMonth(), d = now.getUTCDate();
+  if (period === "month") return [new Date(Date.UTC(y, m - offset, 1)), new Date(Date.UTC(y, m - offset + 1, 1))];
+  const monday = d - ((now.getUTCDay() + 6) % 7) - 7 * offset;
+  return [new Date(Date.UTC(y, m, monday)), new Date(Date.UTC(y, m, monday + 7))];
+}
+
+export function tripKm(t) {
+  const byOdo = Number(t.endMileageInKm) - Number(t.startMileageInKm);
+  return Math.max(Number(t.mileageInKm) || 0, Number.isFinite(byOdo) && byOdo > 0 ? byOdo : 0);
+}
+
+/** Merge Škoda's single trips into the summary: per-trip odometer readings are more reliable. */
+export function mergeSingleTrips(stats, single) {
+  const list = [];
+  const dayKm = {};
+  for (const day of single?.dailyTrips || []) {
+    const date = String(day.date || "").slice(0, 10);
+    let sum = 0;
+    for (const t of day.trips || []) {
+      const km = tripKm(t);
+      sum += km;
+      list.push({ date, start: t.startTimeUTC || t.startTime || null, end: t.endTimeUTC || t.endTime || null, km,
+        minutes: t.travelTimeInMin ?? t.drivingTimeInMin ?? null, from: t.startLocationName || null, to: t.endLocationName || null,
+        electric: t.averageElectricConsumption ?? null, fuel: t.averageFuelConsumption ?? null, speed: t.averageSpeedInKmph ?? null,
+        socStart: t.startBatteryStateOfChargeInPercent ?? null, socEnd: t.endBatteryStateOfChargeInPercent ?? null, short: !!t.isShortTrip });
+    }
+    dayKm[date] = Math.max(Number(day.overallMileage) || 0, sum);
+  }
+  const days = stats.days.map((d) => ({ ...d, km: Math.max(Number(d.km) || 0, dayKm[String(d.date).slice(0, 10)] || 0) }));
+  for (const [date, km] of Object.entries(dayKm)) if (!days.some((d) => String(d.date).slice(0, 10) === date)) days.push({ date, km, minutes: null, trips: 0 });
+  days.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const sum = days.reduce((a, d) => a + (Number(d.km) || 0), 0);
+  list.sort((a, b) => String(b.start || b.date).localeCompare(String(a.start || a.date)));
+  return { ...stats, days, totalKm: Math.max(Number(stats.totalKm) || 0, sum) || (stats.totalKm ?? null), tripList: list.slice(0, 50) };
+}
+
 async function trips(api, vin, period, offset) {
   const q = new URLSearchParams({ offsetType: period, offset: String(offset), timezone: "Europe/Berlin" });
-  return normTrips(await api.get(`/v1/trip-statistics/${vin}?${q}`));
+  const [from, to] = periodWindow(period, offset);
+  const sq = new URLSearchParams({ timezone: "Europe/Berlin", from: from.toISOString(), to: to.toISOString() });
+  const [summary, single] = await Promise.all([
+    api.get(`/v1/trip-statistics/${vin}?${q}`),
+    api.get(`/v1/trip-statistics/${vin}/single-trips?${sq}`).catch((e) => { if (e.extra?.signIn) throw e; return null; }),
+  ]);
+  return mergeSingleTrips(normTrips(summary), single);
 }
 
 async function history(api, vin, months) {

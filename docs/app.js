@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.6";
+  const VERSION = "1.12.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -661,7 +661,15 @@
         </div>
         <div class="bars">${t.days.map((d) => `<div class="b" title="${esc(d.date)}: ${num(d.km)} km${d.trips ? `, ${d.trips} trips` : ""}"><i style="height:${(100 * (d.km || 0)) / max}%"></i>${S.period === "week" || t.days.length <= 10 || new Date(d.date).getDate() % 5 === 1 ? `<span>${fmtDay(d.date)}</span>` : "<span>&nbsp;</span>"}</div>`).join("")}</div>
         ${t.avgSpeed != null ? `<div class="row" style="margin-top:8px"><span class="lbl">Average speed</span><span class="val">${num(t.avgSpeed)} km/h</span></div>` : ""}
-        ${t.cost != null ? `<div class="row"><span class="lbl">Estimated cost</span><span class="val">${num(t.cost, 2)} ${esc(t.currency || "")}</span></div>` : ""}`;
+        ${t.cost != null ? `<div class="row"><span class="lbl">Estimated cost</span><span class="val">${num(t.cost, 2)} ${esc(t.currency || "")}</span></div>` : ""}
+        ${(t.tripList || []).length ? `<h3 class="about-h" style="margin-top:14px">Trips</h3>${t.tripList.map((x) => {
+          const when = x.start ? new Date(x.start) : x.date ? new Date(x.date + "T12:00:00") : null;
+          const whenTxt = when ? when.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (x.start ? " · " + when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : "";
+          const route = x.from || x.to ? `${esc(x.from || "?")} → ${esc(x.to || "?")}` : "";
+          const extra = [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
+            x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null].filter(Boolean).join(" · ");
+          return `<div class="row trip"><span class="lbl"><div><div>${whenTxt}</div><div class="muted small">${route}${route && extra ? "<br>" : ""}${extra}</div></div></span><span class="val"><b style="color:var(--text)">${num(x.km)} km</b></span></div>`;
+        }).join("")}` : ""}`;
     } catch (e) {
       const b = $("#tripBody");
       if (b) b.innerHTML = `<div class="empty">${icon("route")}<div>${esc(e.message)}</div></div>`;

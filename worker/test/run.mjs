@@ -74,7 +74,10 @@ await t("no tokens -> sign in", async () => {
 const A = () => ({ access: tokens.accessToken, refresh: tokens.refreshToken });
 await t("trips + charging history + plans", async () => {
   let r = await call("GET", `/api/vehicles/${VIN}/trips?period=month`, A());
-  assert.equal(r.data.totalKm, 40); assert.equal(r.data.days[0].trips, 2);
+  assert.equal(r.data.days.find((d) => d.date === "2026-12-09").trips, 2);
+  assert.equal(r.data.tripList.length, 2);
+  assert.equal(r.data.tripList[1].km, 35, "km from the odometer when Škoda's trip distance says 0");
+  assert.equal(r.data.totalKm, 35 + 40, "Dec 8 from single trips (35) + Dec 9 from the summary (40, more than 25)");
   r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
   assert.equal(r.data.sessions.length, 2); assert.equal(r.data.sessions[0].type, "DC");
   assert.deepEqual(r.data.months.map((m) => [m.month, m.kwh, m.dc]), [["2026-11", 30.5, 0], ["2026-12", 40, 40]]);
@@ -134,6 +137,14 @@ await t("week distance uses the day-by-day figures when Škoda's total says 0", 
   const r = normTrips({ overallMileageInKm: 0, overallTravelTimeInMin: 103, detailedStatistics: [{ date: "2026-12-08", mileageInKm: 23 }, { date: "2026-12-09", mileageInKm: 41 }] });
   assert.equal(r.totalKm, 64);
   assert.equal(normTrips({}).totalKm, null);
+});
+await t("your car's case: summary says 0 km, trip odometers say otherwise", async () => {
+  const { normTrips, mergeSingleTrips } = await import("../src/index.js");
+  const stats = normTrips({ overallMileageInKm: 0, overallTravelTimeInMin: 103, detailedStatistics: [{ date: "2026-12-08", mileageInKm: 0, travelTimeInMin: 103 }] });
+  const merged = mergeSingleTrips(stats, { dailyTrips: [{ date: "2026-12-08", trips: [
+    { startMileageInKm: 78, endMileageInKm: 101, mileageInKm: 0 }, { startMileageInKm: 101, endMileageInKm: 120 }] }] });
+  assert.equal(merged.totalKm, 42); assert.equal(merged.days[0].km, 42); assert.equal(merged.tripList.length, 2);
+  assert.equal(mergeSingleTrips(stats, null).totalKm, 0, "without single trips nothing breaks");
 });
 await t("bad input is rejected before reaching Škoda", async () => {
   for (const [name, body, msg] of [["unlock", {}, /S-PIN/], ["charge_limit", { limit: 85 }, /steps of 10/], ["ac_start", { temperature: 40 }, /16–30/], ["nope", {}, /unknown action/], ["departure_min_soc", { minSoc: 70 }, /steps of 10/]]) {

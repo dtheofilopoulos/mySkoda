@@ -17,6 +17,8 @@ It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center"><a href="https://dtheofilopoulos.github.io/mySkoda/">Open the app</a> · <a href="#setup">Set it up</a> · <a href="CHANGELOG.md">What's new</a></p>
 
+<p align="center"><img src="screenshots/hero.png" alt="mySkoda on iPhone: charging, home dashboard and trips"></p>
+
 ## Features
 
 - **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range with what the charger is doing (power, and when it reaches your limit). One-tap lock/unlock (with your S-PIN), climate and charging. Tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving; each opens its full screen. Also honk & flash and wake the car
@@ -34,11 +36,17 @@ An **About** page (the ⓘ icon; a green dot on it means an update is available)
 
 Every value shows when the car last reported it, so you can tell fresh data from stale data. The app opens instantly on the last-known status and still works offline.
 
-| Home | Charging | Departure timers | Charging history |
-|---|---|---|---|
-| ![](screenshots/car.jpg) | ![](screenshots/charging.jpg) | ![](screenshots/timers.jpg) | ![](screenshots/history.jpg) |
-| **Charging locations** | **Climate** | **Trips** | |
-| ![](screenshots/locations.jpg) | ![](screenshots/climate.jpg) | ![](screenshots/trips.jpg) | |
+<p align="center">
+  <img src="screenshots/home.jpg" width="32%" alt="Home dashboard">
+  <img src="screenshots/charging.jpg" width="32%" alt="Live charging">
+  <img src="screenshots/timers.jpg" width="32%" alt="Departure timers">
+</p>
+<p align="center">
+  <img src="screenshots/history.jpg" width="32%" alt="Charging history">
+  <img src="screenshots/climate.jpg" width="32%" alt="Climate and camping mode">
+  <img src="screenshots/trips.jpg" width="32%" alt="Trips">
+</p>
+<p align="center"><img src="screenshots/landscape.jpg" width="80%" alt="Landscape layout"></p>
 
 > mySkoda is an unofficial project. It is not affiliated with, endorsed by or supported by Škoda Auto a.s. It uses the same cloud service as the MyŠkoda app, so it needs an active Škoda Connect subscription. Use it at your own risk.
 

@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.5.0";
+  const VERSION = "1.6.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -11,10 +11,11 @@
   // ------------------------------------------------------------------ settings
   const DEFAULT_BRIDGE = (window.MYSKODA_BRIDGE || "").replace(/\/+$/, "") || (onPages ? "" : location.origin);
   const settings = Object.assign(
-    { url: "", access: "", refresh: "", email: "", demo: false, vin: "" },
+    { url: "", access: "", refresh: "", email: "", vin: "" },
     safeJson(localStorage.getItem(KEY))
   );
-  delete settings.token; delete settings.session;
+  delete settings.token; delete settings.session; delete settings.demo;
+  try { localStorage.removeItem("myskoda.last.demo"); } catch {}
   const bridgeUrl = () => (settings.url || DEFAULT_BRIDGE).replace(/\/+$/, "");
   function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
   function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
@@ -75,7 +76,7 @@
     action(vin, name, body) { return this.req(`/api/vehicles/${vin}/actions/${name}`, { method: "POST", body: JSON.stringify(body || {}) }); }
   }
   let api = null;
-  function makeApi() { api = settings.demo ? window.DemoApi : (bridgeUrl() && settings.refresh ? new BridgeApi(bridgeUrl()) : null); }
+  function makeApi() { api = bridgeUrl() && settings.refresh ? new BridgeApi(bridgeUrl()) : null; }
   function signedOut(msg) {
     settings.access = ""; settings.refresh = ""; save();
     S.vehicles = []; S.data = null; S.plans = null; S.history = null; S.trips = null; S.week = null;
@@ -122,9 +123,9 @@
     if (!S.vehicles.length) throw new Error("No vehicles on this MyŠkoda account");
     if (!S.vehicles.some((v) => v.vin === settings.vin)) { settings.vin = S.vehicles[0].vin; save(); }
   }
-  const cacheKey = () => "myskoda.last." + (settings.demo ? "demo" : settings.vin);
+  const cacheKey = () => "myskoda.last." + settings.vin;
   function loadLast() {
-    if (!settings.vin && !settings.demo) return null;
+    if (!settings.vin) return null;
     const c = safeJson(localStorage.getItem(cacheKey()));
     return c && c.data ? c : null;
   }
@@ -154,7 +155,7 @@
   function header() {
     const v = S.data?.vehicle || {};
     $("#carName .name").textContent = v.name || v.title || "mySkoda";
-    $("#carPlate").textContent = [v.plate, settings.demo ? "Demo mode" : null].filter(Boolean).join(" · ");
+    $("#carPlate").textContent = v.plate || "";
     const chargeTab = $('[data-tab="charge"]');
     chargeTab.hidden = !(S.data?.charging || has("CHARGING", "CHARGING_MEB", "CHARGING_MQB"));
   }
@@ -172,8 +173,7 @@
       await api.action(settings.vin, name, body);
       toast(label + ": accepted by the car", "ok");
       if (["departure_timer", "charging_profile", "departure_min_soc"].includes(name)) { S.plans = null; if (S.tab === "charge") viewCharge(); }
-      if (settings.demo) setTimeout(() => refresh(true), 100);
-      else for (const ms of [8000, 20000, 45000]) setTimeout(() => { if (!S.loading) refresh(true); }, ms);
+      for (const ms of [8000, 20000, 45000]) setTimeout(() => { if (!S.loading) refresh(true); }, ms);
     } catch (e) {
       toast(label + " failed: " + e.message, "bad");
     }
@@ -814,23 +814,23 @@
       ? `<div class="field"><label>Vehicle</label><select id="sVin">${S.vehicles.map((v) => `<option value="${esc(v.vin)}" ${v.vin === settings.vin ? "selected" : ""}>${esc(v.name || v.title || v.vin)}</option>`).join("")}</select></div>` : "";
     openSheet(`
       <h2>Settings<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
-      <p>${settings.demo ? "You're looking at the demo car." : `Signed in as <b>${esc(settings.email || "your Škoda ID")}</b>`}</p>
+      <p>Signed in as <b>${esc(settings.email || "your Škoda ID")}</b></p>
       ${cars}
       <div class="actions">
-        ${settings.demo ? `<button class="btn primary" value="leave-demo">Sign in with Škoda ID</button>` : `<button class="btn danger" value="logout">Sign out</button>`}
+        <button class="btn" value="about">About</button>
+        <button class="btn danger" value="logout">Sign out</button>
       </div>
       ${cars ? `<div class="actions"><button class="btn primary" value="save">Save</button></div>` : ""}
       <details class="adv"><summary>Advanced</summary>
         <div class="field"><label for="sUrl">Bridge address</label><input id="sUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
         <button class="btn block" value="save">Save address</button>
       </details>
-      <p class="works center">Works with Škoda Connect</p>
-      <p class="small center">mySkoda ${esc(VERSION)} · unofficial, not affiliated with Škoda Auto.</p>`);
+      <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     sheet.addEventListener("close", async function done() {
       sheet.removeEventListener("close", done);
       const v = sheet.returnValue;
       if (v === "logout") { if (api && api.logout) await api.logout(); return signedOut(); }
-      if (v === "leave-demo") { settings.demo = false; save(); return signedOut(); }
+      if (v === "about") return openAbout();
       if (v !== "save") return;
       const vinSel = $("#sVin", sheet);
       if (vinSel) settings.vin = vinSel.value;
@@ -841,6 +841,45 @@
       makeApi();
       start();
     });
+  }
+
+  // ------------------------------------------------------------------ about
+  const REPO = "https://github.com/dtheofilopoulos/mySkoda";
+  function openAbout() {
+    const car = S.data?.vehicle;
+    openSheet(`
+      <h2>About<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
+      <div class="about-head">
+        <img src="icon.svg" alt="" width="64" height="64">
+        <div><b>mySkoda</b><span class="muted small">Your Škoda, in the browser</span><span class="works">Works with Škoda Connect</span></div>
+      </div>
+      <div class="about-rows">
+        <div class="row"><span class="lbl">App</span><span class="val">${esc(VERSION)}</span></div>
+        <div class="row"><span class="lbl">Bridge</span><span class="val" id="abBridge">…</span></div>
+        ${car ? `<div class="row"><span class="lbl">Car</span><span class="val">${esc(car.title || car.name || "")}${car.software ? ` · software ${esc(car.software)}` : ""}</span></div>` : ""}
+        ${settings.email ? `<div class="row"><span class="lbl">Signed in</span><span class="val">${esc(settings.email)}</span></div>` : ""}
+      </div>
+      <h3 class="about-h">How it works</h3>
+      <p>The app talks to a small bridge, which talks to the same Škoda servers as the official MyŠkoda app. Browsers can't reach Škoda's servers directly, so the bridge passes requests along.</p>
+      <h3 class="about-h">Your data</h3>
+      <ul class="about-list">
+        <li>Your password goes to Škoda once, at sign-in, and is never stored.</li>
+        <li>This device keeps Škoda's sign-in key, like the official app. <b>Sign out</b> removes it.</li>
+        <li>Your S-PIN is typed each time and never stored.</li>
+        <li>The bridge stores nothing about you or your car.</li>
+      </ul>
+      <h3 class="about-h">Credits</h3>
+      <p>Built on the community <a href="https://github.com/skodaconnect/myskoda" target="_blank" rel="noopener">myskoda</a> library. Maps by Google. Font: Inter.</p>
+      <div class="actions">
+        <a class="btn" href="${REPO}" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn" href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's new</a>
+        <a class="btn" href="${REPO}/issues/new" target="_blank" rel="noopener">Report a problem</a>
+      </div>
+      <p class="small muted center">Unofficial project, not affiliated with or endorsed by Škoda Auto a.s. Use at your own risk. MIT licence.</p>`);
+    const url = bridgeUrl();
+    const el = $("#abBridge", sheet);
+    if (!url) { el.textContent = "not set"; return; }
+    fetch(url + "/api/ping").then((r) => r.json()).then((p) => { el.textContent = `${p.version} · online`; }).catch(() => { el.textContent = "unreachable"; });
   }
 
   function welcome(msg) {
@@ -857,7 +896,7 @@
         <div class="field"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required value="${esc(settings.email)}"></div>
         <div class="field"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" required></div>
         <button class="btn primary block" type="submit" id="lGo">Sign in</button>
-        <button class="btn block" type="button" data-act="demo">Try the demo car</button>
+        <button class="btn block" type="button" data-act="about">About mySkoda</button>
         <p class="small muted center">Your password goes only to Škoda and is never saved. This iPhone keeps a sign-in key, like the official app.</p>
         <p class="works center">Works with Škoda Connect</p>
         <details class="adv"><summary class="small muted">Advanced</summary>
@@ -867,13 +906,12 @@
     if (!DEFAULT_BRIDGE && !settings.url && !msg) {
       const n = document.createElement("p");
       n.className = "notice";
-      n.textContent = "Sign-in isn't switched on yet: the mySkoda bridge is still being set up. Try the demo car meanwhile.";
+      n.textContent = "Sign-in isn't available: the mySkoda bridge address is missing (see Advanced).";
       $("#lEmail", view).closest(".field").before(n);
     }
     $("#loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       settings.url = $("#lUrl").value.trim();
-      settings.demo = false;
       settings.email = $("#lEmail").value.trim(); save();
       const url = bridgeUrl();
       if (!url) { toast("Sign-in isn't switched on yet. The bridge is still being set up.", "bad"); return; }
@@ -931,7 +969,7 @@
     if (a === "settings") return openSettings();
     if (a === "history_more") { S.showAll = !S.showAll; return chargeHistory($("#cbody")); }
     if (a === "history_csv") return exportCsv();
-    if (a === "demo") { settings.demo = true; save(); makeApi(); return start(); }
+    if (a === "about") return openAbout();
     if (a === "ac_start") return act("ac_start", { temperature: S.temp }, `Climate ${S.temp.toFixed(1)} °C`);
     if (a === "target_temperature") return act("target_temperature", { temperature: S.temp }, `Temperature ${S.temp.toFixed(1)} °C`);
     if (labels[a]) return act(a, {}, labels[a]);

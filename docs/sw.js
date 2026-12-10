@@ -1,6 +1,6 @@
 // Keeps the app shell (and its font and map library) available offline. Car data is never cached.
-const CACHE = "myskoda-1.5.0";
-const SHELL = ["./", "index.html", "app.css", "app.js", "demo.js", "config.js", "icon.svg", "apple-touch-icon.png",
+const CACHE = "myskoda-1.6.0";
+const SHELL = ["./", "index.html", "app.css", "app.js", "config.js", "icon.svg", "apple-touch-icon.png",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

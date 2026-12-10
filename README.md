@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.5.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.6.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -15,7 +15,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center"><img alt="Works with Škoda Connect" src="https://img.shields.io/badge/works%20with-%C5%A0koda%20Connect-34d6a0"></p>
 
-<p align="center"><a href="https://dtheofilopoulos.github.io/mySkoda/">Try the demo</a> · <a href="#setup">Set it up</a> · <a href="CHANGELOG.md">What's new</a></p>
+<p align="center"><a href="https://dtheofilopoulos.github.io/mySkoda/">Open the app</a> · <a href="#setup">Set it up</a> · <a href="CHANGELOG.md">What's new</a></p>
 
 ## Features
 
@@ -30,9 +30,9 @@ It works in any browser and can be installed on a phone's home screen.</p>
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, with a daily chart
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
 
-Every value shows when the car last reported it, so you can tell fresh data from stale data. The app opens instantly on the last-known status and still works offline.
+An **About** page (sign-in screen or Settings) shows the app and bridge versions, how your data is handled, and links to report a problem.
 
-**Try it without a car:** open <https://dtheofilopoulos.github.io/mySkoda/> and choose **Try the demo car**.
+Every value shows when the car last reported it, so you can tell fresh data from stale data. The app opens instantly on the last-known status and still works offline.
 
 | Home | Charging | Departure timers | Charging history |
 |---|---|---|---|

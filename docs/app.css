@@ -336,3 +336,15 @@ dialog { overscroll-behavior: contain; }
 /* Google map */
 .gmap { height: 56dvh; min-height: 300px; border-radius: var(--r); overflow: hidden; background: var(--surface); }
 .gmap iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+/* ---------- about ---------- */
+.about-head { display: flex; gap: 14px; align-items: center; }
+.about-head img { border-radius: 14px; flex: none; }
+.about-head > div { display: flex; flex-direction: column; gap: 2px; }
+.about-head b { font-size: 20px; }
+.about-head .works { margin-top: 4px; font-size: 11px; }
+.about-h { margin: 6px 0 0; font-size: 12.5px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.about-list { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; display: flex; flex-direction: column; gap: 4px; }
+.about-list b { color: var(--text); }
+.sheet p a { color: var(--accent2); }
+.actions a.btn { flex: 1; text-decoration: none; color: var(--text); font-size: 13.5px; }

@@ -2,6 +2,19 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.6.0] – 2026-12-10
+
+### Added
+- **About page**, reachable from the sign-in screen and from Settings. It shows:
+  - the app and bridge versions, and whether the bridge is online;
+  - your car's model and software;
+  - how your data is handled;
+  - credits;
+  - links to GitHub, what's new, and reporting a problem.
+
+### Removed
+- The demo car.
+
 ## [1.5.0] – 2026-12-10
 
 ### Added
@@ -109,6 +122,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.2.0...v1.3.0

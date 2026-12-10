@@ -23,7 +23,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - Buttons respond instantly: no double-tap zoom, no text-selection bubbles, and no highlights stuck after a tap.
 - The page behind an open sheet no longer scrolls.
 - Directions open in Apple Maps.
-- The map showed "API key required". It now uses OpenStreetMap, which needs no key, darkened to match the app.
+- The map showed "API key required". The Location screen now shows **Google Maps** (no key needed), with directions in Google Maps or Apple Maps.
 
 ## [1.3.0] – 2026-12-10
 

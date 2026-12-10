@@ -152,7 +152,6 @@
   function render() {
     if (!S.data) { view.innerHTML = `<div class="skeleton full"></div><div class="skeleton"></div><div class="skeleton"></div>`; return; }
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === S.tab));
-    if (S.tab !== "map" && S.map) { S.map.remove(); S.map = null; }
     ({ car: viewCar, climate: viewClimate, charge: viewCharge, map: viewMap, trips: viewTrips }[S.tab] || viewCar)();
   }
 
@@ -439,30 +438,17 @@
       view.innerHTML = emptyCard("pin", "No parked position. The car doesn't report one while it's being driven.", S.data.errors?.position);
       return;
     }
+    const ll = `${p.lat},${p.lon}`;
     view.innerHTML = `
-      <div id="map" class="full"></div>
+      <div class="gmap full"><iframe title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+        src="https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=16&hl=en&output=embed"></iframe></div>
       <div class="card full">
-        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`)}</div><div class="muted small">Parked · ${rel(p.updated)}</div></div></span>
-          <span class="top-actions">
-            <a class="btn primary" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${p.lat},${p.lon}&dirflg=w">${icon("nav")}Walk there</a>
-          </span></div>
+        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || ll)}</div><div class="muted small">Parked · ${rel(p.updated)}</div></div></span></div>
+        <div class="actions" style="margin-top:8px">
+          <a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll)}&travelmode=walking">${icon("nav")}Google Maps</a>
+          <a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(ll)}&dirflg=w">${icon("nav")}Apple Maps</a>
+        </div>
       </div>`;
-    const go = () => {
-      if (!window.L) return setTimeout(go, 150);
-      S.map = L.map("map", { zoomControl: false, attributionControl: true }).setView([p.lat, p.lon], 16);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, className: "map-tiles",
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(S.map);
-      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<div class="car-marker">${icon("car")}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) }).addTo(S.map);
-      navigator.geolocation?.getCurrentPosition?.((pos) => {
-        if (!S.map) return;
-        const me = [pos.coords.latitude, pos.coords.longitude];
-        L.circleMarker(me, { radius: 7, color: "#fff", weight: 2, fillColor: "#34d6a0", fillOpacity: 1 }).addTo(S.map);
-        S.map.fitBounds(L.latLngBounds([me, [p.lat, p.lon]]).pad(0.3), { maxZoom: 17 });
-      }, () => {}, { timeout: 8000, maximumAge: 60000 });
-    };
-    go();
   }
 
   async function viewTrips() {
@@ -875,7 +861,7 @@
     const ptr = $("#ptr");
     let y0 = null, pull = 0;
     document.addEventListener("touchstart", (e) => {
-      if (window.scrollY > 0 || sheet.open || !api || e.target.closest("#map, .leaflet-container, input, .seg")) { y0 = null; return; }
+      if (window.scrollY > 0 || sheet.open || !api || e.target.closest(".gmap, input, .seg")) { y0 = null; return; }
       y0 = e.touches[0].clientY; pull = 0;
     }, { passive: true });
     document.addEventListener("touchmove", (e) => {

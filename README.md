@@ -26,7 +26,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
   - *Timers*: departure timers that charge the battery and warm or cool the cabin by the time you leave (repeating or one-off)
   - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours
   - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, and CSV export
-- **Location**: where the car is parked on a map, with walking directions from where you are
+- **Location**: where the car is parked on Google Maps, with walking directions in Google Maps or Apple Maps
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, with a daily chart
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
 
@@ -100,7 +100,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 ## Credits
 
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda): MyŠkoda API library (MIT)
-- [Leaflet](https://leafletjs.com) with © OpenStreetMap map tiles
+- Google Maps (keyless embed) for the parked position
 - [Inter](https://rsms.me/inter/) typeface
 
 ## Licence

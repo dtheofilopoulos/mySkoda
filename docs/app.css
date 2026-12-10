@@ -154,10 +154,6 @@ main { padding: 4px 16px 0; display: flex; flex-direction: column; gap: var(--ga
 @keyframes pulse { 50% { opacity: .55; } }
 
 /* ---------- map ---------- */
-#map { height: 52vh; min-height: 300px; border-radius: var(--r); overflow: hidden; background: var(--surface); }
-.leaflet-container { font-family: var(--font); background: var(--bg2); }
-.car-marker { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; color: #fff; box-shadow: 0 0 0 6px rgba(77,141,255,.25); }
-.car-marker svg { width: 20px; height: 20px; }
 
 /* ---------- trips chart ---------- */
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding-top: 10px; }
@@ -284,7 +280,6 @@ img { -webkit-user-drag: none; -webkit-touch-callout: none; }
 /* the page behind an open sheet doesn't scroll */
 body:has(dialog[open]) { overflow: hidden; }
 dialog { overscroll-behavior: contain; }
-#map { height: 52dvh; touch-action: none; }
 /* pull to refresh */
 #ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); z-index: 40; width: 38px; height: 38px; margin-left: -19px;
   border-radius: 50%; background: var(--surface2); display: grid; place-items: center; color: var(--text);
@@ -338,7 +333,6 @@ dialog { overscroll-behavior: contain; }
 .hero-img .car-art { margin-top: -4px; }
 .charging .port-glow { animation: portglow 1.6s ease-in-out infinite; }
 @keyframes portglow { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
-/* OpenStreetMap tiles (no API key), darkened to match the app */
-.map-tiles { filter: invert(1) hue-rotate(200deg) brightness(.95) contrast(.88) saturate(.6); }
-.leaflet-control-attribution { background: rgba(10,20,40,.7) !important; color: var(--muted) !important; }
-.leaflet-control-attribution a { color: var(--accent2) !important; }
+/* Google map */
+.gmap { height: 56dvh; min-height: 300px; border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.gmap iframe { width: 100%; height: 100%; border: 0; display: block; }

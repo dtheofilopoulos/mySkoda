@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.3] – 2026-12-10
+
+### Changed
+- **Calmer refresh icon.** It turns once every 1.8 s with a gentle ease instead of once a second, and always finishes its turn, so quick refreshes no longer flicker. The pull-to-refresh and switch spinners are calmer too.
+
 ## [1.11.2] – 2026-12-10
 
 ### Fixed
@@ -205,6 +210,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.11.3]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.2...v1.11.3
 [1.11.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.1...v1.11.2
 [1.11.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.0...v1.11.1
 [1.11.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.10.0...v1.11.0

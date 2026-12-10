@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.2";
+  const VERSION = "1.11.3";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -155,7 +155,15 @@
       if (!S.data) view.innerHTML = `<div class="card full empty">${icon("warn")}<div>${esc(e.message)}</div><br><button class="btn" data-act="settings">Open settings</button></div>`;
     } finally { S.loading = false; spin(false); }
   }
-  function spin(on) { $("#refreshBtn").classList.toggle("spin", on); }
+  // The refresh icon turns slowly and always finishes a whole turn, so quick refreshes don't flicker.
+  let spinStart = 0;
+  function spin(on) {
+    const b = $("#refreshBtn");
+    if (on) { spinStart = performance.now(); b.classList.add("spin"); return; }
+    const turn = 1800, elapsed = performance.now() - spinStart;
+    const wait = Math.max(turn - elapsed, 0) + ((turn - (elapsed % turn)) % turn) * (elapsed > turn ? 1 : 0);
+    setTimeout(() => b.classList.remove("spin"), wait);
+  }
 
   function header() {
     const v = S.data?.vehicle || {};

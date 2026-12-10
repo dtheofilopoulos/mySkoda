@@ -1,9 +1,7 @@
 {
-  "version": "1.11.2",
+  "version": "1.11.3",
   "date": "2026-12-10",
   "notes": [
-    "Updates install reliably: Update now always loads the new version",
-    "Less space above the car picture",
-    "This week: time switched on without driving is labelled as such"
+    "Calmer refresh icon: slower, smooth turns, no flicker"
   ]
 }

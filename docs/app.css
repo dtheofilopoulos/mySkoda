@@ -54,7 +54,7 @@ a { color: var(--accent2); text-decoration: none; }
   transition: background .15s, transform .15s;
 }
 .icon-btn:active { transform: scale(.94); }
-.icon-btn.spin svg { animation: spin 1s linear infinite; }
+.icon-btn.spin svg { animation: spin 1.8s cubic-bezier(.45, .05, .55, .95) infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 main { padding: 4px 16px 0; display: flex; flex-direction: column; gap: var(--gap); }
@@ -285,7 +285,7 @@ dialog { overscroll-behavior: contain; }
   border-radius: 50%; background: var(--surface2); display: grid; place-items: center; color: var(--text);
   transform: translateY(-70px); opacity: 0; transition: opacity .15s; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 #ptr svg { width: 20px; height: 20px; }
-#ptr.go svg { animation: spin 1s linear infinite; }
+#ptr.go svg { animation: spin 1.8s cubic-bezier(.45, .05, .55, .95) infinite; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 /* ---------- dashboard ---------- */
@@ -383,7 +383,7 @@ dialog[open]::backdrop { animation: fade-in .2s ease; }
 .act.pending svg, .lock-btn.pending .ring svg { animation: pulse 1.1s ease-in-out infinite; }
 .switch.pending span { opacity: .55; }
 .switch.pending::after { content: ""; position: absolute; right: -22px; top: 6px; width: 14px; height: 14px; border-radius: 50%;
-  border: 2px solid var(--muted); border-top-color: transparent; animation: spin .8s linear infinite; }
+  border: 2px solid var(--muted); border-top-color: transparent; animation: spin 1.4s linear infinite; }
 .seg button.pending, .seg button[disabled] { opacity: .55; }
 button[disabled] { cursor: default; }
 

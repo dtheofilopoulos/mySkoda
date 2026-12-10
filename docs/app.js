@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.5.1";
+  const VERSION = "2.6.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -112,6 +112,14 @@
   /** Features only the Škoda ID sign-in (old API) has: lock, trips, history, service… */
   const X = () => !S.data || S.data.source !== "public" || !!S.data.extras;
   const op = (n) => (S.data?.vehicle?.operations || []).find((o) => o.name === n);
+  /** "today at 9:41 AM", "yesterday at 10:25 PM", or a date */
+  const when = (iso) => {
+    const d = new Date(iso), now = new Date(), t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const day0 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day0(now) - day0(d)) / 864e5);
+    if (Date.now() - d < 90 * 60000) return rel(iso);
+    return diff === 0 ? `today at ${t}` : diff === 1 ? `yesterday at ${t}` : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })} at ${t}`;
+  };
   const hhmmOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const MODE_LABEL = { MANUAL: "Now", TIMER: "Departure timer", TIMER_CHARGING_WITH_CLIMATISATION: "Timer + climate", PREFERRED_CHARGING_TIMES: "Cheaper hours",
     ONLY_OWN_CURRENT: "Own power only", IMMEDIATE_DISCHARGING: "Discharge", HOME_STORAGE_CHARGING: "Home storage" };
@@ -268,10 +276,10 @@
   // ------------------------------------------------------------------ actions
   // Which on-screen controls belong to which command (for the "sending / waiting" state)
   const CONTROLS = {
-    lock: '[data-act="lock"],[data-act="unlock"]', unlock: '[data-act="lock"],[data-act="unlock"]',
-    ac_start: '[data-act="ac_start"],[data-act="ac_stop"]', ac_stop: '[data-act="ac_start"],[data-act="ac_stop"]',
+    lock: '[data-act="lock"],[data-act="unlock"],[data-toggle="lock_state"]', unlock: '[data-act="lock"],[data-act="unlock"],[data-toggle="lock_state"]',
+    ac_start: '[data-act="ac_start"],[data-act="ac_stop"],[data-toggle="climate"]', ac_stop: '[data-act="ac_start"],[data-act="ac_stop"],[data-toggle="climate"]',
     target_temperature: '[data-act="target_temperature"]',
-    charge_start: '[data-act="charge_start"],[data-act="charge_stop"]', charge_stop: '[data-act="charge_start"],[data-act="charge_stop"]',
+    charge_start: '[data-act="charge_start"],[data-act="charge_stop"],[data-toggle="charging"]', charge_stop: '[data-act="charge_start"],[data-act="charge_stop"],[data-toggle="charging"]',
     charge_limit: "[data-limit]", departure_min_soc: "[data-minsoc]",
     window_heating_start: '[data-toggle="window_heating"]', window_heating_stop: '[data-toggle="window_heating"]',
     seat_heating: '[data-toggle="seat_left"],[data-toggle="seat_right"]',
@@ -518,29 +526,30 @@
     const odoW = !X() ? odoWeek() : null;
     const widget = (attrs, ic, tone, label, value, sub) => `<button class="widget" ${attrs}>
         <span class="w-ic ${tone}">${icon(ic)}</span><span class="w-l">${label}</span><b class="w-v">${value}</b><span class="w-s">${sub || "&nbsp;"}</span></button>`;
-    const widgets = [
-      cl ? widget('data-tab="climate"', "fan", climateOn ? "on" : "", "Climate", climateOn ? esc(nice(cl.state)) : "Off",
-        [climateOn && cl.readyAt ? `ready ${hhmmOf(cl.readyAt)}` : `set to ${(cl.targetC ?? S.temp).toFixed(1)} °C`, cl.outsideC != null ? `${num(cl.outsideC, 0)} °C outside` : null].filter(Boolean).join(" · ").replace(/^\w/, (c) => c.toUpperCase())) : "",
-      ev && d.charging ? widget('data-tab="charge" data-cview="locations"', "bolt", "", next ? "Next departure" : "Charging plan",
-        next ? esc(next.time) : prof?.nextChargingTime && !charging ? `From ${esc(prof.nextChargingTime)}` : `Limit ${num(curProf?.targetSoc ?? ch.targetPct)}%`,
-        next ? esc(daysText(next)) + (next.targetSoc ? ` · ${next.targetSoc}%` : "") : curProf ? `${esc(curProf.name)} · ${win ? `${esc(win.start)}–${esc(win.end)}` : "any time"}` : ch.mode ? esc(MODE_LABEL[ch.mode] || nice(ch.mode)) : "") : "",
-      widget('data-tab="map"', "pin", "", d.connection?.inMotion ? "Driving" : "Parked",
-        pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "–",
-        pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : pos ? "" : "No position while driving"),
-      X() ? widget('data-tab="trips"', "route", "", "This week", wk ? (wk.km == null ? "–" : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
+    const planW = ev && d.charging ? widget('data-tab="charge" data-cview="locations"', "bolt", "", "Charging plan",
+        prof?.nextChargingTime && !charging ? `From ${esc(prof.nextChargingTime)}` : `Limit ${num(curProf?.targetSoc ?? ch.targetPct)}%`,
+        curProf ? `${esc(curProf.name)} · ${win ? `${esc(win.start)}–${esc(win.end)}` : "any time"}` : ch.mode ? esc(MODE_LABEL[ch.mode] || nice(ch.mode)) : "") : "";
+    const depW = next ? widget('data-tab="charge" data-cview="timers"', "wake", "", "Next departure", esc(next.time), esc(daysText(next)) + (next.targetSoc ? ` · ${next.targetSoc}%` : "")) : "";
+    const distW = X() ? widget('data-tab="trips"', "route", "", "This week", wk ? (wk.km == null ? "–" : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
           S.week && !S.week.failed ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : null].filter(Boolean).join(" · ") : "")
-        : widget('data-details="1"', "route", "", "Odometer", mileage != null ? `${num(mileage)} km` : "–", odoW && odoW.km ? `${num(odoW.km)} km this week` : "Total distance"),
-    ].join("");
+        : widget('data-details="1"', "route", "", "Odometer", mileage != null ? `${num(mileage)} km` : "–", odoW && odoW.km ? `${num(odoW.km)} km this week` : "Total distance");
+    const parkW = widget('data-tab="map"', "pin", "", d.connection?.inMotion ? "Driving" : "Parked",
+        pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "–",
+        pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : pos ? "" : "No position while driving");
+    // even count: pairs side by side; an odd one out (always "Parked") spans the row
+    const tiles = [depW, planW, distW].filter(Boolean);
+    const widgets = tiles.join("") + parkW.replace('class="widget"', `class="widget${tiles.length % 2 === 0 ? " wide" : ""}"`);
 
-    // round controls, the way car apps do it
-    const ctrl = (act, ic, label, sub, tone, extra = "") => `<button class="ctrl ${tone}" data-act="${act}" ${extra}><span class="c-ic">${icon(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
-    const ctrls = [
-      has("ACCESS") ? ctrl(locked === false ? "lock" : "unlock", locked === false ? "unlock" : "lock", locked == null ? "Lock" : locked ? "Locked" : "Unlocked", locked === false ? "Tap to lock" : "Tap to unlock", locked === false ? "warn" : locked ? "safe" : "") : "",
-      cl ? ctrl(climateOn ? "ac_stop" : "ac_start", "fan", climateOn ? "Climate on" : "Climate", climateOn ? "Tap to stop" : `${S.temp.toFixed(1)} °C`, climateOn ? "on" : "") : "",
-      d.charging ? ctrl(charging ? "charge_stop" : "charge_start", "bolt", charging ? "Charging" : "Charge", charging ? "Tap to stop" : plugged ? "Tap to start" : "Unplugged", charging ? "on" : "", !plugged && !charging ? "disabled" : "") : "",
-      has("HONK_AND_FLASH") ? ctrl("honk_flash", "horn", "Honk", "and flash", "") : "",
-      X() && !has("HONK_AND_FLASH") ? ctrl("wakeup", "wake", "Wake", "fresh data", "") : "",
+    // controls as switches, the way the official app does it: on = locked / running / charging
+    const ctlRow = (name, ic, label, sub, on, tone = "", disabled = false) => `<div class="row ctl-row ${tone}"><span class="lbl"><span class="c-badge">${icon(ic)}</span><div><div class="c-t">${label}</div><div class="muted small">${sub}</div></div></span>
+        <label class="switch"><input type="checkbox" data-toggle="${name}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${label}"><span></span></label></div>`;
+    const ctrlRows = [
+      has("ACCESS") && locked != null ? ctlRow("lock_state", locked ? "lock" : "unlock", locked ? "Locked" : "Unlocked", locked ? "Doors and boot locked" : "Tap the switch to lock", !!locked, locked ? "safe" : "warn") : "",
+      cl ? ctlRow("climate", "fan", climateOn ? esc(nice(cl.state)) : "Climate", climateOn ? (cl.readyAt ? `Ready ${hhmmOf(cl.readyAt)}` : "Running") : `Target ${S.temp.toFixed(1)} °C${cl.outsideC != null ? ` · ${num(cl.outsideC, 0)} °C outside` : ""}`, climateOn, climateOn ? "on" : "") : "",
+      d.charging ? ctlRow("charging", "bolt", charging ? "Charging" : "Charging off", plugged ? (charging ? `${num(ch.powerKw, 1)} kW` : "Plugged in") : "Not plugged in", charging, charging ? "on" : "", !plugged && !charging) : "",
     ].filter(Boolean);
+    const extraBtns = [has("HONK_AND_FLASH") ? `<button class="btn small-btn" data-act="honk_flash">${icon("horn")}Honk</button><button class="btn small-btn" data-act="flash">${icon("light")}Flash</button>` : "",
+      X() ? `<button class="btn small-btn" data-act="wakeup">${icon("wake")}Wake</button>` : ""].join("");
     const target = ch.targetPct ?? null;
     // battery health colours: green from 50%, amber from 20%, red below
     const lvl = pct == null ? "" : pct >= 50 ? "lv-ok" : pct >= 20 ? "lv-mid" : "lv-low";
@@ -550,7 +559,7 @@
         <div class="hero-img">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
         <div class="hero-top">
           ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}
-          <span class="muted small">${rel(st.updated || r.updated || ch.updated) ? `Updated ${rel(st.updated || r.updated || ch.updated)}` : ""}</span>
+          <span class="muted small">${(st.updated || r.updated || ch.updated) ? `Updated ${when(st.updated || r.updated || ch.updated)}` : ""}</span>
         </div>
         <div class="hero-nums">
           <div class="pct">${num(pct)}<small>%</small></div>
@@ -560,7 +569,8 @@
           <i style="width:${Math.max(2, Math.min(100, pct || 0))}%"></i>
           ${target && target < 100 ? `<em style="left:${target}%" title="Charge limit"></em>` : ""}
         </div>
-        <div class="hero-sub">${esc(chargeLine || (ev ? (plugged ? "Plugged in" : "Not plugged in") : ""))}${target && !charging ? ` · limit ${target}%` : ""}</div>
+        <div class="hero-sub">${esc((charging ? [ch.powerKw ? `${num(ch.powerKw, 1)} kW` : null, ch.fullAt ? `${num(target)}% at ${hhmmOf(ch.fullAt)}` : ch.minutesToFull != null ? `${num(target)}% in ${minutes(ch.minutesToFull)}` : null, ch.rateKmh ? `+${num(ch.rateKmh)} km/h` : null]
+          : [target ? `Limit ${target}%` : null, ev && !plugged ? "Not plugged in" : null]).filter(Boolean).join(" · "))}</div>
       </section>
 
       ${keyNotice()}
@@ -571,7 +581,7 @@
         <span class="checks-more">Details ›</span>
       </button>
 
-      ${ctrls.length ? `<div class="ctrls full" style="--n:${ctrls.length}">${ctrls.join("")}</div>` : ""}
+      ${ctrlRows.length ? `<div class="card full ctl-card">${ctrlRows.join("")}${extraBtns ? `<div class="ctl-extra">${extraBtns}</div>` : ""}</div>` : ""}
 
       <div class="widgets full">${widgets}</div>
     `;
@@ -609,8 +619,7 @@
       ${st.locked != null ? row("Lock", `<span class="chip ${st.locked ? "" : "warn"}">${st.locked ? "Locked" : "Unlocked"}</span>`) : ""}
       ${parts.filter(([k]) => st[k] && st[k] !== "UNSUPPORTED").map(([k, l]) => row(l, chip(st[k], "OPEN"))).join("")}
       ${st.lights ? row("Lights", chip(st.lights, "ON")) : ""}
-      ${st.doorsLocked && st.doorsLocked !== "UNKNOWN" ? row("Doors locked", `<span class="val">${esc(nice(st.doorsLocked))}</span>`) : ""}
-      ${d.climate?.windowHeatingFront && d.climate.windowHeatingFront !== "UNSUPPORTED" ? row("Window heating", `<span class="val">front ${esc(nice(d.climate.windowHeatingFront).toLowerCase())} · rear ${esc(nice(d.climate.windowHeatingRear || "–").toLowerCase())}</span>`) : ""}
+      ${d.climate?.windowHeatingFront && d.climate.windowHeatingFront !== "UNSUPPORTED" ? row("Window heating", [d.climate.windowHeatingFront, d.climate.windowHeatingRear].some((v) => v === "ON") ? `<span class="chip warn">On</span>` : `<span class="chip off">Off</span>`) : ""}
       ${ch.plug ? row("Cable", `<span class="val">${ch.plug === "CONNECTED" ? "Plugged in" : "Unplugged"}${ch.plugLock ? ` · ${ch.plugLock === "LOCKED" ? "locked" : "released"}` : ""}</span>`) : ""}
       ${d.maintenance || d.health ? `<h3 class="about-h">Service</h3>
         ${m.inspectionDays != null || m.inspectionKm != null ? row(`${icon("wrench")}Inspection due`, `<span class="val">${[m.inspectionDays != null ? num(m.inspectionDays) + " days" : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" / ")}</span>`) : ""}
@@ -628,8 +637,13 @@
       ${d.range?.adBlueKm != null ? row("AdBlue range", `<span class="val">${num(d.range.adBlueKm)} km</span>`) : ""}
       ${(d.vehicle.operations || []).length ? `<h3 class="about-h">Remote commands</h3>
         <div class="chips">${d.vehicle.operations.map((o) => `<span class="chip off">${esc(nice(o.name.replace(/([A-Z])/g, " $1")))}${o.spin ? " · S-PIN" : ""}</span>`).join("")}</div>` : ""}
-      ${Object.keys(d.freshness || {}).length ? `<h3 class="about-h">Last reported by the car</h3>
-        ${Object.entries(d.freshness).map(([k, t]) => row(esc(k), `<span class="val small">${esc(rel(t) || new Date(t).toLocaleString())}</span>`)).join("")}` : ""}
+      ${(() => {
+        // one line when everything arrived together; otherwise only the parts that lag behind
+        const f = Object.entries(d.freshness || {}); if (!f.length) return "";
+        const newest = Math.max(...f.map(([, t]) => Date.parse(t)));
+        const late = f.filter(([, t]) => newest - Date.parse(t) > 30 * 60000);
+        return `<h3 class="about-h">Last reported by the car</h3>${row("Latest", `<span class="val">${esc(rel(new Date(newest).toISOString()))}</span>`)}${late.map(([k, t]) => row(esc(k), `<span class="val">${esc(rel(t))}</span>`)).join("")}`;
+      })()}
       ${Object.entries(d.errors || {}).filter(([k]) => k !== "extras" && !d[k]).length ? `<h3 class="about-h">Not available</h3>
         ${Object.entries(d.errors).filter(([k]) => k !== "extras" && !d[k]).map(([k, m]) => row(esc(nice(k)), `<span class="val small">${esc(m)}</span>`)).join("")}` : ""}`);
   }
@@ -643,7 +657,7 @@
     view.innerHTML = `
       <div class="card full center">
         <h3>Cabin <small>${c.updated ? rel(c.updated) : ""}</small></h3>
-        <span class="state-pill ${on ? "on" : ""}">${icon("fan")}${on ? nice(c.state) : "Off"}${on && c.readyAt ? " · ready " + new Date(c.readyAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+        <span class="state-pill ${on ? "on" : ""}">${icon("fan")}${on ? nice(c.state) : "Off"}${on && c.readyAt ? " · ready " + new Date(c.readyAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}</span>
         <div class="dial">
           <button class="round" data-temp="-0.5" title="Cooler">${icon("minus")}</button>
           <div class="temp" id="temp">${S.temp.toFixed(1)}<sup>°C</sup></div>
@@ -658,14 +672,13 @@
         </div>
       </div>
       <div class="card">
-        <h3>Extras</h3>
+        <h3>Options</h3>
         ${X() ? `<div class="row"><span class="lbl">${icon("window")}Window heating</span>${toggle("window_heating", winOn)}</div>`
           : c.windowHeatingFront && c.windowHeatingFront !== "UNSUPPORTED" ? `<div class="row"><span class="lbl">${icon("window")}Window heating</span><span class="chip ${winOn ? "" : "off"}">${winOn ? "On" : "Off"}</span></div>` : ""}
         ${has("ACTIVE_VENTILATION") && caps().length ? `<div class="row"><span class="lbl">${icon("fan")}<div><div>Ventilation</div><div class="muted small">${[S.data.vent?.state ? nice(S.data.vent.state) : null, S.data.vent?.durationMin ? `runs ${S.data.vent.durationMin} min` : null].filter(Boolean).join(" · ")}</div></div></span>
-          <span class="top-actions"><button class="btn" data-act="ventilation_start">Start</button><button class="btn" data-act="ventilation_stop">Stop</button></span></div>` : ""}
+          ${S.data.vent?.state && !["OFF", "UNKNOWN"].includes(S.data.vent.state) ? `<button class="btn small-btn" data-act="ventilation_stop">Stop</button>` : `<button class="btn small-btn" data-act="ventilation_start">Start</button>`}</div>` : ""}
         ${has("AUXILIARY_HEATING") && caps().length ? `<div class="row"><span class="lbl">${icon("flame")}<div><div>Auxiliary heating</div><div class="muted small">${[S.data.aux?.state ? nice(S.data.aux.state) : null, S.data.aux?.startMode ? nice(S.data.aux.startMode) : null, S.data.aux?.durationMin ? `${S.data.aux.durationMin} min` : null, S.data.aux?.targetC != null ? `${num(S.data.aux.targetC, 1)} °C` : null, S.data.aux?.readyAt ? `ready ${hhmmOf(S.data.aux.readyAt)}` : null].filter(Boolean).join(" · ")}</div></div></span>
-          <span class="top-actions"><button class="btn" data-act="aux_heating_start">Start</button><button class="btn" data-act="aux_heating_stop">Stop</button></span></div>` : ""}
-        ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Charging cable</span><span class="chip ${c.plug === "CONNECTED" ? "" : "off"}">${nice(c.plug)}</span></div>` : ""}
+          ${S.data.aux?.state && !["OFF", "UNKNOWN"].includes(S.data.aux.state) ? `<button class="btn small-btn" data-act="aux_heating_stop">Stop</button>` : `<button class="btn small-btn" data-act="aux_heating_start">Start</button>`}</div>` : ""}
         ${X() && (c.seatLeft != null || c.seatRight != null) ? `
         <div class="row"><span class="lbl">${icon("flame")}Driver's seat heating</span>${toggle("seat_left", !!c.seatLeft)}</div>
         <div class="row"><span class="lbl">${icon("flame")}Passenger seat heating</span>${toggle("seat_right", !!c.seatRight)}</div>` : ""}
@@ -675,13 +688,13 @@
       ${X() && (c.camping != null || has("CAMPING_MODE") && caps().length) ? `<div class="card">
         <h3>Camping mode</h3>
         <div class="row"><span class="lbl">${icon("leaf")}<div><div>Keep the cabin at ${S.temp.toFixed(1)} °C while parked</div>
-          <div class="muted small">${c.camping ? (c.campingEndsAt ? "On until " + new Date(c.campingEndsAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "On") : "Uses the high-voltage battery"}</div></div></span>
+          <div class="muted small">${c.camping ? (c.campingEndsAt ? "On until " + new Date(c.campingEndsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "On") : "Uses the high-voltage battery"}</div></div></span>
           ${toggle("camping", !!c.camping)}</div>
       </div>` : ""}
       ${X() ? `<div class="card">
         <h3>Timers</h3>
         ${(c.timers || []).length ? c.timers.map((t) => `<div class="row"><span class="lbl"><div><b>${esc(String(t.time || "").slice(0, 5))}</b><div class="muted small">${t.type === "ONE_OFF" ? "Once" : (t.days || []).map((d) => d.slice(0, 2)).join(" ")}</div></div></span><span class="chip ${t.enabled ? "" : "off"}">${t.enabled ? "On" : "Off"}</span></div>`).join("")
-          : `<div class="muted small">No climate timers set. Timers are set in the car or the official app.</div>`}
+          : `<div class="chips"><span class="chip off">None set</span><span class="chip off">Set in the car</span></div>`}
       </div>` : ""}`;
   }
 
@@ -720,7 +733,7 @@
       <div class="card">
         <h3>Charge limit</h3>
         <div class="seg">${limits.map((l) => `<button class="${c.targetPct === l ? "on" : ""}" data-limit="${l}">${l}</button>`).join("")}</div>
-        <div class="chips" style="margin-top:var(--s3)"><span class="chip">80% for daily driving</span>${c.batteryCare === "ACTIVATED" && c.careTargetPct ? `<span class="chip off">Battery care ${c.careTargetPct}%</span>` : ""}</div>
+        <div class="chips" style="margin-top:var(--s3)"><span class="chip">80% for daily driving</span></div>
       </div>
       ${(c.modes || []).length > 1 && op("setChargeMode") ? `<div class="card">
         <h3>When to charge</h3>
@@ -729,13 +742,13 @@
       </div>` : ""}
       <div class="card">
         <h3>Settings</h3>
-        ${c.batteryCare != null ? `<div class="row"><span class="lbl">${icon("leaf")}Battery care${c.careTargetPct ? ` <span class="muted small">(${c.careTargetPct}%)</span>` : ""}</span>${X() ? toggle("battery_care", c.batteryCare === "ACTIVATED") : `<span class="chip ${c.batteryCare === "ACTIVATED" ? "" : "off"}">${c.batteryCare === "ACTIVATED" ? "On" : "Off"}</span>`}</div>` : ""}
+        ${c.batteryCare != null ? `<div class="row"><span class="lbl">${icon("leaf")}<div><div>Battery care</div>${c.careTargetPct ? `<div class="muted small">Holds at ${c.careTargetPct}%</div>` : ""}</div></span>${X() ? toggle("battery_care", c.batteryCare === "ACTIVATED") : `<span class="chip ${c.batteryCare === "ACTIVATED" ? "" : "off"}">${c.batteryCare === "ACTIVATED" ? "On" : "Off"}</span>`}</div>` : ""}
         ${op("setChargingCurrent")?.params?.includes("maxChargingCurrentAmpere") ? `<div class="row col"><span class="lbl">${icon("bolt")}AC current</span>
           <div class="seg">${[5, 10, 13, 32].map((a) => `<button class="${c.maxAmpere === a ? "on" : ""}" data-amp="${a}">${a} A</button>`).join("")}</div></div>`
           : c.maxCurrent != null ? `<div class="row"><span class="lbl">${icon("bolt")}Reduced AC current</span>${toggle("reduced_current", c.maxCurrent === "REDUCED")}</div>` : ""}
         ${c.autoUnlockPlug != null ? `<div class="row"><span class="lbl">${icon("plug")}Release cable when charged</span>${X() ? toggle("auto_unlock_plug", c.autoUnlockPlug !== "OFF") : `<span class="chip ${c.autoUnlockPlug !== "OFF" ? "" : "off"}">${c.autoUnlockPlug !== "OFF" ? "On" : "Off"}</span>`}</div>` : ""}
         ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Cable</span><span class="val">${c.plug === "CONNECTED" ? "Plugged in" : "Unplugged"}${c.plugLock ? ` · ${c.plugLock === "LOCKED" ? "locked" : "released"}` : ""}</span></div>` : ""}
-        <div class="row"><span class="lbl">Charger type</span><span class="val">${esc(c.type && c.type !== "OFF" ? c.type : "–")}</span></div>
+        <div class="row"><span class="lbl">${icon("bolt")}Charger type</span><span class="val">${esc(c.type && c.type !== "OFF" ? c.type : "–")}</span></div>
         ${c.atSavedLocation != null ? `<div class="row"><span class="lbl">${icon("pin")}At a saved charging location</span><span class="val">${c.atSavedLocation ? esc(S.data.profiles?.currentName || "Yes") : "No"}</span></div>` : ""}
       </div>`;
   }
@@ -743,26 +756,41 @@
   function viewMap() {
     const p = S.data.position;
     if (!p || p.lat == null) {
-      view.innerHTML = emptyCard("pin", "No parked position. The car doesn't report one while it's being driven.", S.data.errors?.position);
+      view.innerHTML = emptyCard("pin", S.data.connection?.inMotion ? "The car is being driven. Its position shows once it's parked." : "No parked position yet.", S.data.errors?.position);
       return;
     }
     const ll = `${p.lat},${p.lon}`;
+    const v = S.data.vehicle || {};
+    const gUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll)}&travelmode=walking`;
+    const aUrl = `https://maps.apple.com/?daddr=${encodeURIComponent(ll)}&dirflg=w`;
+    // map first, the car's card under it, like the official app
     view.innerHTML = `
-      <div class="gmap full"><iframe title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-        src="https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=16&hl=en&output=embed"></iframe></div>
-      <div class="card full">
-        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || ll)}</div><div class="muted small">Parked${p.updated ? " · " + rel(p.updated) : ""}<span id="dist"></span></div></div></span></div>
-        <div class="actions" style="margin-top:8px">
-          <a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll)}&travelmode=walking">${icon("nav")}Google Maps</a>
-          <a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(ll)}&dirflg=w">${icon("nav")}Apple Maps</a>
+      <div class="map-wrap full">
+        <iframe class="gmap" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          src="https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=17&hl=en&output=embed"></iframe>
+        <div class="map-card">
+          <div class="map-title">${esc(settings.carName || v.name || "Your car")}</div>
+          <div class="map-addr">${esc(p.address || ll)}</div>
+          <div class="chips"><span class="chip">Parked${p.updated ? " · " + esc(rel(p.updated)) : ""}</span><span class="chip off" id="dist" hidden></span></div>
+          <div class="map-actions">
+            ${has("HONK_AND_FLASH") ? `<button class="btn small-btn" data-act="honk_flash">${icon("horn")}Honk</button><button class="btn small-btn" data-act="flash">${icon("light")}Flash</button>` : ""}
+            <span class="grow"></span>
+            <a class="icon-btn" href="${gUrl}" target="_blank" rel="noopener" title="Directions in Google Maps" aria-label="Directions in Google Maps">${icon("nav")}</a>
+            <a class="icon-btn" href="${aUrl}" target="_blank" rel="noopener" title="Directions in Apple Maps" aria-label="Directions in Apple Maps">${icon("pin")}</a>
+            <button class="icon-btn" id="shareCar" title="Share location" aria-label="Share location">${icon("share")}</button>
+          </div>
         </div>
       </div>`;
+    $("#shareCar").onclick = async () => {
+      const url = `https://maps.google.com/?q=${encodeURIComponent(ll)}`;
+      try { if (navigator.share) await navigator.share({ title: settings.carName || "My car", text: p.address || "", url }); else { await navigator.clipboard.writeText(url); toast("Link copied", "ok"); } } catch {}
+    };
     navigator.geolocation?.getCurrentPosition?.((me) => {
       const R = 6371e3, rad = (x) => (x * Math.PI) / 180;
       const a = Math.sin(rad(p.lat - me.coords.latitude) / 2) ** 2 + Math.cos(rad(me.coords.latitude)) * Math.cos(rad(p.lat)) * Math.sin(rad(p.lon - me.coords.longitude) / 2) ** 2;
       const m = 2 * R * Math.asin(Math.sqrt(a));
       const el = $("#dist");
-      if (el) el.textContent = ` · ${m < 1000 ? Math.round(m / 10) * 10 + " m" : num(m / 1000, 1) + " km"} from you`;
+      if (el) { el.hidden = false; el.textContent = `${m < 1000 ? Math.round(m / 10) * 10 + " m" : num(m / 1000, 1) + " km"} away`; }
     }, () => {}, { timeout: 8000, maximumAge: 60000 });
   }
 
@@ -801,7 +829,7 @@
         ${t.cost != null ? `<div class="row"><span class="lbl">Estimated cost</span><span class="val">${num(t.cost, 2)} ${esc(t.currency || "")}</span></div>` : ""}
         ${(t.tripList || []).length ? `<h3 class="about-h" style="margin-top:14px">Trips</h3>${t.tripList.map((x) => {
           const when = parseWhen(x.start, x.date);
-          const whenTxt = when ? when.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (when.hasTime ? " · " + when.d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : "Trip";
+          const whenTxt = when ? when.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (when.hasTime ? " · " + when.d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") : "Trip";
           const route = x.from && x.to ? `${esc(x.from)} → ${esc(x.to)}` : x.to ? `To ${esc(x.to)}` : x.from ? `From ${esc(x.from)}` : "";
           const extra = [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
             x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null].filter(Boolean).join(" · ");
@@ -836,7 +864,6 @@
       el.innerHTML = `
         <div class="card full">
           <h3>Departure timers <small>${d.updated ? rel(d.updated) : ""}</small></h3>
-          <p class="muted small" style="margin:0 0 6px">The car charges and warms the cabin so it's ready when you leave.</p>
           ${(d.timers || []).map((t) => `
             <div class="row timer">
               <button class="timer-main" data-edit-timer="${t.id}">
@@ -850,7 +877,7 @@
         <div class="card">
           <h3>Shared settings</h3>
           <div class="row"><span class="lbl">${icon("fan")}Cabin temperature</span><span class="val">${d.targetC != null ? num(d.targetC, 1) + " °C" : "–"}</span></div>
-          <div class="row"><span class="lbl">${icon("bolt")}<div><div>Always charge to at least</div><div class="muted small">Charges right away up to this level</div></div></span></div>
+          <div class="row"><span class="lbl">${icon("bolt")}Always charge to at least</span></div>
           <div class="seg">${[0, 10, 20, 30, 40, 50].map((v) => `<button class="${d.minSoc === v ? "on" : ""}" data-minsoc="${v}">${v}%</button>`).join("")}</div>
         </div>`;
     } catch (e) { el.innerHTML = emptyCard("warn", e.message); }
@@ -907,8 +934,8 @@
       el.innerHTML = pr.profiles.map((x) => `
         <div class="card">
           <h3>${esc(x.name)} ${x.id === pr.currentId ? `<span class="chip">Car is here</span>` : ""}</h3>
-          <div class="row"><span class="lbl">${icon("bolt")}Charge to</span><span class="val">${num(x.targetSoc)} %</span></div>
-          <div class="row"><span class="lbl">${icon("leaf")}Charge right away up to</span><span class="val">${x.minSocOn === false ? "Off" : num(x.minSoc) + " %"}</span></div>
+          <div class="row"><span class="lbl">${icon("bolt")}Charge to</span><span class="val">${num(x.targetSoc)}%</span></div>
+          <div class="row"><span class="lbl">${icon("leaf")}Charge right away up to</span><span class="val">${x.minSocOn === false ? "Off" : num(x.minSoc) + "%"}</span></div>
           <div class="row"><span class="lbl">${icon("plug")}Current</span><span class="val">${x.maxCurrent === "REDUCED" ? "Reduced" : "Maximum"}${x.autoUnlock && x.autoUnlock !== "OFF" ? " · cable released when done" : ""}</span></div>
           <div class="row"><span class="lbl">${icon("wake")}Cheaper-rate hours</span><span class="val">${(x.times || []).filter((t) => t.enabled).map((t) => `${t.start}–${t.end}`).join(", ") || "Any time"}</span></div>
           ${(x.timers || []).length ? `<h3 style="margin-top:12px">Timers</h3>${x.timers.map((t) => `<div class="row"><span class="lbl">${icon("wake")}<div><div>${esc(t.time || "–")}</div><div class="muted small">${t.type === "ONE_OFF" ? esc(nice(t.oneOffDay || "Once")) : esc(daysText({ days: t.days, type: "RECURRING" }))}</div></div></span>
@@ -976,7 +1003,7 @@
           <i class="stack" style="height:${(100 * m.kwh) / max}%"><i class="dc" style="height:${m.kwh ? (100 * m.dc) / m.kwh : 0}%"></i></i>
           <span>${new Date(m.month + "-15").toLocaleDateString(undefined, { month: "short" })}</span></div>`).join("")}</div>
         <div class="legend small muted"><span><i class="sw ac"></i>AC</span><span><i class="sw dc"></i>DC</span></div>
-        ${list.map((x) => `<div class="row"><span class="lbl"><div><div>${new Date(x.start).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(x.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div><div class="muted small">${minutes(x.minutes)}</div></div></span>
+        ${list.map((x) => `<div class="row"><span class="lbl"><div><div>${new Date(x.start).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(x.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div><div class="muted small">${minutes(x.minutes)}</div></div></span>
           <span class="val"><span class="chip ${x.type === "DC" ? "warn" : ""}">${esc(x.type || "?")}</span> <b style="color:var(--text)">${num(x.kwh, 1)} kWh</b></span></div>`).join("")}
         <div class="actions" style="margin-top:10px">
           ${ss.length > 8 ? `<button class="btn" data-act="history_more">${S.showAll ? "Show fewer" : `Show all ${ss.length}`}</button>` : ""}
@@ -1033,7 +1060,7 @@
     return new Promise((resolve) => {
       openSheet(`
         <h2>${esc(label)}<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
-        <p>Enter your 4-digit S-PIN. It is sent once to Škoda and never stored.</p>
+        <p>Your 4-digit S-PIN. Never stored.</p>
         <div class="pin">${[0, 1, 2, 3].map(() => `<input inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="off">`).join("")}</div>
         <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok" id="pinOk">Confirm</button></div>`);
       const inputs = [...sheet.querySelectorAll(".pin input")];
@@ -1060,7 +1087,7 @@
   function quotaText() {
     const q = S.data?.quota;
     if (!q || q.remaining == null) return "";
-    return `${q.remaining} of ${q.limit ?? "?"} requests left this hour${q.resetAt ? ` · resets ${new Date(q.resetAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
+    return `${q.remaining} of ${q.limit ?? "?"} requests left this hour${q.resetAt ? ` · resets ${new Date(q.resetAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}`;
   }
   /** A line on the dashboard when the API key is about to expire or the hourly limit is nearly used up. */
   function keyNotice() {
@@ -1107,7 +1134,7 @@
         <p class="muted small" style="margin-top:var(--s2)">Password goes only to Škoda, never saved.</p>
       </div>`}
       <div class="actions"><button class="btn primary" value="save">Save</button></div>
-      <div class="actions"><button class="btn danger" value="logout">Sign out completely</button></div>
+      <button class="btn quiet-danger" value="logout">Sign out completely</button>
       <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     const vals = () => ({ key: $("#sKey", sheet)?.value.trim(), vin: ($("#sVin", sheet)?.value || $("#sVinTxt", sheet)?.value || "").trim().toUpperCase(),
       url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
@@ -1207,12 +1234,12 @@
       <div class="about-rows">
         <div class="row"><span class="lbl">App</span><span class="val" id="abApp">${esc(VERSION)}</span></div>
         <div id="abUpdate"></div>
-        ${car ? `<div class="row"><span class="lbl">Car</span><span class="val">${esc(car.title || car.name || "")}${car.software ? ` · software ${esc(car.software)}` : ""}</span></div>` : ""}
+        ${car ? `<div class="row"><span class="lbl">Car</span><span class="val">${esc(settings.carName || car.name || car.title || "")}</span></div>` : ""}
         ${settings.apiKey ? `<div class="row"><span class="lbl">API key</span><span class="val">${keyHint(settings.apiKey)}</span></div>` : ""}
         ${settings.refresh ? `<div class="row"><span class="lbl">Extras</span><span class="val">${esc(settings.email || "Škoda ID")}</span></div>` : ""}
       </div>
       <h3 class="about-h">How it works</h3>
-      <div class="chips"><span class="chip">Official MyŠkoda API</span><span class="chip">Your own API key</span><span class="chip off">${S.data?.quota?.limit ?? "Limited"} requests per hour</span><span class="chip off">Recent data reused</span></div>
+      <div class="chips"><span class="chip">Official MyŠkoda API</span><span class="chip">Your own API key</span><span class="chip off">${S.data?.quota?.limit ? S.data.quota.limit + " requests per hour" : "Limited requests per hour"}</span><span class="chip off">Recent data reused</span></div>
       <h3 class="about-h">Your data</h3>
       <div class="chips"><span class="chip">Key stays on this device</span><span class="chip">Password never saved</span><span class="chip">S-PIN never saved</span><span class="chip">No personal data kept</span></div>
       <h3 class="about-h">Credits</h3>
@@ -1238,6 +1265,7 @@
   }
 
   function welcome(msg) {
+    document.body.classList.add("welcoming");
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = true));
     $("#refreshBtn").hidden = true; $("#settingsBtn").hidden = true;
     $("#carName .name").textContent = "mySkoda";
@@ -1398,6 +1426,9 @@
     const t = e.target.closest("[data-toggle]");
     if (!t) return;
     const n = t.dataset.toggle, on = t.checked;
+    if (n === "lock_state") return act(on ? "lock" : "unlock", {}, on ? "Lock" : "Unlock");
+    if (n === "climate") return act(on ? "ac_start" : "ac_stop", on ? { temperature: S.temp } : {}, on ? `Climate at ${S.temp.toFixed(1)} °C` : "Stop climate");
+    if (n === "charging") return act(on ? "charge_start" : "charge_stop", {}, on ? "Start charging" : "Stop charging");
     if (n === "camping") return act(on ? "camping_start" : "camping_stop", on ? { temperature: S.temp } : {}, on ? "Camping mode on" : "Camping mode off");
     if (n === "window_heating") return act(on ? "window_heating_start" : "window_heating_stop", {}, on ? "Window heating on" : "Window heating off");
     if (n === "seat_left" || n === "seat_right") {
@@ -1437,6 +1468,7 @@
   setInterval(() => { if (!document.hidden && api) auto(); }, 5 * 60000);
 
   function start() {
+    document.body.classList.remove("welcoming");
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = false));
     $("#refreshBtn").hidden = false; $("#settingsBtn").hidden = false;
     if (!api) return welcome();

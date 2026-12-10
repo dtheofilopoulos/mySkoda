@@ -738,3 +738,60 @@ dialog:focus, dialog:focus-visible { outline: none; }
 .ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet .about-h + .row { padding-top: var(--s2); }
 .sheet .row + .chips { margin-top: calc(var(--s2) * -1); }
+
+/* =====================================================================
+   2.6 audit fixes
+   ===================================================================== */
+/* welcome: no empty tab bar, no fade over the footer */
+body.welcoming .tabs, body.welcoming::after { display: none; }
+/* sheets: rows sit flush like in cards (the sheet's 16px gap only goes between sections) */
+.sheet > .row + .row, .sheet > .row + div > .row:first-child { margin-top: calc(var(--s4) * -1); }
+.sheet > .row + .row { border-top: 1px solid var(--line); }
+#abUpdate .row { border-top: 1px solid var(--line); }
+#abUpdate:empty { display: none; }
+/* switches readable in light mode too */
+:root[data-theme="light"] .switch input:not(:checked) + span { background: #c9d3e3; }
+.switch span::after { box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.switch input:checked + span { background: var(--grad); }
+.switch input:disabled + span { opacity: .45; }
+/* chips inside card titles keep their own case */
+.card h3 .chip { text-transform: none; letter-spacing: 0; font-weight: 550; }
+/* quieter sign-out */
+.btn.quiet-danger { background: transparent; color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); width: 100%; }
+/* widgets: the odd one out spans the row */
+.widget.wide { grid-column: 1 / -1; }
+/* controls card: switches like the official app */
+.ctl-card { padding-top: var(--s1); padding-bottom: var(--s1); }
+.ctl-row { min-height: 64px; }
+.ctl-row .c-badge { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--chip-bg); flex: none; }
+.ctl-row .c-badge svg { width: 20px; height: 20px; color: var(--text) !important; }
+.ctl-row .c-t { font-weight: 600; font-size: 16px; }
+.ctl-row.safe .c-badge { background: color-mix(in srgb, var(--ok) 16%, transparent); } .ctl-row.safe .c-badge svg { color: var(--ok) !important; } .ctl-row.safe .c-t { color: var(--ok); }
+.ctl-row.warn .c-badge { background: color-mix(in srgb, var(--warn) 16%, transparent); } .ctl-row.warn .c-badge svg { color: var(--warn) !important; } .ctl-row.warn .c-t { color: var(--warn); }
+.ctl-row.on .c-badge { background: var(--grad); } .ctl-row.on .c-badge svg { color: var(--on-accent) !important; }
+.ctl-row.safe .switch input:checked + span { background: var(--ok); }
+.ctl-extra { display: flex; gap: var(--s2); padding: var(--s3) 0; border-top: 1px solid var(--line); }
+.ctl-extra .btn { flex: 1; gap: 6px; }
+.ctl-extra .btn svg { width: 18px; height: 18px; }
+/* bigger car, like the official app */
+.hero2 .hero-img img { max-height: 210px; }
+/* landscape: car beside the numbers */
+@media (orientation: landscape) and (max-height: 540px) {
+  .hero2 { display: grid; grid-template-columns: 44% 1fr; grid-template-areas: "img top" "img nums" "img batt" "img sub"; column-gap: var(--s5); align-items: center; }
+  .hero2 .hero-img { grid-area: img; margin: 0; } .hero2 .hero-img img { max-height: 160px; margin: 0; }
+  .hero2 .hero-top { grid-area: top; } .hero2 .hero-nums { grid-area: nums; } .hero2 .batt { grid-area: batt; } .hero2 .hero-sub { grid-area: sub; }
+  .widgets { grid-template-columns: repeat(3, minmax(0, 1fr)); } .widget.wide { grid-column: auto; }
+}
+/* location: map with the car's card, like the official app */
+.map-wrap { position: relative; display: flex; flex-direction: column; border-radius: var(--r); overflow: hidden; border: 1px solid var(--hair); background: var(--surface); }
+.map-wrap .gmap { display: block; width: 100%; height: min(58vh, 520px); border: 0; filter: saturate(.9); }
+:root:not([data-theme="light"]) .map-wrap .gmap { filter: invert(.9) hue-rotate(180deg) saturate(.6) brightness(.95); }
+.map-card { padding: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
+.map-title { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.map-addr { color: var(--muted); font-size: 15px; }
+.map-actions { display: flex; align-items: center; gap: var(--s2); padding-top: var(--s3); border-top: 1px solid var(--line); margin-top: var(--s1); }
+.map-actions .grow { flex: 1; }
+.map-actions .btn { gap: 6px; } .map-actions .btn svg { width: 18px; height: 18px; }
+.map-actions .icon-btn { background: var(--surface2); }
+@media (orientation: landscape) and (max-height: 540px) { .map-wrap { flex-direction: row; } .map-wrap .gmap { height: calc(100vh - 80px); flex: 1.4; } .map-card { flex: 1; } }
+.map-wrap .gmap { border-radius: 0; min-height: 0; overflow: visible; background: var(--surface2); }

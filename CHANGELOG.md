@@ -2,6 +2,47 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.6.0] – 2026-12-11
+
+A full audit of every screen in dark, light and landscape, with and without the Škoda ID extras, using the official MyŠkoda app as a reference.
+
+### Changed
+- **Home**
+  - **Lock, climate and charging are switches**, as in the official app. Each has a coloured badge: green when locked, amber when unlocked, accent when running. Honk, flash and wake are small buttons under them.
+  - **"Updated yesterday at 10:25 PM"** instead of "13 h ago".
+  - **The line under the battery doesn't repeat the status.** While charging it shows power, when full and km per hour. Otherwise it shows the limit.
+  - **Tiles don't repeat the controls.** The climate tile is gone. The tiles are now charging plan, next departure (extras), distance and parked, and the parked tile takes the full row when the others pair up.
+  - **Bigger car picture.** In landscape the car sits beside the battery.
+- **Location** works like the official app's map:
+  - A large map that is dark in dark mode.
+  - The car's card under it: name, address, how long it's been parked and how far away you are.
+  - Honk and flash (extras), directions in Google or Apple Maps, and a **share** button.
+- **Car details**
+  - Rows sit flush.
+  - "Doors locked" is gone, since it repeated the lock state.
+  - Window heating is a tag.
+  - "Last reported" is a single line, plus any parts that lag behind.
+- **Climate**
+  - The card is called "Options".
+  - Ventilation and auxiliary heating have one Start or Stop button that matches their state.
+  - The cable row moved out.
+  - No timers now shows as tags.
+- **Charging**
+  - The battery care tag no longer appears twice.
+  - Every row has an icon.
+  - Percentages are written the same everywhere (80%, not 80 %).
+  - Shorter timer texts.
+- **Times** have no leading zero anywhere (9:30 AM, not 09:30 AM).
+- **Settings:** "Sign out completely" is a quiet outlined button.
+- **About** names the car the way you named it and shows your key's real hourly limit. Its rows have even separators.
+- **S-PIN prompt:** shorter.
+
+### Fixed
+- The start screen showed an empty tab bar and a fade over its footer.
+- Switches were hard to see in light mode.
+- Rows in sheets were spaced wider than rows in cards.
+- Status chips inside card titles were shown in capitals.
+
 ## [2.5.1] – 2026-12-11
 
 ### Fixed
@@ -379,6 +420,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.2...v2.5.0
 [2.4.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.1...v2.4.2

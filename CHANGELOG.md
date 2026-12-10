@@ -10,7 +10,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
   - one-tap **Lock**, **Climate** and **Charge** buttons;
   - tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving, each opening its full screen.
 - **Home-screen icon** on iPhone and Android (PNG icons; iOS ignores SVG ones).
-- A new drawing of the car, a compact crossover with roof rails and wheel-arch trim, shown when Škoda sends no picture of your car. Its charging port glows while charging.
+- A detailed side view of an electric SUV with the Elroq's proportions, shown when Škoda sends no picture of your car:
+  - metallic paint and tinted glass;
+  - slim light strip and flush handles;
+  - aero wheels with brake discs;
+  - a charging port that glows while charging.
 - **Pull down to refresh** on every screen.
 - The app reopens on the tab you used last.
 - The font and map library are kept offline, so the app opens without a connection.

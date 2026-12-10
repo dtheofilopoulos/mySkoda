@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.5";
+  const VERSION = "1.11.6";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -134,7 +134,13 @@
     const c = safeJson(localStorage.getItem(cacheKey()));
     return c && c.data ? c : null;
   }
-  function saveLast() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), data: S.data, week: S.week || null })); } catch {} }
+  function saveLast() {
+    try {
+      const prev = loadLast();
+      const week = S.week && !S.week.failed ? S.week : prev?.week || null; // never overwrite a good week with nothing
+      localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), data: S.data, week }));
+    } catch {}
+  }
 
   async function refresh(force = false) {
     if (!api) return welcome();
@@ -449,8 +455,8 @@
         </button>` : ""}
         <button class="tile" data-tab="trips">
           <span class="t-h">${icon("route")}This week</span>
-          <b>${S.week ? num(weekKm(S.week)) + " km" : "…"}</b>
-          <span class="t-s">${S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + (weekKm(S.week) ? " driving" : " switched on") : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
+          <b>${S.week && !S.week.failed ? num(weekKm(S.week)) + " km" : S.week?.failed ? "–" : "…"}</b>
+          <span class="t-s">${S.week?.failed ? "Not available right now" : S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + (weekKm(S.week) ? " driving" : " switched on") : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
         </button>
         <button class="tile ${warnings.length ? "alert" : ""}" data-tab="car" data-scroll="service">
           <span class="t-h">${icon("wrench")}Service</span>
@@ -488,9 +494,14 @@
     `;
 
     // fetch this week's trips quietly for the "This week" tile
-    if (!S.week && !S.weekLoading && api?.trips) {
+    // keep showing the last known week; refresh it quietly every 10 minutes
+    if ((!S.week || Date.now() - (S.weekAt || 0) > 10 * 60000) && !S.weekLoading && api?.trips) {
       S.weekLoading = true;
-      api.trips(settings.vin, "week", 0).then((t) => { S.week = t; saveLast(); if (S.tab === "car") render(); }).catch(() => { S.week = { totalKm: null }; }).finally(() => { S.weekLoading = false; });
+      const timeout = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 45000));
+      Promise.race([api.trips(settings.vin, "week", 0), timeout])
+        .then((t) => { S.week = t; S.weekAt = Date.now(); saveLast(); if (S.tab === "car") render(); })
+        .catch(() => { if (!S.week) { S.week = { failed: true }; if (S.tab === "car") render(); } S.weekAt = Date.now() - 8 * 60000; })
+        .finally(() => { S.weekLoading = false; });
     }
     // fetch the departure timers quietly for the "Next departure" tile
     if (has("DEPARTURE_TIMERS") && !S.plans && !S.plansLoading && api?.plans) {
@@ -1153,7 +1164,7 @@
     $("#refreshBtn").hidden = false; $("#settingsBtn").hidden = false;
     if (!api) return welcome();
     const last = !S.data && loadLast();
-    if (last) { S.data = last.data; S.week = last.week; S.stale = true; header(); }
+    if (last) { S.data = last.data; S.week = last.week; S.weekAt = 0; S.stale = true; header(); }
     render();
     refresh(false).finally(() => { if (S.stale) { S.stale = false; render(); } });
   }
@@ -1178,7 +1189,7 @@
       y0 = null;
       if (pull > 60 && !S.loading) {
         ptr.classList.add("go"); ptr.style.transform = "translateY(10px)";
-        S.plans = null; S.history = null; S.trips = null; S.week = null;
+        S.plans = null; S.history = null; S.trips = null; S.weekAt = 0;
         refresh(true).finally(() => { ptr.classList.remove("go"); ptr.style.opacity = 0; ptr.style.transform = ""; });
       } else { ptr.style.opacity = 0; ptr.style.transform = ""; }
       pull = 0;

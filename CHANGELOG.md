@@ -2,6 +2,12 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.11.6] – 2026-12-10
+
+### Fixed
+- **This week got stuck on "Loading".** The saved dashboard could replace the last known week with nothing, and pull-to-refresh cleared it. Now the last known week shows straight away and updates quietly every 10 minutes. If Škoda doesn't answer within 45 s, the tile says "Not available right now".
+- **The update dot flickered.** It's now a steady dot, with no pulsing. With Reduce Motion on, the pulse had been running at frantic speed, fixed in 1.11.5.
+
 ## [1.11.5] – 2026-12-10
 
 ### Fixed
@@ -221,6 +227,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.11.6]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.5...v1.11.6
 [1.11.5]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.4...v1.11.5
 [1.11.4]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.3...v1.11.4
 [1.11.3]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.2...v1.11.3

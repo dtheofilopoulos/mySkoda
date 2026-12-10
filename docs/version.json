@@ -1,7 +1,9 @@
 {
-  "version": "1.11.5",
+  "version": "1.11.6",
   "date": "2026-12-10",
   "notes": [
-    "Refresh icon no longer spins frantically when Reduce Motion is on: it gently fades instead"
+    "Update dot is steady (no flicker or pulsing)",
+    "This week no longer gets stuck on Loading: the last known week shows straight away and updates quietly",
+    "Refresh icon gently fades instead of spinning when Reduce Motion is on"
   ]
 }

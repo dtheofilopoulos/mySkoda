@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.9.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.10.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -30,7 +30,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, with a daily chart
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
 
-An **About** page (the ⓘ icon) shows the app and bridge versions, how your data is handled, and links to report a problem.
+An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.
 
 Every value shows when the car last reported it, so you can tell fresh data from stale data. The app opens instantly on the last-known status and still works offline.
 

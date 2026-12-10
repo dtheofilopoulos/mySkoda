@@ -2,6 +2,13 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.10.0] – 2026-12-10
+
+### Added
+- **Update check.** The app compares its version with the newest one published on GitHub Pages. It checks at launch, whenever you return to it, and every 30 minutes while open.
+- When a new version is out, a **green dot appears on the ⓘ icon**. About then shows **Update available** with what's new, and an **Update now** button that clears the old copy and reloads.
+- `docs/version.json` holds the published version and its notes. A test checks that it matches the app.
+
 ## [1.9.0] – 2026-12-10
 
 ### Added
@@ -167,6 +174,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.10.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.6.0...v1.7.0

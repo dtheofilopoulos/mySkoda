@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.9.0";
+  const VERSION = "1.10.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -929,6 +929,36 @@
     view.prepend(n);
   }
 
+  // ------------------------------------------------------------------ updates
+  // version.json is published with every release of the app on GitHub Pages.
+  const newer = (a, b) => {
+    const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
+    for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+    return false;
+  };
+  S.update = null;
+  let lastUpdateCheck = 0;
+  async function checkForUpdate(force = false) {
+    if (!force && Date.now() - lastUpdateCheck < 30 * 60000) return S.update;
+    lastUpdateCheck = Date.now();
+    try {
+      const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
+      S.update = v.version && newer(v.version, VERSION) ? v : null;
+    } catch { /* offline: try again later */ }
+    $("#aboutBtn").classList.toggle("has-update", !!S.update);
+    $("#aboutBtn").setAttribute("aria-label", S.update ? `About mySkoda, update ${S.update.version} available` : "About mySkoda");
+    return S.update;
+  }
+  async function applyUpdate() {
+    try {
+      const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k.startsWith("myskoda-")).map((k) => caches.delete(k)));
+    } catch {}
+    location.reload();
+  }
+
   // ------------------------------------------------------------------ about
   const REPO = "https://github.com/dtheofilopoulos/mySkoda";
   function openAbout() {
@@ -940,7 +970,8 @@
         <div><b>mySkoda</b><span class="muted small">Your Škoda, in the browser</span><span class="works">Works with Škoda Connect</span></div>
       </div>
       <div class="about-rows">
-        <div class="row"><span class="lbl">App</span><span class="val">${esc(VERSION)}</span></div>
+        <div class="row"><span class="lbl">App</span><span class="val" id="abApp">${esc(VERSION)}</span></div>
+        <div id="abUpdate"></div>
         <div class="row"><span class="lbl">Bridge</span><span class="val" id="abBridge">…</span></div>
         ${car ? `<div class="row"><span class="lbl">Car</span><span class="val">${esc(car.title || car.name || "")}${car.software ? ` · software ${esc(car.software)}` : ""}</span></div>` : ""}
         ${settings.email ? `<div class="row"><span class="lbl">Signed in</span><span class="val">${esc(settings.email)}</span></div>` : ""}
@@ -962,6 +993,18 @@
         <a class="btn" href="${REPO}/issues/new" target="_blank" rel="noopener">Report a problem</a>
       </div>
       <p class="small muted center">Unofficial project, not affiliated with or endorsed by Škoda Auto a.s. Use at your own risk. MIT licence.</p>`);
+    const showUpdate = (u) => {
+      const box = $("#abUpdate", sheet);
+      if (!box) return;
+      box.innerHTML = u ? `<div class="update-card">
+          <div><b>Update available: ${esc(u.version)}</b>${u.notes?.length ? `<ul>${u.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}</div>
+          <button type="button" class="btn primary block" id="doUpdate">Update now</button></div>`
+        : `<div class="row"><span class="lbl">Updates</span><span class="val">Up to date</span></div>`;
+      const b = $("#doUpdate", sheet);
+      if (b) b.onclick = () => { b.disabled = true; b.textContent = "Updating…"; applyUpdate(); };
+    };
+    showUpdate(S.update);
+    checkForUpdate(true).then(showUpdate);
     const url = bridgeUrl();
     const el = $("#abBridge", sheet);
     if (!url) { el.textContent = "not set"; return; }
@@ -1132,4 +1175,7 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   makeApi();
   start();
+  checkForUpdate(true);
+  setInterval(() => { if (!document.hidden) checkForUpdate(); }, 30 * 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
 })();

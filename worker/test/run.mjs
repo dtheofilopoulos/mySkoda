@@ -163,4 +163,10 @@ await t("other websites can't use it (no CORS for foreign origins)", async () =>
   const res = await worker.fetch(new Request("https://w/api/ping", { headers: { Origin: "https://evil.example" } }), {});
   assert.equal(res.headers.get("access-control-allow-origin"), null);
 });
+await t("app version and published version.json match", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const app = await readFile(new URL("../../docs/app.js", import.meta.url), "utf8");
+  const pub = JSON.parse(await readFile(new URL("../../docs/version.json", import.meta.url), "utf8"));
+  assert.equal(app.match(/const VERSION = "([^"]+)"/)[1], pub.version);
+});
 console.log(`\n${pass} checks passed`);

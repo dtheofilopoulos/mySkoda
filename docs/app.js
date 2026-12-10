@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.1";
+  const VERSION = "1.11.2";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -950,12 +950,17 @@
     return S.update;
   }
   async function applyUpdate() {
+    // 1. download every app file again, skipping the phone's HTTP cache
+    const files = ["./", "index.html", "app.js", "app.css", "config.js", "manifest.webmanifest", "sw.js"];
+    await Promise.all(files.map((f) => fetch(f, { cache: "reload" }).catch(() => {})));
+    // 2. drop the offline copies and pick up the new service worker
     try {
-      const regs = await navigator.serviceWorker?.getRegistrations?.() || [];
-      await Promise.all(regs.map((r) => r.update().catch(() => {})));
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => k.startsWith("myskoda-")).map((k) => caches.delete(k)));
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
+      await Promise.all(regs.map((r) => r.update().catch(() => {})));
     } catch {}
+    // 3. reload into the new version
     location.reload();
   }
 
@@ -1172,7 +1177,7 @@
     });
   })();
 
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});
   makeApi();
   start();
   checkForUpdate(true);

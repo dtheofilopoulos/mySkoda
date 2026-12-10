@@ -1,8 +1,9 @@
 {
-  "version": "1.11.1",
+  "version": "1.11.2",
   "date": "2026-12-10",
   "notes": [
+    "Updates install reliably: Update now always loads the new version",
     "Less space above the car picture",
-    "This week: time with the car switched on but not moving is labelled as such"
+    "This week: time switched on without driving is labelled as such"
   ]
 }

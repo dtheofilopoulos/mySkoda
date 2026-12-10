@@ -290,7 +290,9 @@ dialog { overscroll-behavior: contain; }
   /* play each animation once and instantly; never loop (a looping spinner at 0.01 ms spins frantically) */
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   /* busy indicators: a calm fade instead of motion */
-  .icon-btn.spin svg, #ptr.go svg, .switch.pending::after { animation: busy-fade 1.6s ease-in-out infinite !important; transform: none !important; }
+  /* spinners keep turning, like iOS's own activity indicator does with Reduce Motion on */
+  .icon-btn.spin svg, #ptr.go svg { animation: spin 2.4s linear infinite !important; }
+  .switch.pending::after { animation: spin 1.4s linear infinite !important; }
 }
 @keyframes busy-fade { 50% { opacity: .35; } }
 

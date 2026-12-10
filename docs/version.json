@@ -1,8 +1,7 @@
 {
-  "version": "1.12.1",
+  "version": "1.12.2",
   "date": "2026-12-10",
   "notes": [
-    "Trip dates show correctly on iPhone",
-    "When Škoda reports no distance, the app tracks your odometer itself and says so, instead of showing 0 km"
+    "Refresh icon turns like a normal refresh, also with Reduce Motion on"
   ]
 }

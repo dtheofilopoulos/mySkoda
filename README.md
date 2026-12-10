@@ -66,12 +66,13 @@ This is the password the app uses to talk to your bridge. Make it long and rando
 2. **Create Web Service → GitHub**, then pick the `mySkoda` repository and branch `main`.
 3. **Builder:** Dockerfile.
 4. **Instance:** Free. **Region:** Frankfurt.
-5. **Environment variables**: add these three as **Secrets**:
+5. **Environment variables**: add the first three as **Secrets** and `PORT` as plain text:
    | Name | Value |
    |---|---|
    | `SKODA_EMAIL` | your MyŠkoda email |
    | `SKODA_PASSWORD` | your MyŠkoda password |
    | `APP_TOKEN` | the access token from step 1 |
+   | `PORT` | `8765` |
 6. **Exposed port:** `8765`, HTTP. **Health check:** HTTP on path `/api/ping`.
 7. Deploy. After a minute or two the service shows a public address like `https://myskoda-<you>.koyeb.app`. Open `…/api/ping` and you should see `"connected": true`.
 

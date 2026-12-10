@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.4";
+  const VERSION = "1.11.5";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");

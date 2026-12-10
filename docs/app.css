@@ -286,7 +286,13 @@ dialog { overscroll-behavior: contain; }
   transform: translateY(-70px); opacity: 0; transition: opacity .15s; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 #ptr svg { width: 20px; height: 20px; }
 #ptr.go svg { animation: spin 2.4s linear infinite; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  /* play each animation once and instantly; never loop (a looping spinner at 0.01 ms spins frantically) */
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  /* busy indicators: a calm fade instead of motion */
+  .icon-btn.spin svg, #ptr.go svg, .switch.pending::after { animation: busy-fade 1.6s ease-in-out infinite !important; transform: none !important; }
+}
+@keyframes busy-fade { 50% { opacity: .35; } }
 
 /* ---------- dashboard ---------- */
 .dash-hero { display: flex; flex-direction: column; gap: 6px; }

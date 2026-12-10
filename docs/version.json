@@ -1,7 +1,7 @@
 {
-  "version": "1.11.4",
+  "version": "1.11.5",
   "date": "2026-12-10",
   "notes": [
-    "Refresh icon turns slowly and evenly"
+    "Refresh icon no longer spins frantically when Reduce Motion is on: it gently fades instead"
   ]
 }

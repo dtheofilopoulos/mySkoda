@@ -5,7 +5,7 @@
   const ago = (m) => new Date(Date.now() - m * 60000).toISOString();
   const state = {
     locked: true, ac: "OFF", target: 21, front: "OFF", rear: "OFF",
-    charging: "CHARGING", soc: 64, limit: 80, care: "ACTIVATED", reduced: false, plugUnlock: "PERMANENT", camping: false,
+    charging: "CHARGING", soc: 64, limit: 80, care: "ACTIVATED", reduced: false, plugUnlock: "PERMANENT", camping: false, seatL: false, seatR: false, unlockAc: false, battAc: true, minSoc: 20,
     timers: [
       { id: 1, enabled: true, time: "07:30", type: "RECURRING", days: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], oneOffDay: null, charging: true, climatisation: true, targetSoc: 80, chargingTimes: [] },
       { id: 2, enabled: false, time: "09:00", type: "ONE_OFF", days: [], oneOffDay: "SATURDAY", charging: false, climatisation: true, targetSoc: null, chargingTimes: [] },
@@ -40,8 +40,8 @@
         targetPct: state.limit, maxCurrent: state.reduced ? "REDUCED" : "MAXIMUM", batteryCare: state.care,
         autoUnlockPlug: state.plugUnlock, mode: "MANUAL", atSavedLocation: true },
       climate: { updated: ago(4), state: state.ac, targetC: state.target, outsideC: 9.5,
-        windowHeatingFront: state.front, windowHeatingRear: state.rear, seatLeft: false, seatRight: false,
-        acAtUnlock: false, withoutExternalPower: true, camping: state.camping, campingEndsAt: state.camping ? new Date(Date.now() + 8 * 3600000).toISOString() : null, readyAt: state.ac !== "OFF" ? new Date(Date.now() + 9 * 60000).toISOString() : null,
+        windowHeatingFront: state.front, windowHeatingRear: state.rear, seatLeft: state.seatL, seatRight: state.seatR,
+        acAtUnlock: state.unlockAc, withoutExternalPower: state.battAc, camping: state.camping, campingEndsAt: state.camping ? new Date(Date.now() + 8 * 3600000).toISOString() : null, readyAt: state.ac !== "OFF" ? new Date(Date.now() + 9 * 60000).toISOString() : null,
         plug: "CONNECTED", timers: [{ id: 1, enabled: true, time: "07:20", type: "RECURRING", days: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"] }] },
       position: { updated: ago(25), lat: 37.9445, lon: 23.6475, address: "Akti Miaouli 47, 185 36 Piraeus" },
       maintenance: { updated: ago(60 * 20), mileageKm: 18342, inspectionDays: 214, inspectionKm: 11658, oilDays: null, oilKm: null,
@@ -96,7 +96,7 @@
     const first = state.timers.find((t) => t.enabled);
     return {
       errors: {},
-      departure: { updated: ago(10), firstTimerId: first ? first.id : null, minSoc: 20, targetC: state.target, timers: JSON.parse(JSON.stringify(state.timers)) },
+      departure: { updated: ago(10), firstTimerId: first ? first.id : null, minSoc: state.minSoc, targetC: state.target, timers: JSON.parse(JSON.stringify(state.timers)) },
       profiles: { updated: ago(10), currentId: 1, nextChargingTime: "23:00", profiles: JSON.parse(JSON.stringify(state.profiles)) },
     };
   }
@@ -111,6 +111,9 @@
     charge_limit: (b) => (state.limit = b.limit), battery_care: (b) => (state.care = b.enabled ? "ACTIVATED" : "DEACTIVATED"),
     reduced_current: (b) => (state.reduced = !!b.enabled),
     auto_unlock_plug: (b) => (state.plugUnlock = b.enabled ? "PERMANENT" : "OFF"),
+    seat_heating: (b) => { state.seatL = !!b.left; state.seatR = !!b.right; },
+    ac_at_unlock: (b) => (state.unlockAc = !!b.enabled), ac_without_external_power: (b) => (state.battAc = !!b.enabled),
+    departure_min_soc: (b) => (state.minSoc = b.minSoc),
     camping_start: () => (state.camping = true), camping_stop: () => (state.camping = false),
     departure_timer: (b) => {
       const t = state.timers.find((x) => x.id === b.id); if (!t) throw new Error("unknown departure timer");

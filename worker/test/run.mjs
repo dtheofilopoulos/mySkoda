@@ -96,8 +96,40 @@ await t("commands send the right requests", async () => {
     assert.deepEqual(state.lastBody[path], expected, name);
   }
 });
+await t("new climate & departure settings send the right requests", async () => {
+  const cases = [
+    ["seat_heating", { left: true }, `/v2/air-conditioning/${VIN}/settings/seats-heating`, { frontLeft: true }],
+    ["ac_at_unlock", { enabled: true }, `/v2/air-conditioning/${VIN}/settings/ac-at-unlock`, { airConditioningAtUnlockEnabled: true }],
+    ["ac_without_external_power", { enabled: false }, `/v2/air-conditioning/${VIN}/settings/ac-without-external-power`, { airConditioningWithoutExternalPowerEnabled: false }],
+    ["departure_min_soc", { minSoc: 30 }, `/v1/vehicle-automatization/${VIN}/departure/timers/settings`, { minimumBatteryStateOfChargeInPercent: 30 }],
+  ];
+  for (const [name, body, path, expected] of cases) {
+    const r = await call("POST", `/api/vehicles/${VIN}/actions/${name}`, { ...A(), body });
+    assert.equal(r.status, 200, name + " " + JSON.stringify(r.data));
+    assert.deepEqual(state.lastBody[path], expected, name);
+  }
+});
+await t("explicit refresh returns a new token pair", async () => {
+  const r = await call("POST", "/api/refresh", { refresh: tokens.refreshToken });
+  assert.equal(r.status, 200); assert.match(r.data.accessToken, /new$/); assert.match(r.data.refreshToken, /R2$/);
+  const bad = await call("POST", "/api/refresh", { refresh: "junk" });
+  assert.equal(bad.status, 401); assert.equal(bad.data.signIn, true);
+});
+await t("car details are cached between refreshes", async () => {
+  const store = new Map();
+  globalThis.caches = { default: { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => { store.set(k.url, v); } } };
+  const count = () => state.calls.filter((c) => c.endsWith(`/v2/garage/vehicles/${VIN}`)).length;
+  const before = count();
+  await call("GET", `/api/vehicles/${VIN}`, A());
+  await call("GET", `/api/vehicles/${VIN}`, A());
+  await call("GET", `/api/vehicles/${VIN}/plans`, A());
+  assert.equal(count() - before, 1, "garage info fetched once");
+  await call("GET", `/api/vehicles/${VIN}?refresh=1`, A());
+  assert.equal(count() - before, 2, "pull-to-refresh fetches it again");
+  delete globalThis.caches;
+});
 await t("bad input is rejected before reaching Škoda", async () => {
-  for (const [name, body, msg] of [["unlock", {}, /S-PIN/], ["charge_limit", { limit: 85 }, /steps of 10/], ["ac_start", { temperature: 40 }, /16–30/], ["nope", {}, /unknown action/]]) {
+  for (const [name, body, msg] of [["unlock", {}, /S-PIN/], ["charge_limit", { limit: 85 }, /steps of 10/], ["ac_start", { temperature: 40 }, /16–30/], ["nope", {}, /unknown action/], ["departure_min_soc", { minSoc: 70 }, /steps of 10/]]) {
     const r = await call("POST", `/api/vehicles/${VIN}/actions/${name}`, { ...A(), body });
     assert.ok(r.status === 400 || r.status === 404); assert.match(r.data.error, msg);
   }

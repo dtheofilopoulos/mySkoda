@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.4.0";
+  const VERSION = "1.5.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -20,9 +20,26 @@
   function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 
   // ------------------------------------------------------------------ api
+  const jwtExp = (t) => { try { const p = t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return JSON.parse(atob(p + "===".slice((p.length + 3) % 4))).exp || 0; } catch { return 0; } };
+  let renewing = null;
+
   class BridgeApi {
     constructor(url) { this.url = url; }
+    /** Renew Škoda's sign-in key once, before parallel requests would each try to. */
+    async fresh() {
+      if (!settings.refresh || jwtExp(settings.access) * 1000 > Date.now() + 10 * 60000) return;
+      renewing ||= (async () => {
+        try {
+          const r = await fetch(this.url + "/api/refresh", { method: "POST", headers: { "X-Refresh-Token": settings.refresh } });
+          const b = await r.json().catch(() => ({}));
+          if (r.ok && b.accessToken) { settings.access = b.accessToken; settings.refresh = b.refreshToken || settings.refresh; save(); }
+          else if (r.status === 401 && b.signIn) signedOut(b.error);
+        } catch { /* offline: the request itself will report it */ }
+      })().finally(() => { renewing = null; });
+      await renewing;
+    }
     async req(path, opts = {}) {
+      if (path !== "/api/login") await this.fresh();
       let res;
       const slow = setTimeout(() => toast("Waking up the bridge…"), 4000);
       try {
@@ -93,7 +110,9 @@
     const el = document.createElement("div");
     el.className = "toast " + kind;
     el.innerHTML = (kind === "bad" ? icon("warn") : "") + `<span>${esc(msg)}</span>`;
-    $("#toasts").appendChild(el);
+    const box = $("#toasts");
+    while (box.children.length >= 3) box.firstChild.remove();
+    box.appendChild(el);
     setTimeout(() => el.remove(), kind === "bad" ? 6000 : 3500);
   }
 
@@ -103,18 +122,29 @@
     if (!S.vehicles.length) throw new Error("No vehicles on this MyŠkoda account");
     if (!S.vehicles.some((v) => v.vin === settings.vin)) { settings.vin = S.vehicles[0].vin; save(); }
   }
+  const cacheKey = () => "myskoda.last." + (settings.demo ? "demo" : settings.vin);
+  function loadLast() {
+    if (!settings.vin && !settings.demo) return null;
+    const c = safeJson(localStorage.getItem(cacheKey()));
+    return c && c.data ? c : null;
+  }
+  function saveLast() { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), data: S.data, week: S.week || null })); } catch {} }
+
   async function refresh(force = false) {
     if (!api) return welcome();
     S.loading = true; spin(true);
     try {
-      if (!S.vehicles.length) await loadVehicles();
+      if (!S.vehicles.length && !settings.vin) await loadVehicles();
       S.data = await api.overview(settings.vin, force);
+      S.offline = false;
+      saveLast();
       header();
       render();
       const errs = Object.keys(S.data.errors || {});
       if (force && errs.length) toast("Some data unavailable: " + errs.join(", "), "");
     } catch (e) {
       if (e.handled) return;
+      if (S.data && /reach the bridge/.test(e.message)) { S.offline = true; render(); toast("Offline: showing the last known status", "bad"); return; }
       toast(e.message, "bad");
       if (!S.data) view.innerHTML = `<div class="card full empty">${icon("warn")}<div>${esc(e.message)}</div><br><button class="btn" data-act="settings">Open settings</button></div>`;
     } finally { S.loading = false; spin(false); }
@@ -141,8 +171,9 @@
     try {
       await api.action(settings.vin, name, body);
       toast(label + ": accepted by the car", "ok");
-      if (["departure_timer", "charging_profile"].includes(name)) { S.plans = null; if (S.tab === "charge") viewCharge(); }
-      setTimeout(() => refresh(true), settings.demo ? 100 : 15000);
+      if (["departure_timer", "charging_profile", "departure_min_soc"].includes(name)) { S.plans = null; if (S.tab === "charge") viewCharge(); }
+      if (settings.demo) setTimeout(() => refresh(true), 100);
+      else for (const ms of [8000, 20000, 45000]) setTimeout(() => { if (!S.loading) refresh(true); }, ms);
     } catch (e) {
       toast(label + " failed: " + e.message, "bad");
     }
@@ -153,6 +184,12 @@
     if (!S.data) { view.innerHTML = `<div class="skeleton full"></div><div class="skeleton"></div><div class="skeleton"></div>`; return; }
     document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === S.tab));
     ({ car: viewCar, climate: viewClimate, charge: viewCharge, map: viewMap, trips: viewTrips }[S.tab] || viewCar)();
+    if (S.offline || S.stale) {
+      const n = document.createElement("p");
+      n.className = "notice full";
+      n.textContent = S.offline ? `Offline. Showing the status from ${rel(S.data?.fetched)}.` : `Updating… showing the status from ${rel(S.data?.fetched)}.`;
+      view.prepend(n);
+    }
   }
 
   const silhouette = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 220" class="car-art" aria-hidden="true">
@@ -389,12 +426,12 @@
     // fetch this week's trips quietly for the "This week" tile
     if (!S.week && !S.weekLoading && api?.trips) {
       S.weekLoading = true;
-      api.trips(settings.vin, "week", 0).then((t) => { S.week = t; if (S.tab === "car") viewCar(); }).catch(() => { S.week = { totalKm: null }; }).finally(() => { S.weekLoading = false; });
+      api.trips(settings.vin, "week", 0).then((t) => { S.week = t; saveLast(); if (S.tab === "car") render(); }).catch(() => { S.week = { totalKm: null }; }).finally(() => { S.weekLoading = false; });
     }
     // fetch the departure timers quietly for the "Next departure" tile
     if (has("DEPARTURE_TIMERS") && !S.plans && !S.plansLoading && api?.plans) {
       S.plansLoading = true;
-      api.plans(settings.vin).then((p) => { S.plans = p; if (S.tab === "car") viewCar(); }).catch(() => {}).finally(() => { S.plansLoading = false; });
+      api.plans(settings.vin).then((p) => { S.plans = p; if (S.tab === "car") render(); }).catch(() => {}).finally(() => { S.plansLoading = false; });
     }
   }
   window.__sil = silhouette;
@@ -430,7 +467,11 @@
         ${has("AUXILIARY_HEATING") && caps().length ? `<div class="row"><span class="lbl">${icon("flame")}Auxiliary heating</span>
           <span class="top-actions"><button class="btn" data-act="aux_heating_start">Start</button><button class="btn" data-act="aux_heating_stop">Stop</button></span></div>` : ""}
         ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Charging cable</span><span class="chip ${c.plug === "CONNECTED" ? "" : "off"}">${nice(c.plug)}</span></div>` : ""}
-        <div class="row"><span class="lbl">Runs on battery</span><span class="val">${c.withoutExternalPower == null ? "–" : c.withoutExternalPower ? "Allowed" : "Plugged-in only"}</span></div>
+        ${c.seatLeft != null || c.seatRight != null ? `
+        <div class="row"><span class="lbl">${icon("flame")}Driver's seat heating</span>${toggle("seat_left", !!c.seatLeft)}</div>
+        <div class="row"><span class="lbl">${icon("flame")}Passenger seat heating</span>${toggle("seat_right", !!c.seatRight)}</div>` : ""}
+        ${c.acAtUnlock != null ? `<div class="row"><span class="lbl">${icon("unlock")}Start climate when unlocked</span>${toggle("ac_at_unlock", !!c.acAtUnlock)}</div>` : ""}
+        ${c.withoutExternalPower != null ? `<div class="row"><span class="lbl">${icon("bolt")}<div><div>Run on battery</div><div class="muted small">Off: only while plugged in</div></div></span>${toggle("ac_without_external_power", !!c.withoutExternalPower)}</div>` : ""}
       </div>
       ${c.camping != null || has("CAMPING_MODE") && caps().length ? `<div class="card">
         <h3>Camping mode</h3>
@@ -499,12 +540,19 @@
       <div class="gmap full"><iframe title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
         src="https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=16&hl=en&output=embed"></iframe></div>
       <div class="card full">
-        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || ll)}</div><div class="muted small">Parked · ${rel(p.updated)}</div></div></span></div>
+        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || ll)}</div><div class="muted small">Parked · ${rel(p.updated)}<span id="dist"></span></div></div></span></div>
         <div class="actions" style="margin-top:8px">
           <a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll)}&travelmode=walking">${icon("nav")}Google Maps</a>
           <a class="btn" target="_blank" rel="noopener" href="https://maps.apple.com/?daddr=${encodeURIComponent(ll)}&dirflg=w">${icon("nav")}Apple Maps</a>
         </div>
       </div>`;
+    navigator.geolocation?.getCurrentPosition?.((me) => {
+      const R = 6371e3, rad = (x) => (x * Math.PI) / 180;
+      const a = Math.sin(rad(p.lat - me.coords.latitude) / 2) ** 2 + Math.cos(rad(me.coords.latitude)) * Math.cos(rad(p.lat)) * Math.sin(rad(p.lon - me.coords.longitude) / 2) ** 2;
+      const m = 2 * R * Math.asin(Math.sqrt(a));
+      const el = $("#dist");
+      if (el) el.textContent = ` · ${m < 1000 ? Math.round(m / 10) * 10 + " m" : num(m / 1000, 1) + " km"} from you`;
+    }, () => {}, { timeout: 8000, maximumAge: 60000 });
   }
 
   async function viewTrips() {
@@ -581,7 +629,8 @@
         <div class="card">
           <h3>Shared settings</h3>
           <div class="row"><span class="lbl">${icon("fan")}Cabin temperature</span><span class="val">${d.targetC != null ? num(d.targetC, 1) + " °C" : "–"}</span></div>
-          <div class="row"><span class="lbl">${icon("bolt")}Always charge to at least</span><span class="val">${d.minSoc != null ? d.minSoc + " %" : "–"}</span></div>
+          <div class="row"><span class="lbl">${icon("bolt")}<div><div>Always charge to at least</div><div class="muted small">Charges right away up to this level</div></div></span></div>
+          <div class="seg">${[0, 10, 20, 30, 40, 50].map((v) => `<button class="${d.minSoc === v ? "on" : ""}" data-minsoc="${v}">${v}%</button>`).join("")}</div>
         </div>`;
     } catch (e) { el.innerHTML = emptyCard("warn", e.message); }
   }
@@ -834,6 +883,7 @@
         const r = await a.login($("#lEmail").value.trim(), $("#lPw").value);
         S.vehicles = r.vehicles || [];
         if (!S.vehicles.some((v) => v.vin === settings.vin)) settings.vin = S.vehicles[0]?.vin || "";
+        S.data = null;
         save();
         api = a;
         start();
@@ -847,8 +897,9 @@
 
   // ------------------------------------------------------------------ events
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile]");
+    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile],[data-minsoc]");
     if (!t) return;
+    if (t.dataset.minsoc) { S.plans = null; return act("departure_min_soc", { minSoc: Number(t.dataset.minsoc) }, `Minimum charge ${t.dataset.minsoc}%`); }
     if (t.dataset.cview && !t.dataset.tab) { S.chargeView = t.dataset.cview; viewCharge(); return; }
     if (t.dataset.months) { S.months = Number(t.dataset.months); S.showAll = false; chargeHistory($("#cbody")); return; }
     if (t.dataset.editTimer) return editTimer(Number(t.dataset.editTimer));
@@ -893,6 +944,13 @@
     const n = t.dataset.toggle, on = t.checked;
     if (n === "camping") return act(on ? "camping_start" : "camping_stop", on ? { temperature: S.temp } : {}, on ? "Camping mode on" : "Camping mode off");
     if (n === "window_heating") return act(on ? "window_heating_start" : "window_heating_stop", {}, on ? "Window heating on" : "Window heating off");
+    if (n === "seat_left" || n === "seat_right") {
+      const c = S.data?.climate || {};
+      const body = { left: n === "seat_left" ? on : !!c.seatLeft, right: n === "seat_right" ? on : !!c.seatRight };
+      return act("seat_heating", body, `${n === "seat_left" ? "Driver" : "Passenger"} seat heating ${on ? "on" : "off"}`);
+    }
+    if (n === "ac_at_unlock") return act("ac_at_unlock", { enabled: on }, `Climate on unlock ${on ? "on" : "off"}`);
+    if (n === "ac_without_external_power") return act("ac_without_external_power", { enabled: on }, `Run on battery ${on ? "on" : "off"}`);
     act(n, { enabled: on }, `${{ battery_care: "Battery care", reduced_current: "Reduced current", auto_unlock_plug: "Cable release" }[n]} ${on ? "on" : "off"}`);
   });
   $("#refreshBtn").addEventListener("click", () => refresh(true));
@@ -908,8 +966,10 @@
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = false));
     $(".top-actions").hidden = false;
     if (!api) return welcome();
+    const last = !S.data && loadLast();
+    if (last) { S.data = last.data; S.week = last.week; S.stale = true; header(); }
     render();
-    refresh(false);
+    refresh(false).finally(() => { if (S.stale) { S.stale = false; render(); } });
   }
 
   // ------------------------------------------------------------------ pull to refresh

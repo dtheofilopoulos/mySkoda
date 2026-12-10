@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 export const VIN = "TMBJB9NY0RF000001";
 export const b64u = (s) => Buffer.from(s).toString("base64url");
-export const jwt = (exp) => `${b64u('{"alg":"none"}')}.${b64u(JSON.stringify({ exp }))}.sig`;
+export const jwt = (exp) => `${b64u('{"alg":"none"}')}.${b64u(JSON.stringify({ exp, sub: "user-1" }))}.sig`;
 export const now = () => Math.floor(Date.now() / 1000);
 export const state = { refreshCount: 0, lastBody: {}, calls: [] };
 let challenge = null;

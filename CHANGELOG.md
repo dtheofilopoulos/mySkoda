@@ -2,6 +2,24 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.5.0] – 2026-12-10
+
+### Added
+- **Seat heating** for the driver and passenger seats, and switches for **start climate when unlocked** and **run climate on battery**.
+- **Minimum charge for departure timers**: the level the car charges to straight away (0–50%), set from the Timers screen.
+- **Distance to the car** on the Location screen.
+
+### Faster
+- The app opens instantly on the **last-known status** and updates in the background.
+- The bridge keeps the car's details (model, capabilities, picture) for 6 hours instead of fetching them on every refresh. Pull to refresh still fetches them again.
+- The app connects early to the bridge and font servers.
+- After a command, the app checks back after 8, 20 and 45 seconds, instead of once after 15.
+
+### Fixed
+- **No more random sign-outs** when Škoda's sign-in key expired. The app renews it once before sending its requests, instead of several requests racing to renew it.
+- **Offline**: the app shows the last-known status with an "Offline" note instead of an error.
+- At most three notifications are shown at once.
+
 ## [1.4.0] – 2026-12-10
 
 ### Added
@@ -91,6 +109,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.1.0...v1.2.0

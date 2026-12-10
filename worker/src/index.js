@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.4.0";
+export const VERSION = "1.5.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -218,6 +218,31 @@ class Skoda {
   put(p, b) { return this.req("PUT", p, b); }
 }
 
+// --------------------------------------------------------------------------- car details cache
+
+function jwtSub(token) {
+  try {
+    const p = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(p + "===".slice((p.length + 3) % 4))).sub || null;
+  } catch { return null; }
+}
+async function sha(text) {
+  return b64url(await crypto.subtle.digest("SHA-256", enc.encode(text)));
+}
+/** Model, capabilities and picture rarely change: keep them 6 hours, per account and car. */
+async function carInfo(api, vin, fresh = false) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const sub = jwtSub(await api.token());
+  const key = cache && sub ? new Request(`https://myskoda-cache.invalid/info/${await sha(sub)}/${vin}`) : null;
+  if (key && !fresh) {
+    const hit = await cache.match(key);
+    if (hit) return hit.json();
+  }
+  const info = await api.get(`/v2/garage/vehicles/${vin}?${GARAGE_Q}`);
+  if (key) await cache.put(key, new Response(JSON.stringify(info), { headers: { "Cache-Control": "max-age=21600", "Content-Type": "application/json" } }));
+  return info;
+}
+
 // --------------------------------------------------------------------------- normalisers (same shapes as the app expects)
 
 const ts = (o) => g(o, "carCapturedTimestamp") || g(o, "timestamp") || null;
@@ -366,14 +391,14 @@ async function vehicles(api) {
   const garage = await api.get(`/v2/garage?${GARAGE_Q}`);
   const out = [];
   for (const v of garage.vehicles || []) {
-    try { out.push(normInfo(await api.get(`/v2/garage/vehicles/${v.vin}?${GARAGE_Q}`))); }
+    try { out.push(normInfo(await carInfo(api, v.vin, true))); }
     catch { out.push({ vin: v.vin, name: v.name || v.vin, title: v.title || null, capabilities: [] }); }
   }
   return out;
 }
 
-async function overview(api, vin) {
-  const info = await api.get(`/v2/garage/vehicles/${vin}?${GARAGE_Q}`);
+async function overview(api, vin, fresh = false) {
+  const info = await carInfo(api, vin, fresh);
   const vehicle = normInfo(info);
   const caps = new Set(vehicle.capabilities);
   const has = (...n) => !caps.size || n.some((x) => caps.has(x));
@@ -417,7 +442,7 @@ async function history(api, vin, months) {
 const departurePath = (vin) => `/v1/vehicle-automatization/${vin}/departure/timers?deviceDateTime=${encodeURIComponent(localIso())}`;
 
 async function plans(api, vin) {
-  const info = normInfo(await api.get(`/v2/garage/vehicles/${vin}?${GARAGE_Q}`));
+  const info = normInfo(await carInfo(api, vin));
   const caps = new Set(info.capabilities);
   const has = (...n) => !caps.size || n.some((x) => caps.has(x));
   const out = { departure: null, profiles: null, errors: {} };
@@ -505,6 +530,10 @@ async function action(api, vin, name, b) {
     ventilation_stop: () => api.post(`${ac}/active-ventilation/stop`),
     aux_heating_start: () => api.post(`${ac}/auxiliary-heating/start`, { spin: parseSpin(b.spin) }),
     aux_heating_stop: () => api.post(`${ac}/auxiliary-heating/stop`),
+    seat_heating: () => api.post(`${ac}/settings/seats-heating`, dropNulls({ frontLeft: b.left == null ? null : !!b.left, frontRight: b.right == null ? null : !!b.right })),
+    ac_at_unlock: () => api.post(`${ac}/settings/ac-at-unlock`, { airConditioningAtUnlockEnabled: !!b.enabled }),
+    ac_without_external_power: () => api.post(`${ac}/settings/ac-without-external-power`, { airConditioningWithoutExternalPowerEnabled: !!b.enabled }),
+    departure_min_soc: () => api.post(`/v1/vehicle-automatization/${vin}/departure/timers/settings`, { minimumBatteryStateOfChargeInPercent: parsePct(b.minSoc, 0, 50) }),
     camping_start: () => api.post(`${ac}/camping/start`, { temperatureValue: parseTemp(b.temperature), unitInCar: "CELSIUS" }),
     camping_stop: () => api.post(`${ac}/camping/stop`),
     charge_start: () => api.post(`${ch}/start`),
@@ -564,6 +593,10 @@ export default {
         return json({ accessToken: api.tokens.accessToken, refreshToken: api.tokens.refreshToken, vehicles: list }, 200, cors);
       }
       if (path === "/api/logout") return json({ ok: true }, 200, cors);
+      if (path === "/api/refresh" && req.method === "POST") {
+        const t = await refreshTokens((req.headers.get("X-Refresh-Token") || "").trim());
+        return json({ accessToken: t.accessToken, refreshToken: t.refreshToken }, 200, cors);
+      }
 
       const access = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
       const refresh = (req.headers.get("X-Refresh-Token") || "").trim();
@@ -573,7 +606,7 @@ export default {
       let m;
       let result;
       if (path === "/api/vehicles" && req.method === "GET") result = await vehicles(api);
-      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") result = await overview(api, check(m[1]));
+      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") result = await overview(api, check(m[1]), url.searchParams.get("refresh") === "1");
       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/trips$/))) {
         const period = url.searchParams.get("period") === "month" ? "month" : "week";
         const offset = Math.max(0, Math.min(52, parseInt(url.searchParams.get("offset") || "0", 10) || 0));

@@ -456,3 +456,4 @@ button[disabled] { cursor: default; }
 .hero-img img { margin: -34px 0 -26px; }
 .topbar { background: linear-gradient(var(--bg) 75%, rgba(10,20,40,0)); }
 @media (orientation: landscape) and (max-height: 540px) { .tiles > .tile:last-child:nth-child(odd) { grid-column: auto; } .hero-img img { margin-bottom: 0; } }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent, #6aa8ff); font: inherit; text-decoration: underline; cursor: pointer; }

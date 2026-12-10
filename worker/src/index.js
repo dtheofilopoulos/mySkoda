@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.8.0";
+export const VERSION = "2.0.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -359,7 +359,7 @@ export function normDeparture(d) {
 export function normProfiles(p) {
   const cur = p.currentVehiclePositionProfile;
   return { updated: ts(p), currentId: cur ? cur.id : null, nextChargingTime: cur ? hhmm(cur.nextChargingTime) : null,
-    profiles: (p.chargingProfiles || []).map((x) => ({ id: x.id, name: x.name, lat: g(x, "location.latitude"), lon: g(x, "location.longitude"),
+    profiles: (p.chargingProfiles || p.profiles || []).map((x) => ({ id: x.id, name: x.name, lat: g(x, "location.latitude"), lon: g(x, "location.longitude"),
       targetSoc: g(x, "settings.targetStateOfChargeInPercent"), minSoc: g(x, "settings.minBatteryStateOfCharge.minimumBatteryStateOfChargeInPercent"),
       maxCurrent: g(x, "settings.maxChargingCurrent"), autoUnlock: g(x, "settings.autoUnlockPlugWhenCharged"), times: times(x.preferredChargingTimes) })) };
 }
@@ -531,15 +531,14 @@ async function updateDepartureTimer(api, vin, body) {
   await api.post(`/v1/vehicle-automatization/${vin}/departure/timers`, { deviceDateTime: new Date().toISOString().replace("Z", "+00:00"), timers: [dropNulls(t)] });
 }
 
-async function updateChargingProfile(api, vin, body) {
-  const all = await api.get(`/v1/charging/${vin}/profiles`);
-  const profile = (all.chargingProfiles || []).find((p) => p.id === body.id);
-  if (!profile) throw bad("unknown charging location");
+/** Apply the app's edits to a full charging profile (same shape in the old and the public API). */
+function applyProfileEdits(profile, body) {
   const p = JSON.parse(JSON.stringify(profile));
+  delete p.tings;
   p.settings = p.settings || {};
   let changed = false;
   if (body.targetSoc != null) { p.settings.targetStateOfChargeInPercent = parsePct(body.targetSoc, 50, 100); changed = true; }
-  if (body.minSoc != null) { p.settings.minBatteryStateOfCharge = { ...(p.settings.minBatteryStateOfCharge || {}), minimumBatteryStateOfChargeInPercent: parsePct(body.minSoc, 0, 50) }; changed = true; }
+  if (body.minSoc != null) { p.settings.minBatteryStateOfCharge = { enabled: true, ...(p.settings.minBatteryStateOfCharge || {}), minimumBatteryStateOfChargeInPercent: parsePct(body.minSoc, 0, 50) }; changed = true; }
   if (["MAXIMUM", "REDUCED"].includes(body.maxCurrent)) { p.settings.maxChargingCurrent = body.maxCurrent; changed = true; }
   if (["PERMANENT", "ON", "OFF"].includes(body.autoUnlock)) { p.settings.autoUnlockPlugWhenCharged = body.autoUnlock; changed = true; }
   if (Array.isArray(body.times)) {
@@ -554,6 +553,14 @@ async function updateChargingProfile(api, vin, body) {
   if (!changed) throw bad("nothing to change");
   for (const x of p.preferredChargingTimes || []) { x.startTime = hhmm(x.startTime); x.endTime = hhmm(x.endTime); }
   for (const x of p.timers || []) if (typeof x.time === "string") x.time = x.time.slice(0, 5);
+  return p;
+}
+
+async function updateChargingProfile(api, vin, body) {
+  const all = await api.get(`/v1/charging/${vin}/profiles`);
+  const profile = (all.chargingProfiles || []).find((p) => p.id === body.id);
+  if (!profile) throw bad("unknown charging location");
+  const p = applyProfileEdits(profile, body);
   await api.put(`/v1/charging/${vin}/profiles/${p.id}`, p);
 }
 
@@ -601,6 +608,239 @@ async function action(api, vin, name, b) {
   await actions[name]();
 }
 
+
+// --------------------------------------------------------------------------- Škoda's official public API
+// https://public.api.connect.skoda-auto.cz/docs — an API key made in the MyŠkoda app, personal use,
+// about 20 requests per hour per car (failed ones count too), so answers are cached here.
+
+const PUB = "https://public.api.connect.skoda-auto.cz";
+const PUB_PARTS = "info,status,fuelStatus,odometer,parkingPosition,airConditioning,auxiliaryHeating,activeVentilation,charging,chargingProfiles,operations";
+const PUB_TTL = { normal: 8 * 60, force: 90, fresh: 0 }; // seconds a cached answer is good for
+
+function parseQuota(h) {
+  const num = (v) => (v == null || v === "" || isNaN(Number(v)) ? null : Number(v));
+  let limit = num(h.get("RateLimit-Limit")), remaining = num(h.get("RateLimit-Remaining")), reset = num(h.get("RateLimit-Reset"));
+  const combined = h.get("RateLimit");
+  if (combined) {
+    const f = (k) => num((combined.match(new RegExp(`(?:^|[;,\\s])${k}=(\\d+)`)) || [])[1]);
+    limit ??= f("limit"); remaining ??= f("remaining"); reset ??= f("reset") ?? f("t");
+  }
+  const policy = h.get("RateLimit-Policy");
+  if (limit == null && policy) limit = num((policy.match(/^(\d+)/) || [])[1]);
+  if (limit == null && remaining == null) return null;
+  return { limit, remaining, resetAt: reset != null ? new Date(Date.now() + reset * 1000).toISOString() : null };
+}
+
+function pubError(status, p, retryAfter) {
+  const type = String(p.type || "");
+  const is = (k) => type.includes(k);
+  const wait = Number(retryAfter);
+  const later = Number.isFinite(wait) && wait > 0 ? ` Try again in ${wait >= 90 ? Math.ceil(wait / 60) + " min" : Math.ceil(wait) + " s"}.` : " Try again later.";
+  if (status === 401 || is("api-key-expired")) return new HttpError(401, "Your MyŠkoda API key has expired. Create a new one in the MyŠkoda app.", { apiKey: true });
+  if (is("api-key-not-authorized")) return new HttpError(403, "This API key doesn't cover this car. Check the VIN, or create a key for it in the MyŠkoda app.", { apiKey: true });
+  if (is("operation-not-authorized")) return new HttpError(403, "The car refused this command for your account.");
+  if (is("operation-not-supported")) return new HttpError(422, "This car doesn't support that command.");
+  if (is("operation-disabled")) return new HttpError(422, "That function is switched off in the car right now.");
+  if (is("vehicle-not-accepting-requests")) return new HttpError(429, "The car isn't accepting commands right now." + later);
+  if (status === 429) return new HttpError(429, "Škoda's hourly request limit for this car is used up." + later);
+  if (status === 404) return new HttpError(404, "Škoda doesn't know this car for this API key. Check the VIN.", { apiKey: true });
+  if (status === 400) return new HttpError(400, p.detail || p.title || "Škoda rejected the request.");
+  if (status === 503 || status === 504) return new HttpError(503, "Škoda's service is busy." + later);
+  return new HttpError(502, `Škoda's public API answered ${status}${p.detail ? ": " + String(p.detail).slice(0, 160) : ""}`);
+}
+
+class PublicApi {
+  constructor(key) { this.key = key; this.quota = null; this.keyExpiresAt = null; }
+  async req(method, path, body) {
+    let r;
+    try {
+      r = await fetch(PUB + path, { method, headers: { "X-API-Key": this.key, Accept: "application/json", "User-Agent": "mySkoda/" + VERSION,
+        ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    } catch (e) { throw new HttpError(503, "Can't reach Škoda's public API right now."); }
+    this.quota = parseQuota(r.headers) || this.quota;
+    this.keyExpiresAt = r.headers.get("X-API-Key-Expires-At") || this.keyExpiresAt;
+    const text = await r.text();
+    let data = {};
+    try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }
+    if (!r.ok) throw pubError(r.status, data, r.headers.get("Retry-After"));
+    return data;
+  }
+}
+
+const pubCacheKey = async (key, vin) => new Request(`https://myskoda-cache.invalid/public/${await sha(key)}/${vin}`);
+
+/** The whole car in one request, cached so the hourly limit lasts. */
+async function pubVehicle(pub, vin, mode = "normal") {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const ck = cache ? await pubCacheKey(pub.key, vin) : null;
+  let hit = null;
+  if (ck) { const r = await cache.match(ck); if (r) hit = await r.json(); }
+  const age = hit ? (Date.now() - hit.at) / 1000 : Infinity;
+  const quotaGone = hit?.quota && hit.quota.remaining != null && hit.quota.remaining <= 1 && hit.quota.resetAt && Date.parse(hit.quota.resetAt) > Date.now();
+  if (hit && (age < PUB_TTL[mode] || (quotaGone && mode !== "fresh"))) {
+    pub.quota = hit.quota; pub.keyExpiresAt = hit.keyExpiresAt;
+    return { raw: hit.raw, at: hit.at, cached: true };
+  }
+  try {
+    const raw = await pub.req("GET", `/api/v1/vehicles/${vin}?include=${PUB_PARTS}`);
+    const entry = { at: Date.now(), raw, quota: pub.quota, keyExpiresAt: pub.keyExpiresAt };
+    if (ck) await cache.put(ck, new Response(JSON.stringify(entry), { headers: { "Cache-Control": "max-age=86400", "Content-Type": "application/json" } }));
+    return { raw, at: entry.at, cached: false };
+  } catch (e) {
+    // out of requests or Škoda busy: the last answer is better than nothing
+    if (hit && e instanceof HttpError && [429, 503].includes(e.status)) { pub.quota = hit.quota; return { raw: hit.raw, at: hit.at, cached: true, note: e.message }; }
+    throw e;
+  }
+}
+async function pubForget(pub, vin) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (cache?.delete) await cache.delete(await pubCacheKey(pub.key, vin)).catch(() => {});
+}
+
+const PUB_ERR_PART = [["CHARGING_PROFILES", "profiles"], ["VEHICLE_STATUS", "status"], ["FUEL_STATUS", "range"], ["ODOMETER", "odometer"],
+  ["PARKING_POSITION", "position"], ["AIR_CONDITIONING", "climate"], ["AUXILIARY_HEATING", "climate"], ["ACTIVE_VENTILATION", "climate"],
+  ["CHARGING", "charging"], ["OPERATIONS", "operations"], ["RENDER", "render"]];
+const OP_CAPS = { startCharging: "CHARGING", stopCharging: "CHARGING", setChargingLimit: "CHARGING", setChargingCurrent: "CHARGING",
+  startAirConditioning: "AIR_CONDITIONING", startAuxiliaryHeating: "AUXILIARY_HEATING", startActiveVentilation: "ACTIVE_VENTILATION",
+  updateChargingProfile: "CHARGING_PROFILES" };
+const celsius = (t) => (t && typeof t.value === "number" ? (t.unit === "FAHRENHEIT" ? Math.round(((t.value - 32) * 5) / 9 * 2) / 2 : t.value) : null);
+
+/** The public API's answer in the shapes the app already knows. */
+export function normPublic(raw, fetchedAt = Date.now()) {
+  const v = raw.vehicle || {};
+  const errors = {};
+  for (const e of raw.errors || []) {
+    const part = (PUB_ERR_PART.find(([k]) => String(e.type).startsWith(k)) || [])[1] || "other";
+    errors[part] = e.description || nice(e.type);
+  }
+  const ops = (v.operations || []).map((o) => ({ name: o.name, spin: !!o.requiresSpin, params: (o.vehicleDependentParameters || []).map((p) => p.name) }));
+  const caps = new Set(["PUBLIC_API", ...ops.map((o) => OP_CAPS[o.name]).filter(Boolean)]);
+  if (v.charging) caps.add("CHARGING");
+  if (v.airConditioning) caps.add("AIR_CONDITIONING");
+  if (v.parkingPosition) caps.add("PARKING_POSITION");
+  if (v.chargingProfiles) caps.add("CHARGING_PROFILES");
+  if (v.auxiliaryHeating && !["UNSUPPORTED"].includes(v.auxiliaryHeating.state)) caps.add("AUXILIARY_HEATING");
+  if (v.activeVentilation && !["UNSUPPORTED"].includes(v.activeVentilation.state)) caps.add("ACTIVE_VENTILATION");
+
+  const ch = v.charging;
+  const charging = ch ? { ...normCharging(ch), plug: g(ch, "status.plugConnectionState"), plugLock: g(ch, "status.plugLockState"),
+    fullAt: g(ch, "status.fullyChargedAt"), careTargetPct: g(ch, "settings.batteryCareModeTargetValueInPercent"),
+    maxAmpere: g(ch, "settings.maxChargeCurrentAcAmpere"), modes: g(ch, "settings.availableChargeModes") } : null;
+  const a = v.airConditioning;
+  const climate = a ? { updated: ts(a), state: a.state ?? null, targetC: celsius(a.targetTemperature), outsideC: null,
+    windowHeatingFront: g(a, "windowHeating.front"), windowHeatingRear: g(a, "windowHeating.rear"),
+    seatLeft: null, seatRight: null, acAtUnlock: a.airConditioningAtUnlock ?? null, withoutExternalPower: a.airConditioningWithoutExternalPower ?? null,
+    readyAt: a.estimatedReachOfTargetTemperatureAt ?? null, plug: charging?.plug ?? null, camping: null, campingEndsAt: null, timers: [],
+    auxState: g(v, "auxiliaryHeating.state"), ventilationState: g(v, "activeVentilation.state") } : null;
+  const pp = v.parkingPosition;
+  const position = pp && g(pp, "gpsCoordinates.latitude") != null ? { updated: ts(v.status) || null, state: pp.state ?? null,
+    lat: g(pp, "gpsCoordinates.latitude"), lon: g(pp, "gpsCoordinates.longitude"), address: pp.formattedAddress ?? null } : null;
+  return {
+    source: "public",
+    vehicle: { vin: v.vin, name: v.name ?? null, plate: v.licensePlate ?? null, render: v.renderUrl ?? null, capabilities: [...caps], operations: ops },
+    status: v.status ? normStatus(v.status) : null,
+    range: v.fuelStatus ? normRange(v.fuelStatus) : null,
+    charging, climate, position,
+    odometer: v.odometer ? { km: v.odometer.mileageInKm ?? null, updated: ts(v.odometer) } : null,
+    profiles: v.chargingProfiles ? normProfiles(v.chargingProfiles) : null,
+    connection: pp ? { inMotion: pp.state === "IN_MOTION" } : null,
+    errors,
+    fetched: new Date(fetchedAt).toISOString(),
+  };
+}
+function nice(s) { return String(s || "").replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()); }
+
+/** Public API values win; the old API fills what it doesn't have. */
+function fill(pub, old) {
+  if (!pub) return old ?? null;
+  if (!old) return pub;
+  const out = { ...old };
+  for (const [k, val] of Object.entries(pub)) if (val != null && !(Array.isArray(val) && !val.length && Array.isArray(old[k]) && old[k].length)) out[k] = val;
+  return out;
+}
+
+async function overviewPublic(pub, oldApi, vin, mode) {
+  const got = await pubVehicle(pub, vin, mode);
+  const data = normPublic(got.raw, got.at);
+  data.extras = false;
+  if (oldApi) {
+    try {
+      const old = await overview(oldApi, vin, mode !== "normal");
+      data.extras = true;
+      const caps = new Set([...(data.vehicle.capabilities || []), ...(old.vehicle.capabilities || [])]);
+      data.vehicle = { ...old.vehicle, ...Object.fromEntries(Object.entries(data.vehicle).filter(([, x]) => x != null)), capabilities: [...caps] };
+      for (const part of ["status", "range", "charging", "climate", "position", "connection"]) data[part] = fill(data[part], old[part]);
+      for (const part of ["maintenance", "health"]) data[part] = old[part];
+      for (const [k, msg] of Object.entries(old.errors || {})) if (!data[k]) data.errors[k] = msg;
+      for (const k of Object.keys(data.errors)) if (data[k]) delete data.errors[k];
+    } catch (e) {
+      if (e.extra?.signIn) data.extrasSignedOut = true;
+      data.errors.extras = String(e.message || e).slice(0, 200);
+    }
+  }
+  if (!data.odometer && data.health?.mileageKm != null) data.odometer = { km: data.health.mileageKm, updated: data.health.updated };
+  data.quota = pub.quota;
+  data.keyExpiresAt = pub.keyExpiresAt;
+  if (got.note) data.notice = got.note;
+  return data;
+}
+
+async function plansPublic(pub, oldApi, vin) {
+  const out = { departure: null, profiles: null, errors: {} };
+  try {
+    const got = await pubVehicle(pub, vin, "normal");
+    const v = got.raw.vehicle || {};
+    if (v.chargingProfiles) out.profiles = normProfiles(v.chargingProfiles);
+  } catch (e) { out.errors.profiles = e.message; }
+  if (oldApi) {
+    try {
+      const p = await plans(oldApi, vin);
+      out.departure = p.departure;
+      if (!out.profiles && p.profiles) out.profiles = p.profiles;
+      Object.assign(out.errors, p.errors);
+      if (out.profiles) delete out.errors.profiles;
+    } catch (e) { out.errors.departure = e.message; if (e.extra?.signIn) out.extrasSignedOut = true; }
+  }
+  return out;
+}
+
+const PUB_ACTIONS = new Set(["charge_start", "charge_stop", "charge_limit", "reduced_current", "ac_start", "ac_stop",
+  "aux_heating_start", "aux_heating_stop", "ventilation_start", "ventilation_stop", "charging_profile"]);
+
+async function actionPublic(pub, vin, name, b) {
+  const base = `/api/v1/vehicles/${vin}`;
+  const temp = (t) => ({ value: parseTemp(t), unit: "CELSIUS" });
+  const op = async (n) => ((await pubVehicle(pub, vin, "normal")).raw.vehicle?.operations || []).find((o) => o.name === n);
+  const run = {
+    charge_start: () => pub.req("POST", `${base}/charging/start`),
+    charge_stop: () => pub.req("POST", `${base}/charging/stop`),
+    charge_limit: () => pub.req("PUT", `${base}/charging/limit`, { targetStateOfChargeInPercent: parsePct(b.limit, 50, 100) }),
+    reduced_current: () => pub.req("PUT", `${base}/charging/current`, { chargingCurrent: b.enabled ? "REDUCED" : "MAXIMUM" }),
+    ac_start: () => pub.req("POST", `${base}/air-conditioning/start`, dropNulls({ targetTemperature: temp(b.temperature),
+      airConditioningWithoutExternalPower: b.withoutExternalPower == null ? null : !!b.withoutExternalPower })),
+    ac_stop: () => pub.req("POST", `${base}/air-conditioning/stop`),
+    aux_heating_start: async () => {
+      const o = await op("startAuxiliaryHeating").catch(() => null);
+      const params = o?.vehicleDependentParameters?.map((p) => p.name) || [];
+      return pub.req("POST", `${base}/auxiliary-heating/start`, dropNulls({ spin: parseSpin(b.spin),
+        targetTemperature: params.includes("targetTemperature") && b.temperature != null ? temp(b.temperature) : null,
+        startMode: params.includes("startMode") ? (b.startMode === "VENTILATION" ? "VENTILATION" : "HEATING") : null }));
+    },
+    aux_heating_stop: () => pub.req("POST", `${base}/auxiliary-heating/stop`),
+    ventilation_start: () => pub.req("POST", `${base}/active-ventilation/start`),
+    ventilation_stop: () => pub.req("POST", `${base}/active-ventilation/stop`),
+    charging_profile: async () => {
+      const got = await pubVehicle(pub, vin, "force");
+      const profile = (g(got.raw, "vehicle.chargingProfiles.profiles", []) || []).find((p) => p.id === b.id);
+      if (!profile) throw bad("unknown charging location");
+      const p = applyProfileEdits(profile, b);
+      return pub.req("PUT", `${base}/charging-profiles/${p.id}`, p);
+    },
+  };
+  await run[name]();
+  await pubForget(pub, vin);
+}
+
 // --------------------------------------------------------------------------- HTTP
 
 const DEFAULT_ORIGINS = ["https://dtheofilopoulos.github.io"];
@@ -612,7 +852,7 @@ function corsHeaders(req, env) {
   if (!origin || !(allowed.includes(origin) || allowed.includes("*") || local)) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Refresh-Token",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Refresh-Token, X-Api-Key",
     "Access-Control-Expose-Headers": "X-Access-Token, X-Refresh-Token",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Max-Age": "600",
@@ -631,7 +871,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
-    let api = null;
+    let api = null, pub = null;
     try {
       if (path === "/" || path === "/api/ping") return json({ ok: true, version: VERSION, service: "mySkoda bridge" }, 200, cors);
 
@@ -652,32 +892,41 @@ export default {
 
       const access = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
       const refresh = (req.headers.get("X-Refresh-Token") || "").trim();
-      if (!access && !refresh) throw signIn("Please sign in.");
-      api = new Skoda({ accessToken: access, refreshToken: refresh });
+      const key = (req.headers.get("X-Api-Key") || "").trim();
+      if (!access && !refresh && !key) throw signIn("Please sign in.");
+      if (access || refresh) api = new Skoda({ accessToken: access, refreshToken: refresh });
+      pub = key ? new PublicApi(key) : null;
+      const needOld = () => { if (!api) throw new HttpError(403, "This needs the Škoda ID sign-in (extras) in Settings."); return api; };
 
       let m;
       let result;
-      if (path === "/api/vehicles" && req.method === "GET") result = await vehicles(api);
-      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") result = await overview(api, check(m[1]), url.searchParams.get("refresh") === "1");
-      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/trips$/))) {
+      if (path === "/api/vehicles" && req.method === "GET") result = api ? await vehicles(api) : [];
+      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") {
+        const force = url.searchParams.get("refresh") === "1";
+        result = pub ? await overviewPublic(pub, api, check(m[1]), force ? "force" : "normal") : await overview(needOld(), check(m[1]), force);
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/trips$/))) {
         const period = url.searchParams.get("period") === "month" ? "month" : "week";
         const offset = Math.max(0, Math.min(52, parseInt(url.searchParams.get("offset") || "0", 10) || 0));
-        result = await trips(api, check(m[1]), period, offset);
+        result = await trips(needOld(), check(m[1]), period, offset);
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/charging-history$/))) {
         const months = Math.max(1, Math.min(24, parseInt(url.searchParams.get("months") || "6", 10) || 6));
-        result = await history(api, check(m[1]), months);
-      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/plans$/))) result = await plans(api, check(m[1]));
+        result = await history(needOld(), check(m[1]), months);
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/plans$/))) result = pub ? await plansPublic(pub, api, check(m[1])) : await plans(needOld(), check(m[1]));
       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/actions\/([a-z_]+)$/)) && req.method === "POST") {
         const b = await req.json().catch(() => ({}));
-        await action(api, check(m[1]), m[2], b || {});
-        result = { ok: true };
+        const vin = check(m[1]), name = m[2];
+        if (pub && PUB_ACTIONS.has(name)) await actionPublic(pub, vin, name, b || {});
+        else await action(needOld(), vin, name, b || {});
+        result = { ok: true, via: pub && PUB_ACTIONS.has(name) ? "public" : "extras" };
       } else throw new HttpError(404, "Not found");
 
-      const extra = api.changed ? { "X-Access-Token": api.tokens.accessToken, "X-Refresh-Token": api.tokens.refreshToken } : {};
+      const extra = api?.changed ? { "X-Access-Token": api.tokens.accessToken, "X-Refresh-Token": api.tokens.refreshToken } : {};
       return json(result, 200, { ...cors, ...extra });
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 502;
       const body = { error: e instanceof HttpError ? e.message : `Something went wrong talking to Škoda (${e.message || e})`, ...(e.extra || {}) };
+      // with an API key, an expired Škoda ID sign-in only switches the extras off
+      if (pub && body.signIn) { delete body.signIn; body.extrasSignedOut = true; body.error = "Your Škoda ID sign-in for the extras has expired. Sign in again in Settings."; }
       return json(body, status, cors);
     }
   },

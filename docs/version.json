@@ -1,8 +1,1 @@
-{
-  "version": "1.12.2",
-  "date": "2026-12-10",
-  "notes": [
-    "Refresh icon turns like a normal refresh, also with Reduce Motion on",
-    "Readable trip dates; odometer log when Škoda reports no distance"
-  ]
-}
+{"version":"2.0.0","date":"2026-12-10","notes":["Uses Škoda's official MyŠkoda Public API: connect with an API key from the MyŠkoda app","Lock, trips, history and the other extras still work with an optional Škoda ID sign-in","Stays within Škoda's 20 requests per hour"]}

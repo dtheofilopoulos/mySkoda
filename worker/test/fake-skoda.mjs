@@ -47,6 +47,46 @@ globalThis.fetch = async (input, init = {}) => {
     if (p === "/oidc/v1/oauth/sso") { assert.match(cookie, /SSO=1/); return redirect("/oidc/v1/oauth/client/callback?x=1"); }
     if (p === "/oidc/v1/oauth/client/callback") return redirect("myskoda://redirect/login/?code=CODE123&state=s");
   }
+
+  if (url.host === "public.api.connect.skoda-auto.cz") {
+    state.pubCalls = (state.pubCalls || 0) + 1;
+    const key = headers.get("x-api-key");
+    const prob = (status, type, extra = {}) => new Response(JSON.stringify({ type: "https://public.api.connect.skoda-auto.cz/problems/" + type, title: type, status }),
+      { status, headers: { "content-type": "application/problem+json", ...extra } });
+    if (key === "EXPIRED") return prob(401, "api-key-expired");
+    if (key !== "KEY1") return prob(403, "api-key-not-authorized");
+    if (state.pubLimited) return prob(429, "rate-limit-exceeded", { "Retry-After": "600" });
+    const rl = { "RateLimit-Limit": "20", "RateLimit-Remaining": String(20 - state.pubCalls), "RateLimit-Reset": "1800", "X-API-Key-Expires-At": "2027-03-01T00:00:00Z" };
+    const m = url.pathname.match(/^\/api\/v1\/vehicles\/([^/]+)(\/.*)?$/);
+    if (!m || m[1] !== VIN) return prob(404, "not-found");
+    if (method !== "GET") { state.pubLast = { path: (m[2] || ""), method, body: body ? JSON.parse(body) : null }; return new Response(null, { status: 202, headers: rl }); }
+    assert.match(url.searchParams.get("include") || "", /charging/);
+    const t = "2026-12-10T09:58:00Z";
+    return new Response(JSON.stringify({
+      vehicle: {
+        vin: VIN, name: "My Elroq", licensePlate: "IKX-1234", renderUrl: "https://x/pub.png",
+        status: { overall: { doorsLocked: "YES", locked: "YES", doors: "CLOSED", windows: "CLOSED", lights: "OFF", reliableLockStatus: "LOCKED" },
+          detail: { sunroof: "UNSUPPORTED", trunk: "CLOSED", bonnet: "CLOSED" }, carCapturedTimestamp: t },
+        fuelStatus: { carType: "ELECTRIC", totalRangeInKm: 310, primaryEngineRange: { engineType: "ELECTRIC", currentSoCInPercent: 67, remainingRangeInKm: 310 }, carCapturedTimestamp: t },
+        odometer: { mileageInKm: 1512, carCapturedTimestamp: t },
+        parkingPosition: { state: "PARKED", gpsCoordinates: { latitude: 37.975, longitude: 23.735 }, formattedAddress: "Syntagma, Athens" },
+        airConditioning: { state: "OFF", targetTemperature: { value: 70, unit: "FAHRENHEIT" }, airConditioningWithoutExternalPower: true, airConditioningAtUnlock: false,
+          windowHeating: { enabled: false, front: "OFF", rear: "OFF" }, carCapturedTimestamp: t },
+        auxiliaryHeating: { state: "UNSUPPORTED" },
+        charging: { isVehicleInSavedLocation: true, carCapturedTimestamp: t,
+          status: { chargePowerInKw: 11, remainingTimeToFullyChargedInMinutes: 75, state: "CHARGING", chargeType: "AC", plugConnectionState: "CONNECTED", plugLockState: "LOCKED",
+            battery: { remainingCruisingRangeInMeters: 310000, stateOfChargeInPercent: 67 } },
+          settings: { targetStateOfChargeInPercent: 80, chargingCareMode: "ACTIVATED", autoUnlockPlugWhenCharged: "OFF", maxChargeCurrentAc: "MAXIMUM", preferredChargeMode: "MANUAL" } },
+        chargingProfiles: { carCapturedTimestamp: t, currentVehiclePositionProfile: { id: 1, name: "Home", nextChargingTime: "22:00" },
+          profiles: [{ id: 1, name: "Home", settings: { maxChargingCurrent: "MAXIMUM", targetStateOfChargeInPercent: 80, autoUnlockPlugWhenCharged: "OFF",
+            minBatteryStateOfCharge: { enabled: true, minimumBatteryStateOfChargeInPercent: 20 } },
+            preferredChargingTimes: [{ id: 1, enabled: true, startTime: "22:00", endTime: "06:00" }], timers: [] }] },
+        operations: [{ name: "startCharging", requiresSpin: false, vehicleDependentParameters: [] }, { name: "startAirConditioning", requiresSpin: false, vehicleDependentParameters: [{ name: "targetTemperature" }] },
+          { name: "updateChargingProfile", requiresSpin: false, vehicleDependentParameters: [] }],
+      },
+      errors: [{ type: "ACTIVE_VENTILATION_UNSUPPORTED", description: "Not supported" }],
+    }), { status: 200, headers: { "content-type": "application/json", ...rl } });
+  }
   if (url.host === "mysmob.api.connect.skoda-auto.cz") {
     const p = url.pathname.replace(/^\/api/, "");
     if (p === "/v1/authentication/exchange-authorization-code") {

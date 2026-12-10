@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.12.2-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.0.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -53,19 +53,34 @@ Every value shows when the car last reported it, so you can tell fresh data from
 ## How it works
 
 ```
- iPhone (app from GitHub Pages)  ──HTTPS──▶  mySkoda bridge (Cloudflare Worker, free)  ──▶  MyŠkoda cloud  ──▶  car
+ iPhone (app from GitHub Pages)  ──HTTPS──▶  mySkoda bridge (Cloudflare Worker, free)  ──▶  MyŠkoda Public API  ──▶  car
+                                                                                    └──▶  (extras) MyŠkoda app API
 ```
 
 Everything lives in this repository: the app in [`docs/`](docs) (served by GitHub Pages) and the bridge in [`worker/`](worker). Cloudflare runs the bridge and redeploys it automatically whenever `worker/` changes on GitHub.
 
-You open <https://dtheofilopoulos.github.io/mySkoda/> and **sign in with your Škoda ID**, the same email and password as the MyŠkoda app.
+mySkoda uses Škoda's official **[MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs)**. The community [`myskoda`](https://github.com/skodaconnect/myskoda) library that earlier versions followed has reached [end of life](https://pypi.org/project/myskoda/), because Škoda is switching its app interface off for unofficial clients.
 
-Škoda's servers don't accept calls straight from a web page (browsers block them), so a tiny **bridge** passes the app's requests on. It signs in to Škoda the same way the MyŠkoda app does, following the community [`myskoda`](https://github.com/skodaconnect/myskoda) library, which is also behind the Home Assistant MySkoda integration.
+1. In the **MyŠkoda app**, create an **API key** and pick your car.
+2. Open <https://dtheofilopoulos.github.io/mySkoda/>, paste the key and the car's **VIN**, and tap **Connect**.
 
-- **Your password is never stored.** It goes through the bridge to Škoda once, when you sign in.
-- **Your iPhone keeps Škoda's sign-in keys**, just like the official app. The bridge itself stores nothing at all; when a key is about to expire, it fetches a fresh one and hands it back to the app. **Sign out** in Settings removes them.
-- **Your S-PIN is never stored.** You type it each time you lock or unlock.
-- The app refreshes every 5 minutes while open, so it is gentle on Škoda's servers and on the car's 12 V battery.
+The public API covers:
+- status: lock state, doors, windows, lights, boot, bonnet;
+- battery, range and odometer;
+- the parked position and address;
+- climate, with window heating, auxiliary heating and ventilation;
+- charging: power, time to full, cable, limit, battery care and current;
+- charging locations with their cheaper-rate hours.
+
+Its commands start and stop charging and climate, set the charge limit and current, edit charging locations, and run auxiliary heating and ventilation.
+
+**Extras (optional).** Some features aren't in the public API yet: lock and unlock, honk & flash, wake, trips, charging history, departure timers, service and warning lights, seat heating and camping mode. If you also sign in with your **Škoda ID**, the bridge fetches these through the older app interface and merges them in, with the public API's values winning. When Škoda switches that interface off, the extras disappear and the rest keeps working.
+
+- **Škoda allows about 20 requests per hour per car**, and failed requests count too. The bridge caches each answer: 8 minutes for normal refreshes, 90 seconds for a pull-to-refresh, cleared after a command. When the limit is used up, it shows the last answer. Settings shows how many requests are left and when the key expires.
+- **The API key stays on your iPhone.** The bridge files its short cache under a hash of the key and keeps nothing else.
+- **Your password is never stored.** It is only used for the extras: it goes through the bridge to Škoda once, at sign-in.
+- **Your S-PIN is never stored.** You type it each time you lock, unlock or start auxiliary heating.
+- This is for personal use with your own car, as Škoda's public API terms require.
 
 ## Setup (one time)
 
@@ -75,32 +90,51 @@ You open <https://dtheofilopoulos.github.io/mySkoda/> and **sign in with your Š
 4. Deploy. The bridge gets an address like `https://myskoda.<you>.workers.dev`, and opening it shows `"ok": true`.
 5. Put that address in [`docs/config.js`](docs/config.js) (`window.MYSKODA_BRIDGE = "https://…"`). This repo's bridge runs at `https://myskoda.d-theofilopoulos-github.workers.dev`.
 
-Then, on the iPhone: open the app in **Safari**, sign in, and tap **Share → Add to Home Screen**.
+Then, on the iPhone: open the app in **Safari**, connect with your API key and VIN, and tap **Share → Add to Home Screen**.
 
 The bridge never sleeps and needs no settings or secrets. To test it locally against a simulated Škoda, run `node worker/test/run.mjs`.
 
 ## Bridge API
 
-`POST /api/login` with `{email, password}` returns `{accessToken, refreshToken, vehicles}`. Every other endpoint (except `/api/ping`) needs the headers `Authorization: Bearer <accessToken>` and `X-Refresh-Token: <refreshToken>`. When the bridge renews them, the response carries the new pair in `X-Access-Token` and `X-Refresh-Token`.
+The app sends the public API key in `X-Api-Key`. For the extras it also sends the Škoda ID tokens from `POST /api/login` (`{email, password}` → `{accessToken, refreshToken, vehicles}`) as `Authorization: Bearer <accessToken>` and `X-Refresh-Token`. When the bridge renews the tokens, it returns them in `X-Access-Token` and `X-Refresh-Token`. Either credential alone works. With both, the public API answers first.
 
 | Method | Path | |
 |---|---|---|
 | GET | `/api/ping` | Version |
-| POST | `/api/login` | Sign in with Škoda ID email and password |
-| POST | `/api/refresh` | Renew the sign-in key pair (header `X-Refresh-Token`) |
-| GET | `/api/vehicles` | Cars on the account |
-| GET | `/api/vehicles/{vin}` | Everything at once: status, connection (standby/driving/offline), range, charging, climate, position, maintenance, health |
-| GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics |
-| GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals |
-| GET | `/api/vehicles/{vin}/plans` | Departure timers and charging locations |
-| POST | `/api/vehicles/{vin}/actions/{action}` | `lock`/`unlock` `{spin}`, `honk_flash`, `flash`, `wakeup`, `ac_start`/`target_temperature` `{temperature}`, `ac_stop`, `window_heating_start`/`_stop`, `ventilation_start`/`_stop`, `aux_heating_start` `{spin}`/`_stop`, `charge_start`/`_stop`, `charge_limit` `{limit}`, `battery_care`/`reduced_current`/`auto_unlock_plug`/`ac_at_unlock`/`ac_without_external_power` `{enabled}`, `seat_heating` `{left, right}`, `departure_min_soc` `{minSoc}`, `camping_start` `{temperature}`/`camping_stop`, `departure_timer` `{id, enabled, time, type, days, oneOffDay, charging, climatisation, targetSoc}`, `charging_profile` `{id, targetSoc, minSoc, maxCurrent, autoUnlock, times}` |
+| POST | `/api/login` | Škoda ID sign-in (extras) |
+| POST | `/api/refresh` | Renew the Škoda ID tokens (header `X-Refresh-Token`) |
+| GET | `/api/vehicles` | Cars on the Škoda ID account |
+| GET | `/api/vehicles/{vin}[?refresh=1]` | Everything at once. `source` is `public`, `extras` says whether the Škoda ID parts are merged in, and `quota` and `keyExpiresAt` describe the key |
+| GET | `/api/vehicles/{vin}/plans` | Charging locations (public), departure timers (extras) |
+| GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics (extras) |
+| GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (extras) |
+| POST | `/api/vehicles/{vin}/actions/{action}` | See below |
 
+**Actions through the public API:**
+- `charge_start` / `charge_stop`
+- `charge_limit` `{limit}`
+- `reduced_current` `{enabled}`
+- `ac_start` `{temperature}` / `ac_stop`
+- `aux_heating_start` `{spin}` / `aux_heating_stop`
+- `ventilation_start` / `ventilation_stop`
+- `charging_profile` `{id, targetSoc, minSoc, maxCurrent, autoUnlock, times}`
+
+**Actions that need the extras (Škoda ID):**
+- `lock` / `unlock` `{spin}`
+- `honk_flash`, `flash`, `wakeup`
+- `target_temperature` `{temperature}`
+- `window_heating_start` / `window_heating_stop`
+- `battery_care`, `auto_unlock_plug`, `ac_at_unlock`, `ac_without_external_power` `{enabled}`
+- `seat_heating` `{left, right}`
+- `departure_min_soc` `{minSoc}`
+- `camping_start` `{temperature}` / `camping_stop`
+- `departure_timer` `{id, enabled, time, type, days, oneOffDay, charging, climatisation, targetSoc}`
 
 ## Good to know
 
 - Features appear only if your car supports them, based on the capabilities the car reports.
-- Commands go to the car through Škoda's cloud. A sleeping car can take a minute to respond. The app refreshes 15 seconds after a command.
-- Škoda also offers an [official public API](https://public.api.connect.skoda-auto.cz/docs) with per-vehicle API keys. Today it has no lock/unlock, trips or service data, and it allows about 20 requests per hour. If the community API ever stops working, the bridge can be switched to the official API with fewer features.
+- Commands go to the car through Škoda's cloud. A sleeping car can take a minute to respond. After a public-API command, the app checks the car again after 20 and 75 seconds, which keeps it within the hourly limit.
+- API keys expire. The dashboard warns you two weeks before; then create a new key in the MyŠkoda app and paste it in Settings.
 
 ## Updating
 
@@ -108,7 +142,8 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 
 ## Credits
 
-- [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda): MyŠkoda API library (MIT)
+- Škoda Auto's [MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs)
+- [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda) (MIT, end of life): how the extras talk to the older app interface
 - Google Maps (keyless embed) for the parked position
 - [Inter](https://rsms.me/inter/) typeface
 

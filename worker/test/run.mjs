@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 
 const ORIGIN = "https://dtheofilopoulos.github.io";
-async function call(method, path, { body, access, refresh } = {}) {
+async function call(method, path, { body, access, refresh, key } = {}) {
   const headers = { Origin: ORIGIN, "Content-Type": "application/json" };
+  if (key) headers["X-Api-Key"] = key;
   if (access) headers.Authorization = "Bearer " + access;
   if (refresh) headers["X-Refresh-Token"] = refresh;
   const res = await worker.fetch(new Request("https://myskoda.example.workers.dev" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), {});
@@ -185,5 +186,83 @@ await t("app version and published version.json match", async () => {
   const app = await readFile(new URL("../../docs/app.js", import.meta.url), "utf8");
   const pub = JSON.parse(await readFile(new URL("../../docs/version.json", import.meta.url), "utf8"));
   assert.equal(app.match(/const VERSION = "([^"]+)"/)[1], pub.version);
+});
+
+// ---------------------------------------------------------------- Škoda's official public API (API key)
+await t("public API: overview from the API key alone", async () => {
+  state.pubCalls = 0;
+  const r = await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1" });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const d = r.data;
+  assert.equal(d.source, "public"); assert.equal(d.extras, false);
+  assert.equal(d.vehicle.plate, "IKX-1234"); assert.equal(d.vehicle.render, "https://x/pub.png");
+  assert.ok(d.vehicle.capabilities.includes("CHARGING") && d.vehicle.capabilities.includes("PUBLIC_API") && !d.vehicle.capabilities.includes("ACCESS"));
+  assert.equal(d.status.locked, true); assert.equal(d.range.totalKm, 310); assert.equal(d.charging.socPct, 67);
+  assert.equal(d.charging.plug, "CONNECTED"); assert.equal(d.climate.targetC, 21); assert.equal(d.climate.plug, "CONNECTED");
+  assert.equal(d.position.address, "Syntagma, Athens"); assert.equal(d.odometer.km, 1512);
+  assert.equal(d.profiles.profiles[0].minSoc, 20); assert.equal(d.errors.climate, "Not supported");
+  assert.equal(d.quota.limit, 20); assert.equal(d.quota.remaining, 19); assert.equal(d.keyExpiresAt, "2027-03-01T00:00:00Z");
+  assert.equal(r.headers.get("access-control-allow-headers").includes("X-Api-Key"), true);
+});
+await t("public API: answers are cached so the hourly limit lasts", async () => {
+  const store = new Map();
+  globalThis.caches = { default: { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => { store.set(k.url, v); }, delete: async (k) => store.delete(k.url) } };
+  try {
+    state.pubCalls = 0;
+    await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1" });
+    await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1" });
+    await call("GET", `/api/vehicles/${VIN}?refresh=1`, { key: "KEY1" });
+    assert.equal(state.pubCalls, 1, "one request to Škoda for three app refreshes");
+    const c = await call("POST", `/api/vehicles/${VIN}/actions/charge_stop`, { key: "KEY1", body: {} });
+    assert.equal(c.data.via, "public");
+    await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1" });
+    assert.equal(state.pubCalls, 3, "a command clears the cache");
+    state.pubLimited = true;
+    for (const [k, v] of store) { const e = await v.clone().json(); e.at -= 3600e3; store.set(k, new Response(JSON.stringify(e))); }
+    const r = await call("GET", `/api/vehicles/${VIN}?refresh=1`, { key: "KEY1" });
+    assert.equal(r.status, 200); assert.match(r.data.notice, /limit/);
+  } finally { state.pubLimited = false; delete globalThis.caches; }
+});
+await t("public API: commands", async () => {
+  let r = await call("POST", `/api/vehicles/${VIN}/actions/charge_limit`, { key: "KEY1", body: { limit: 90 } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(state.pubLast, { path: "/charging/limit", method: "PUT", body: { targetStateOfChargeInPercent: 90 } });
+  await call("POST", `/api/vehicles/${VIN}/actions/ac_start`, { key: "KEY1", body: { temperature: 22.5 } });
+  assert.deepEqual(state.pubLast.body, { targetTemperature: { value: 22.5, unit: "CELSIUS" } });
+  await call("POST", `/api/vehicles/${VIN}/actions/reduced_current`, { key: "KEY1", body: { enabled: true } });
+  assert.deepEqual(state.pubLast.body, { chargingCurrent: "REDUCED" });
+  r = await call("POST", `/api/vehicles/${VIN}/actions/charging_profile`, { key: "KEY1", body: { id: 1, targetSoc: 70, times: [{ id: 1, enabled: false, start: "23:00", end: "05:00" }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(state.pubLast.path, "/charging-profiles/1"); assert.equal(state.pubLast.body.settings.targetStateOfChargeInPercent, 70);
+  assert.deepEqual(state.pubLast.body.preferredChargingTimes, [{ id: 1, enabled: false, startTime: "23:00", endTime: "05:00" }]);
+  assert.equal("tings" in state.pubLast.body, false);
+});
+await t("public API: extras need the Škoda ID", async () => {
+  const r = await call("POST", `/api/vehicles/${VIN}/actions/lock`, { key: "KEY1", body: { spin: "1234" } });
+  assert.equal(r.status, 403); assert.match(r.data.error, /Škoda ID/);
+  const tr = await call("GET", `/api/vehicles/${VIN}/trips`, { key: "KEY1" });
+  assert.equal(tr.status, 403);
+});
+await t("public API + Škoda ID: extras merged in, public values win", async () => {
+  const r = await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1", ...A() });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const d = r.data;
+  assert.equal(d.extras, true); assert.equal(d.range.totalKm, 310);
+  assert.ok(d.vehicle.capabilities.includes("ACCESS")); assert.equal(d.maintenance.inspectionDays, 700);
+  assert.equal(d.climate.outsideC != null, true); assert.equal(d.vehicle.render, "https://x/pub.png");
+  const lock = await call("POST", `/api/vehicles/${VIN}/actions/lock`, { key: "KEY1", ...A(), body: { spin: "1234" } });
+  assert.equal(lock.data.via, "extras");
+});
+await t("public API + expired Škoda ID: extras switch off, no sign-out", async () => {
+  const r = await call("GET", `/api/vehicles/${VIN}`, { key: "KEY1", access: "REVOKED", refresh: "REVOKED" });
+  assert.equal(r.status, 200); assert.equal(r.data.extras, false); assert.equal(r.data.extrasSignedOut, true);
+  const tr = await call("GET", `/api/vehicles/${VIN}/trips`, { key: "KEY1", access: "REVOKED", refresh: "REVOKED" });
+  assert.equal(tr.status, 401); assert.equal(tr.data.signIn, undefined); assert.equal(tr.data.extrasSignedOut, true);
+});
+await t("public API: expired or wrong key", async () => {
+  let r = await call("GET", `/api/vehicles/${VIN}`, { key: "EXPIRED" });
+  assert.equal(r.status, 401); assert.equal(r.data.apiKey, true); assert.match(r.data.error, /expired/);
+  r = await call("GET", `/api/vehicles/${VIN}`, { key: "OTHER" });
+  assert.equal(r.status, 403); assert.equal(r.data.apiKey, true);
 });
 console.log(`\n${pass} checks passed`);

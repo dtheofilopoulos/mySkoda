@@ -2,6 +2,29 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.0] – 2026-12-10
+
+### Changed
+- **mySkoda now uses Škoda's official [MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs).** The community `myskoda` library that the bridge followed is end of life, because Škoda is switching its app interface off for unofficial clients.
+  - You connect with an **API key** created in the MyŠkoda app plus the car's **VIN**. No password is needed.
+  - The public API covers status, battery and range, odometer, the parked position, climate, auxiliary heating and ventilation, and charging with its settings and charging locations.
+  - Its commands cover charging, climate, the charge limit and current, charging locations, auxiliary heating and ventilation.
+- **Extras (optional):** the features the public API doesn't have yet still work if you also sign in with your Škoda ID: lock and unlock, honk & flash, wake, trips, charging history, departure timers, service, seat heating and camping mode. They are merged into the same screens. If that sign-in stops working, only the extras switch off and the app keeps running on the API key.
+- **Respects Škoda's limit of about 20 requests per hour per car.**
+  - The bridge caches answers and clears the cache after a command.
+  - The app refreshes less often after commands.
+  - When the limit is used up, the last data stays on screen.
+  - Settings and About show the requests left and when the key expires.
+  - The dashboard warns two weeks before the key expires.
+
+### Added
+- **Odometer** and **Cable** tiles on the dashboard when running on the API key alone.
+- A note on the dashboard for anyone still signed in only with a Škoda ID, asking them to add an API key.
+- Tests for the public API: data shapes, caching, commands, merging the extras, and expired or wrong keys.
+
+### Upgrading
+Open **Settings**, paste an API key from the MyŠkoda app and save. Your Škoda ID sign-in stays on as the extras.
+
 ## [1.12.2] – 2026-12-10
 
 ### Changed
@@ -250,6 +273,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.2...v2.0.0
 [1.12.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.6...v1.12.0

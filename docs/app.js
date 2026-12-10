@@ -156,7 +156,61 @@
     ({ car: viewCar, climate: viewClimate, charge: viewCharge, map: viewMap, trips: viewTrips }[S.tab] || viewCar)();
   }
 
-  const silhouette = `<svg class="silhouette" viewBox="0 0 240 100"><path d="M18 70h204M14 70l6-20c2-6 7-9 13-10l30-4 24-16c5-3 10-4 16-4h48c6 0 11 2 15 6l20 18 22 4c7 1 12 6 13 13l1 13"/><circle cx="60" cy="72" r="13"/><circle cx="182" cy="72" r="13"/><path d="M92 36h46V20M140 36h40"/></svg>`;
+  const silhouette = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 160" class="car-art" aria-hidden="true">
+<defs>
+<linearGradient id="cbody" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#4a6cb3"/><stop offset=".45" stop-color="#2a4489"/><stop offset="1" stop-color="#172b5e"/>
+</linearGradient>
+<linearGradient id="cglass" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#a9ccff" stop-opacity=".7"/><stop offset=".45" stop-color="#3e62a6" stop-opacity=".75"/><stop offset="1" stop-color="#0b1733" stop-opacity=".95"/>
+</linearGradient>
+<linearGradient id="cshine" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="crim" cx=".42" cy=".38" r=".62">
+<stop offset="0" stop-color="#e3ebfb"/><stop offset=".5" stop-color="#8da0c9"/><stop offset="1" stop-color="#34446b"/>
+</radialGradient>
+<radialGradient id="cshadow" cx=".5" cy=".5" r=".5">
+<stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="clight" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#9cc3ff" stop-opacity="0"/><stop offset="1" stop-color="#f2f7ff"/>
+</linearGradient>
+</defs>
+<ellipse cx="200" cy="146" rx="182" ry="10" fill="url(#cshadow)"/>
+<path d="M30 112 C25 100 24 84 27 70 C30 56 38 42 52 31 C58 26 66 23 76 22 L224 21 C236 21 246 25 255 32 L290 56 C296 60 304 62 314 63 L350 66 C364 67 374 74 377 86 L379 100 C380 108 376 114 368 114 L338 114 A38 38 0 0 0 262 114 L134 114 A38 38 0 0 0 58 114 L38 114 C34 114 31 114 30 112 Z" fill="url(#cbody)"/>
+<path d="M78 18 L222 17" stroke="#c3d4f5" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/>
+<path d="M92 18 L92 22 M208 17 L208 21" stroke="#c3d4f5" stroke-opacity=".7" stroke-width="2.5"/>
+<path d="M46 60 C49 48 56 37 66 31 C70 29 75 28 82 28 L116 28 L116 60 Z" fill="url(#cglass)"/>
+<path d="M122 28 L180 28 L180 60 L122 60 Z" fill="url(#cglass)"/>
+<path d="M186 28 L222 28 C232 28 240 31 248 37 L278 60 L186 60 Z" fill="url(#cglass)"/>
+<path d="M116 28 L122 28 L122 60 L116 60 Z M180 28 L186 28 L186 60 L180 60 Z" fill="#0d1834"/>
+<path d="M200 52 L228 31" stroke="url(#cshine)" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+<path d="M60 54 L76 32" stroke="url(#cshine)" stroke-width="4" stroke-linecap="round" opacity=".4"/>
+<path d="M32 74 C120 70 250 68 372 74" stroke="#9db5ea" stroke-opacity=".45" stroke-width="1.6" fill="none"/>
+<path d="M183 62 L183 110 M118 62 C116 80 116 96 119 108" stroke="#0b1530" stroke-opacity=".7" stroke-width="1.5" fill="none"/>
+<rect x="156" y="78" width="16" height="3.6" rx="1.8" fill="#c3d4f5" opacity=".65"/>
+<rect x="226" y="78" width="16" height="3.6" rx="1.8" fill="#c3d4f5" opacity=".65"/>
+<path d="M262 52 C268 50 276 52 278 58 L266 60 Z" fill="#172b5e"/>
+<path d="M30 104 L379 104 L379 106 C379 110 376 114 368 114 L338 114 A38 38 0 0 0 262 114 L134 114 A38 38 0 0 0 58 114 L38 114 C34 114 31 110 30 104 Z" fill="#0c162f"/>
+<path d="M55 114 A41 41 0 0 1 137 114" stroke="#0c162f" stroke-width="7" fill="none"/>
+<path d="M259 114 A41 41 0 0 1 341 114" stroke="#0c162f" stroke-width="7" fill="none"/>
+<path d="M346 70 L374 76" stroke="url(#clight)" stroke-width="4" stroke-linecap="round"/>
+<path d="M348 71 L374 76" stroke="#bcd6ff" stroke-width="10" stroke-linecap="round" opacity=".18"/>
+<path d="M27 68 L44 66" stroke="#ff5c7a" stroke-width="4" stroke-linecap="round"/>
+<path d="M27 68 L44 66" stroke="#ff5c7a" stroke-width="10" stroke-linecap="round" opacity=".2"/>
+<g class="port"><circle class="port-glow" cx="70" cy="86" r="9" fill="#34d6a0" opacity="0"/>
+<rect x="63" y="81" width="14" height="10" rx="2.5" fill="#0c162f" stroke="#34d6a0" stroke-width="1.5"/></g>
+<g id="cwheel">
+<circle cx="96" cy="118" r="30" fill="#070e20"/>
+<circle cx="96" cy="118" r="20" fill="url(#crim)"/>
+<g stroke="#26355b" stroke-width="3.2" stroke-linecap="round">
+<path d="M96 101 L96 110 M96 126 L96 135 M79 118 L88 118 M104 118 L113 118 M84 106 L90.3 112.3 M101.7 123.7 L108 130 M108 106 L101.7 112.3 M90.3 123.7 L84 130"/>
+</g>
+<circle cx="96" cy="118" r="5" fill="#1a2648"/>
+</g>
+<use href="#cwheel" x="204"/>
+</svg>`;
 
   function viewCar() {
     const d = S.data, st = d.status || {}, r = d.range || {}, m = d.maintenance || {}, h = d.health || {};
@@ -193,7 +247,7 @@
 
     view.innerHTML = `
       <section class="dash-hero full">
-        <div class="hero-img">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
+        <div class="hero-img ${charging ? "charging" : ""}">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
         <div class="hero-main">
           <div class="soc ${charging ? "charging" : ""}">
             <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" cx="50" cy="50" r="42" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - (pct || 0) / 100)}"/></svg>

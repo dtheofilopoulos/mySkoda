@@ -2,6 +2,24 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.0] – 2026-12-11
+
+mySkoda is rebuilt with **Ionic 8 and Vue 3**, like Transmissionic, so it looks and behaves like a native iPhone app. Everything from 2.7 is still there, and your settings, API key and logs carry over.
+
+### Changed
+- **Native iOS controls:** tab bar, grouped lists, switches, segmented controls, bottom sheets you can swipe down, and the S-PIN in a system-style prompt.
+- **Pull to refresh** on every screen, with a spinner in the header while the car is asked.
+- **Switches show what they're doing:** "Sending…" and "Waiting for the car…" while a command runs, then they settle on what the car reports. A refused or cancelled command flips the switch back.
+- **When to charge** is a list with a tick instead of a row of buttons.
+- **Car details** open from the check line on the dashboard as a sheet.
+- The app downloads in two parts: Ionic itself stays cached on the phone across app updates, so updates are small.
+
+### Added
+- Charge limit marked on the charging ring.
+- Climate shows the temperature the car is set to when it differs from yours.
+- Charging history: "Add your price per kWh" shortcut when no price is set, and average power and cost in the CSV export.
+- Settings checks prices and battery size as you save them (0.52 and 0,52 both work).
+
 ## [2.7.1] - 2026-12-11
 
 ### Fixed
@@ -442,6 +460,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[3.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.1...v3.0.0
 [2.7.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.0...v2.7.1
 [2.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.5.1...v2.6.0

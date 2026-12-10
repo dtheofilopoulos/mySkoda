@@ -1,0 +1,44 @@
+<template>
+  <div class="sheet">
+    <div class="about-head">
+      <img :src="'icon.svg'" alt="" />
+      <div><b>mySkoda</b><span class="muted small">Your Škoda, in the browser</span><br /><span class="works">Works with Škoda Connect</span></div>
+    </div>
+    <ion-list class="inset" lines="full">
+      <ion-item><ion-label>App</ion-label><span slot="end" class="val">{{ VERSION }}</span></ion-item>
+      <div v-if="S.update" class="update-card">
+        <div><b>Update available: {{ S.update.version }}</b><ul v-if="S.update.notes?.length"><li v-for="n in S.update.notes" :key="n">{{ n }}</li></ul></div>
+        <ion-button class="btn" expand="block" :disabled="updating" @click="updating = true; applyUpdate()">{{ updating ? "Updating…" : "Update now" }}</ion-button>
+      </div>
+      <ion-item v-else><ion-label>Updates</ion-label><span slot="end" class="chip">Up to date</span></ion-item>
+      <ion-item v-if="S.data?.vehicle"><ion-label>Car</ion-label><span slot="end" class="val">{{ carName() }}</span></ion-item>
+      <ion-item v-if="settings.apiKey"><ion-label>API key</ion-label><span slot="end" class="val">{{ keyHint(settings.apiKey) }}</span></ion-item>
+      <ion-item v-if="settings.refresh"><ion-label>Extras</ion-label><span slot="end" class="val">{{ settings.email || "Škoda ID" }}</span></ion-item>
+    </ion-list>
+    <div class="h">How it works</div>
+    <div class="chips"><span class="chip">Official MyŠkoda API</span><span class="chip">Your own API key</span>
+      <span class="chip off">{{ S.data?.quota?.limit ? S.data.quota.limit + " requests per hour" : "Limited requests per hour" }}</span><span class="chip off">Recent data reused</span></div>
+    <div class="h">Your data</div>
+    <div class="chips"><span class="chip">Key stays on this device</span><span class="chip">Password never saved</span><span class="chip">S-PIN never saved</span><span class="chip">No personal data kept</span></div>
+    <div class="h">Credits</div>
+    <div class="chips">
+      <a class="chip off" href="https://public.api.connect.skoda-auto.cz/docs" target="_blank" rel="noopener">MyŠkoda Public API</a>
+      <a class="chip off" href="https://github.com/skodaconnect/myskoda" target="_blank" rel="noopener">myskoda library</a>
+      <a class="chip off" href="https://ionicframework.com" target="_blank" rel="noopener">Ionic</a>
+      <span class="chip off">Google Maps</span><span class="chip off">Geist font</span>
+    </div>
+    <div class="btnrow">
+      <ion-button class="btn soft" :href="REPO" target="_blank">GitHub</ion-button>
+      <ion-button class="btn soft" :href="REPO + '/blob/main/CHANGELOG.md'" target="_blank">What's new</ion-button>
+      <ion-button class="btn soft" :href="REPO + '/issues/new'" target="_blank">Report issue</ion-button>
+    </div>
+    <p class="small muted center" style="margin:0">Unofficial project, not affiliated with or endorsed by Škoda Auto a.s. Use at your own risk. MIT licence.</p>
+  </div>
+</template>
+<script setup>
+import { ref, onMounted } from "vue";
+import { IonList, IonItem, IonLabel, IonButton } from "@ionic/vue";
+import { S, settings, VERSION, REPO, keyHint, carName, checkForUpdate, applyUpdate } from "../../lib/store.js";
+const updating = ref(false);
+onMounted(() => checkForUpdate(true));
+</script>

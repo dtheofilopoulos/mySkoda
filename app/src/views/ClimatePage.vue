@@ -1,0 +1,125 @@
+<template>
+  <ion-page>
+    <AppHeader />
+    <ion-content>
+      <Refresher />
+      <div class="wrap" v-if="S.data">
+        <div v-if="!c" class="card empty"><ion-icon :icon="snowOutline" /><div>Climate data isn't available for this car.</div><div class="small">{{ S.data.errors?.climate }}</div></div>
+        <template v-else>
+          <div class="card center">
+            <h3>Cabin <small>{{ c.updated ? ago(c.updated) : "" }}</small></h3>
+            <span class="state" :class="{ on }"><ion-icon :icon="snowOutline" />{{ on ? nice(c.state) : "Off" }}{{ on && c.readyAt ? " · ready " + hhmmOf(c.readyAt) : "" }}</span>
+            <div class="dial">
+              <button class="round" @click="bump(-0.5)" aria-label="Cooler"><ion-icon :icon="removeOutline" /></button>
+              <div class="temp">{{ temp.toFixed(1) }}<sup>°C</sup></div>
+              <button class="round" @click="bump(0.5)" aria-label="Warmer"><ion-icon :icon="addOutline" /></button>
+            </div>
+            <div class="chips c" style="margin-bottom:var(--s4)">
+              <span v-if="c.outsideC != null" class="chip off">Outside {{ num(c.outsideC, 1) }} °C</span>
+              <span v-if="c.targetC != null && c.targetC !== temp" class="chip off">Car set to {{ num(c.targetC, 1) }} °C</span>
+            </div>
+            <div class="btnrow">
+              <template v-if="on">
+                <ion-button class="btn" color="danger" @click="act('ac_stop', {}, 'Stop climate')" :disabled="!!busy('climate')">Stop climate</ion-button>
+                <ion-button v-if="X()" class="btn soft" @click="act('target_temperature', { temperature: temp }, `Temperature ${temp.toFixed(1)} °C`)">Set {{ temp.toFixed(1) }} °C</ion-button>
+              </template>
+              <ion-button v-else class="btn" expand="block" @click="act('ac_start', { temperature: temp }, `Climate ${temp.toFixed(1)} °C`)" :disabled="!!busy('climate')">
+                {{ busy("climate") ? "Sending…" : `Start climate at ${temp.toFixed(1)} °C` }}
+              </ion-button>
+            </div>
+          </div>
+
+          <div class="h">Options</div>
+          <ion-list class="inset" lines="full">
+            <ion-item v-if="X() || hasWin">
+              <ion-icon slot="start" :icon="thermometerOutline" /><ion-label>Window heating</ion-label>
+              <Toggle v-if="X()" slot="end" :on="winOn" group="window_heating" label="Window heating" @change="(v) => act(v ? 'window_heating_start' : 'window_heating_stop', {}, v ? 'Window heating on' : 'Window heating off')" />
+              <span v-else slot="end" class="chip" :class="{ off: !winOn }">{{ winOn ? "On" : "Off" }}</span>
+            </ion-item>
+            <ion-item v-if="has('ACTIVE_VENTILATION') && caps().length">
+              <ion-icon slot="start" :icon="cloudOutline" />
+              <ion-label>Ventilation<span class="sub">{{ [vent.state ? nice(vent.state) : null, vent.durationMin ? `runs ${vent.durationMin} min` : null].filter(Boolean).join(" · ") || "Fresh air while parked" }}</span></ion-label>
+              <Toggle slot="end" :on="ventOn" group="ventilation" label="Ventilation" @change="(v) => act(v ? 'ventilation_start' : 'ventilation_stop', {}, v ? 'Start ventilation' : 'Stop ventilation')" />
+            </ion-item>
+            <ion-item v-if="has('AUXILIARY_HEATING') && caps().length">
+              <ion-icon slot="start" :icon="flameOutline" />
+              <ion-label>Auxiliary heating<span class="sub">{{ auxSub || "Needs your S-PIN" }}</span></ion-label>
+              <Toggle slot="end" :on="auxOn" group="aux" label="Auxiliary heating" @change="(v) => act(v ? 'aux_heating_start' : 'aux_heating_stop', v ? { temperature: temp } : {}, v ? 'Start auxiliary heating' : 'Stop auxiliary heating')" />
+            </ion-item>
+            <template v-if="X() && (c.seatLeft != null || c.seatRight != null)">
+              <ion-item><ion-icon slot="start" :icon="flameOutline" /><ion-label>Driver's seat heating</ion-label>
+                <Toggle slot="end" :on="!!c.seatLeft" group="seat_heating" label="Driver's seat heating" @change="(v) => seat('left', v)" /></ion-item>
+              <ion-item><ion-icon slot="start" :icon="flameOutline" /><ion-label>Passenger seat heating</ion-label>
+                <Toggle slot="end" :on="!!c.seatRight" group="seat_heating" label="Passenger seat heating" @change="(v) => seat('right', v)" /></ion-item>
+            </template>
+            <ion-item v-if="c.acAtUnlock != null">
+              <ion-icon slot="start" :icon="lockOpenOutline" /><ion-label>Start climate when unlocked</ion-label>
+              <Toggle v-if="X()" slot="end" :on="!!c.acAtUnlock" group="ac_at_unlock" label="Start climate when unlocked" @change="(v) => act('ac_at_unlock', { enabled: v }, `Climate on unlock ${v ? 'on' : 'off'}`)" />
+              <span v-else slot="end" class="chip" :class="{ off: !c.acAtUnlock }">{{ c.acAtUnlock ? "On" : "Off" }}</span>
+            </ion-item>
+            <ion-item v-if="c.withoutExternalPower != null">
+              <ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label>Run on battery<span class="sub">When not plugged in</span></ion-label>
+              <Toggle v-if="X()" slot="end" :on="!!c.withoutExternalPower" group="ac_without_external_power" label="Run on battery" @change="(v) => act('ac_without_external_power', { enabled: v }, `Run on battery ${v ? 'on' : 'off'}`)" />
+              <span v-else slot="end" class="chip" :class="{ off: !c.withoutExternalPower }">{{ c.withoutExternalPower ? "On" : "Off" }}</span>
+            </ion-item>
+          </ion-list>
+
+          <template v-if="X() && (c.camping != null || (has('CAMPING_MODE') && caps().length))">
+            <div class="h">Camping mode</div>
+            <ion-list class="inset" lines="full">
+              <ion-item>
+                <ion-icon slot="start" :icon="leafOutline" />
+                <ion-label class="ion-text-wrap">Keep the cabin at {{ temp.toFixed(1) }} °C<span class="sub">{{ c.camping ? (c.campingEndsAt ? "On until " + hhmmOf(c.campingEndsAt) : "On") : "Uses the high-voltage battery" }}</span></ion-label>
+                <Toggle slot="end" :on="!!c.camping" group="camping" label="Camping mode" @change="(v) => act(v ? 'camping_start' : 'camping_stop', v ? { temperature: temp } : {}, v ? 'Camping mode on' : 'Camping mode off')" />
+              </ion-item>
+            </ion-list>
+          </template>
+
+          <template v-if="X()">
+            <div class="h">Climate timers</div>
+            <ion-list class="inset" lines="full" v-if="(c.timers || []).length">
+              <ion-item v-for="t in c.timers" :key="t.id">
+                <ion-icon slot="start" :icon="timeOutline" />
+                <ion-label><b>{{ String(t.time || "").slice(0, 5) }}</b><span class="sub">{{ t.type === "ONE_OFF" ? "Once" : daysText({ days: t.days, type: "RECURRING" }) }}</span></ion-label>
+                <span slot="end" class="chip" :class="{ off: !t.enabled }">{{ t.enabled ? "On" : "Off" }}</span>
+              </ion-item>
+            </ion-list>
+            <div v-else class="chips"><span class="chip off">None set</span><span class="chip off">Set them in the car</span></div>
+          </template>
+        </template>
+      </div>
+    </ion-content>
+  </ion-page>
+</template>
+
+<script setup>
+import { computed } from "vue";
+import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
+import { snowOutline, removeOutline, addOutline, thermometerOutline, cloudOutline, flameOutline, lockOpenOutline, batteryHalfOutline, leafOutline, timeOutline } from "ionicons/icons";
+import AppHeader from "../components/AppHeader.vue";
+import Refresher from "../components/Refresher.vue";
+import Toggle from "../components/Toggle.vue";
+import { S, act, busy, has, caps, X, ago } from "../lib/store.js";
+import { num, nice, hhmmOf, daysText } from "../lib/format.js";
+
+const c = computed(() => S.data?.climate);
+const temp = computed(() => S.temp ?? c.value?.targetC ?? 21);
+const bump = (dv) => { S.temp = Math.min(30, Math.max(16, temp.value + dv)); };
+const on = computed(() => !!(c.value?.state && !["OFF", "INVALID"].includes(c.value.state)));
+const winOn = computed(() => c.value?.windowHeatingFront === "ON" || c.value?.windowHeatingRear === "ON");
+const hasWin = computed(() => c.value?.windowHeatingFront && c.value.windowHeatingFront !== "UNSUPPORTED");
+const vent = computed(() => S.data?.vent || {});
+const ventOn = computed(() => !!(vent.value.state && !["OFF", "UNKNOWN", "INVALID"].includes(vent.value.state)));
+const aux = computed(() => S.data?.aux || {});
+const auxOn = computed(() => !!(aux.value.state && !["OFF", "UNKNOWN", "INVALID"].includes(aux.value.state)));
+const auxSub = computed(() => [aux.value.state ? nice(aux.value.state) : null, aux.value.startMode ? nice(aux.value.startMode) : null, aux.value.durationMin ? `${aux.value.durationMin} min` : null,
+  aux.value.targetC != null ? `${num(aux.value.targetC, 1)} °C` : null, aux.value.readyAt ? `ready ${hhmmOf(aux.value.readyAt)}` : null].filter(Boolean).join(" · "));
+function seat(side, v) {
+  const body = { left: side === "left" ? v : !!c.value.seatLeft, right: side === "right" ? v : !!c.value.seatRight };
+  act("seat_heating", body, `${side === "left" ? "Driver" : "Passenger"} seat heating ${v ? "on" : "off"}`);
+}
+</script>
+<style scoped>
+.state ion-icon { font-size: 15px; }
+.round ion-icon { font-size: 22px; }
+</style>

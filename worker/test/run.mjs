@@ -183,9 +183,10 @@ await t("other websites can't use it (no CORS for foreign origins)", async () =>
 });
 await t("app version and published version.json match", async () => {
   const { readFile } = await import("node:fs/promises");
-  const app = await readFile(new URL("../../docs/app.js", import.meta.url), "utf8");
-  const pub = JSON.parse(await readFile(new URL("../../docs/version.json", import.meta.url), "utf8"));
-  assert.equal(app.match(/const VERSION = "([^"]+)"/)[1], pub.version);
+  const app = await readFile(new URL("../../app/src/lib/store.js", import.meta.url), "utf8");
+  const v = app.match(/const VERSION = "([^"]+)"/)[1];
+  for (const f of ["app/public/version.json", "docs/version.json"]) assert.equal(JSON.parse(await readFile(new URL("../../" + f, import.meta.url), "utf8")).version, v, f);
+  for (const f of ["app/public/sw.js", "docs/sw.js"]) assert.ok((await readFile(new URL("../../" + f, import.meta.url), "utf8")).includes(`"myskoda-${v}"`), f);
 });
 
 // ---------------------------------------------------------------- Škoda's official public API (API key)

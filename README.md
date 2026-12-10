@@ -4,10 +4,11 @@
 
 <p align="center"><b>mySkoda EV App (web version of MyŠkoda)</b><br>
 A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br>
-It works in any browser and can be installed on a phone's home screen.</p>
+It works in any browser and can be installed on a phone's home screen.<br>
+Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.7.1-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-3.0.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -21,13 +22,13 @@ It works in any browser and can be installed on a phone's home screen.</p>
 
 ## Features
 
-- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range with what the charger is doing (power, and when it reaches your limit). One-tap lock/unlock (with your S-PIN), climate and charging. Tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving; each opens its full screen. Also honk & flash and wake the car
+- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range in health colours with the charge limit marked, and what the charger is doing (power, and when it reaches your limit). A single check line flags anything open, unlocked, a warning light or service due, and opens the full car details. Switches for lock/unlock (with your S-PIN), climate and charging. Tiles for the next departure, the charging plan, this week's driving and where the car is parked; each opens its section. Also honk & flash and wake the car
 - **Climate**: start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
 - **Charging**, in four sections:
-  - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), battery care, reduced AC current, cable release
+  - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit)
   - *Timers*: departure timers that charge the battery and warm or cool the cabin by the time you leave (repeating or one-off), plus the minimum charge level
   - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours
-  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, and CSV export
+  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session, and CSV export
 - **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used)
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
@@ -57,7 +58,7 @@ Every value shows when the car last reported it, so you can tell fresh data from
                                                                                     └──▶  (extras) MyŠkoda app API
 ```
 
-Everything lives in this repository: the app in [`docs/`](docs) (served by GitHub Pages) and the bridge in [`worker/`](worker). Cloudflare runs the bridge and redeploys it automatically whenever `worker/` changes on GitHub.
+Everything lives in this repository: the app's source in [`app/`](app) (Ionic 8 + Vue 3, built with Vite into [`docs/`](docs), which GitHub Pages serves) and the bridge in [`worker/`](worker). Cloudflare runs the bridge and redeploys it automatically whenever `worker/` changes on GitHub.
 
 mySkoda uses Škoda's official **[MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs)**. The community [`myskoda`](https://github.com/skodaconnect/myskoda) library that earlier versions followed has reached [end of life](https://pypi.org/project/myskoda/), because Škoda is switching its app interface off for unofficial clients.
 
@@ -140,6 +141,17 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 - Commands go to the car through Škoda's cloud. A sleeping car can take a minute to respond. After a public-API command, the app checks the car again after 25 seconds and 2 minutes.
 - API keys expire. The dashboard warns you two weeks before; then create a new key in the MyŠkoda app and paste it in Settings.
 
+## Developing the app
+
+```sh
+cd app
+npm install
+npm run dev      # local preview
+npm run build    # builds into app/dist
+```
+
+`npm run release` builds and copies the result into `docs/`. `docs/version.json` is what the app checks to offer an update.
+
 ## Updating
 
 Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates the app whenever the repository changes. On your phone the app picks up the new version the next time it opens. See the [changelog](CHANGELOG.md) for what changed.
@@ -148,6 +160,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 
 - Škoda Auto's [MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs)
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda) (MIT, end of life): how the extras talk to the older app interface
+- [Ionic Framework](https://ionicframework.com) 8 and [Vue](https://vuejs.org) 3 (MIT)
 - Google Maps (keyless embed) for the parked position
 - [Geist](https://vercel.com/font) typeface (SIL Open Font License)
 

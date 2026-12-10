@@ -1,0 +1,182 @@
+<template>
+  <ion-page>
+    <AppHeader />
+    <ion-content>
+      <Refresher />
+      <div class="wrap" v-if="d">
+        <InstallHint />
+        <section class="hero" :class="[lvl, { charging }]">
+          <div class="hero-top">
+            <button class="pill" :class="cs.k" @click="toast(cs.why)">{{ cs.t }}</button>
+            <span class="muted small">{{ S.offline ? "Offline · " : "" }}{{ updated ? "Updated " + whenT(updated) : "" }}</span>
+          </div>
+          <div class="hero-img">
+            <img v-if="d.vehicle?.render && !imgFailed" :src="d.vehicle.render" alt="" @error="imgFailed = true" />
+            <ion-icon v-else :icon="carSportOutline" />
+          </div>
+          <div class="hero-nums">
+            <div class="pct">{{ num(pct) }}<small>%</small></div>
+            <div class="rng"><b>{{ num(range) }}</b><span>km {{ ev ? "range" : "" }}</span></div>
+          </div>
+          <div class="batt" role="img" :aria-label="`Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ''}`">
+            <i :style="{ width: Math.max(2, Math.min(100, pct || 0)) + '%' }"></i>
+            <em v-if="target && target < 100" :style="{ left: target + '%' }" title="Charge limit"></em>
+          </div>
+          <div class="hero-sub">{{ heroSub }}</div>
+        </section>
+
+        <p v-if="notice" class="notice">{{ notice.text }}<template v-if="notice.settings"> <button class="linkish" @click="openModal('settings')">Settings</button>.</template></p>
+
+        <button class="checks" :class="{ attn: attention }" @click="openModal('details')" aria-label="Car details">
+          <span class="checks-h">
+            <ion-icon :icon="attention ? warningOutline : checkmarkCircle" />
+            {{ attention ? `${attention} thing${attention > 1 ? "s" : ""} to check` : "All good" }}
+            <span class="more">Details<ion-icon :icon="chevronForward" /></span>
+          </span>
+          <span class="chips">
+            <span v-for="c in checks.filter((c) => !c.quiet || attention)" :key="c.t" class="chip" :class="c.k === 'ok' ? '' : c.k === 'info' ? 'off' : c.k">{{ c.t }}</span>
+          </span>
+        </button>
+
+        <div v-if="ctls.length || extraBtns" class="ctl">
+          <ion-list class="inset" lines="full">
+            <ion-item v-for="c in ctls" :key="c.name">
+              <span class="ctl-badge" :class="c.tone" slot="start"><ion-icon :icon="c.icon" /></span>
+              <ion-label><span class="ctl-title">{{ c.label }}</span><span class="sub">{{ busy(c.group) ? (busy(c.group) === "sending" ? "Sending…" : "Waiting for the car…") : c.sub }}</span></ion-label>
+              <Toggle slot="end" :on="c.on" :group="c.group" :label="c.label" :disabled="c.disabled" @change="c.change" />
+            </ion-item>
+          </ion-list>
+          <div v-if="extraBtns" class="ctl-extra">
+            <template v-if="has('HONK_AND_FLASH')">
+              <ion-button class="btn soft" @click="act('honk_flash', {}, 'Honk & flash')" :disabled="!!busy('honk_flash')"><ion-icon slot="start" :icon="megaphoneOutline" />Honk</ion-button>
+              <ion-button class="btn soft" @click="act('flash', {}, 'Flash')" :disabled="!!busy('flash')"><ion-icon slot="start" :icon="bulbOutline" />Flash</ion-button>
+            </template>
+            <ion-button v-if="X()" class="btn soft" @click="act('wakeup', {}, 'Wake car')" :disabled="!!busy('wakeup')"><ion-icon slot="start" :icon="alarmOutline" />Wake</ion-button>
+          </div>
+        </div>
+
+        <div class="widgets">
+          <button v-for="(w, i) in widgets" :key="w.l" class="widget" :class="{ wide: w.wide }" @click="w.go()">
+            <span class="w-ic"><ion-icon :icon="w.icon" /></span>
+            <span class="w-l">{{ w.l }}</span><b class="w-v">{{ w.v }}</b><span class="w-s">{{ w.s || " " }}</span>
+          </button>
+        </div>
+      </div>
+      <div class="wrap" v-else><div class="skeleton" style="height:340px"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </ion-content>
+  </ion-page>
+</template>
+
+<script setup>
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
+import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
+import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline } from "ionicons/icons";
+import AppHeader from "../components/AppHeader.vue";
+import Refresher from "../components/Refresher.vue";
+import InstallHint from "../components/InstallHint.vue";
+import Toggle from "../components/Toggle.vue";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek } from "../lib/store.js";
+import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
+
+const router = useRouter();
+const imgFailed = ref(false);
+const d = computed(() => S.data);
+const whenT = (iso) => (S.tick, when(iso));
+const st = computed(() => d.value?.status || {});
+const ch = computed(() => d.value?.charging || {});
+const cl = computed(() => d.value?.climate || null);
+const m = computed(() => d.value?.maintenance || {});
+const h = computed(() => d.value?.health || {});
+const ev = computed(() => d.value?.range?.primary?.socPct != null || ch.value.socPct != null);
+const pct = computed(() => (ev.value ? ch.value.socPct ?? d.value?.range?.primary?.socPct : d.value?.range?.primary?.fuelPct));
+const range = computed(() => d.value?.range?.totalKm ?? ch.value.rangeKm ?? d.value?.range?.primary?.km);
+const mileage = computed(() => d.value?.odometer?.km ?? h.value.mileageKm ?? m.value.mileageKm);
+const charging = computed(() => ch.value.state === "CHARGING");
+const plugged = computed(() => cl.value?.plug === "CONNECTED" || ch.value.plug === "CONNECTED" || ["READY_FOR_CHARGING", "CONSERVING", "CHARGING"].includes(ch.value.state));
+const climateOn = computed(() => !!(cl.value?.state && !["OFF", "INVALID"].includes(cl.value.state)));
+const target = computed(() => ch.value.targetPct ?? null);
+const lvl = computed(() => (pct.value == null ? "" : pct.value >= 50 ? "lv-ok" : pct.value >= 20 ? "lv-mid" : "lv-low"));
+const cs = computed(() => carStatus(d.value));
+const updated = computed(() => st.value.updated || d.value?.range?.updated || ch.value.updated);
+const notice = computed(() => keyNotice());
+const temp = computed(() => (S.temp ?? cl.value?.targetC ?? 21).toFixed(1));
+
+const heroSub = computed(() => {
+  const c = ch.value;
+  const parts = charging.value
+    ? [c.powerKw ? `${num(c.powerKw, 1)} kW` : null, c.fullAt ? `${num(target.value)}% at ${hhmmOf(c.fullAt)}` : c.minutesToFull != null ? `${num(target.value)}% in ${minutes(c.minutesToFull)}` : null, c.rateKmh ? `+${num(c.rateKmh)} km/h` : null]
+    : [target.value ? `Limit ${target.value}%` : null, ev.value && plugged.value ? "Plugged in" : ev.value ? "Not plugged in" : null];
+  return parts.filter(Boolean).join(" · ");
+});
+
+const checks = computed(() => {
+  const s = st.value, out = [];
+  const parts = [["doors", "doors"], ["windows", "windows"], ["trunk", "boot"], ["bonnet", "bonnet"], ["sunroof", "sunroof"]];
+  const open = parts.filter(([k]) => s[k] === "OPEN").map(([, l]) => l);
+  const warnings = (h.value.warnings || []).filter((w) => w.defects);
+  const svcDue = m.value.inspectionDays != null ? `${num(m.value.inspectionDays)} days` : m.value.inspectionKm != null ? `${num(m.value.inspectionKm)} km` : null;
+  if (s.locked != null) out.push({ k: s.locked ? "ok" : "warn", t: s.locked ? "Locked" : "Unlocked" });
+  if (s.doors || open.length) out.push({ k: open.length ? "warn" : "ok", t: open.length ? `${open.join(", ")} open`.replace(/^\w/, (c) => c.toUpperCase()) : "All closed" });
+  if (s.lights === "ON") out.push({ k: "warn", t: "Lights on" });
+  if (ev.value && d.value?.charging) out.push({ k: "ok", t: plugged.value ? "Plugged in" : "Unplugged", quiet: !plugged.value });
+  if (warnings.length) out.push({ k: "bad", t: `${warnings.length} warning light${warnings.length > 1 ? "s" : ""}` });
+  if ((m.value.inspectionDays != null && m.value.inspectionDays <= 30) || (m.value.inspectionKm != null && m.value.inspectionKm <= 1000)) out.push({ k: "warn", t: "Service due " + svcDue });
+  if (d.value?.connection?.softwareUpdate && /AVAILABLE|DOWNLOAD|INSTALL|READY/i.test(d.value.connection.softwareUpdate)) out.push({ k: "warn", t: "Software update" });
+  if (cl.value?.outsideC != null) out.push({ k: "info", t: `${num(cl.value.outsideC, 0)} °C outside` });
+  return out;
+});
+const attention = computed(() => checks.value.filter((c) => c.k === "warn" || c.k === "bad").length);
+
+// controls as switches, like the official app: on = locked / running / charging
+const ctls = computed(() => {
+  const out = [], s = st.value, c = ch.value;
+  if (has("ACCESS") && s.locked != null) out.push({ name: "lock", group: "lock", icon: s.locked ? lockClosed : lockOpen, tone: s.locked ? "safe" : "warn",
+    label: s.locked ? "Locked" : "Unlocked", sub: s.locked ? "Doors and boot locked" : "Use the switch to lock", on: s.locked,
+    change: (on) => act(on ? "lock" : "unlock", {}, on ? "Lock" : "Unlock") });
+  if (cl.value) out.push({ name: "climate", group: "climate", icon: snowOutline, tone: climateOn.value ? "on" : "",
+    label: climateOn.value ? nice(cl.value.state) : "Climate",
+    sub: climateOn.value ? (cl.value.readyAt ? `Ready ${hhmmOf(cl.value.readyAt)}` : "Running") : `Target ${temp.value} °C${cl.value.outsideC != null ? ` · ${num(cl.value.outsideC, 0)} °C outside` : ""}`,
+    on: climateOn.value, change: (on) => act(on ? "ac_start" : "ac_stop", on ? { temperature: Number(temp.value) } : {}, on ? `Climate at ${temp.value} °C` : "Stop climate") });
+  if (d.value?.charging) out.push({ name: "charging", group: "charging", icon: flashOutline, tone: charging.value ? "on" : "",
+    label: charging.value ? "Charging" : "Charging off", sub: plugged.value ? (charging.value ? `${num(c.powerKw, 1)} kW` : "Plugged in") : "Not plugged in",
+    on: charging.value, disabled: !plugged.value && !charging.value, change: (on) => act(on ? "charge_start" : "charge_stop", {}, on ? "Start charging" : "Stop charging") });
+  return out;
+});
+const extraBtns = computed(() => has("HONK_AND_FLASH") || X());
+
+// widgets: equal tiles that open their section; an odd one out ("Parked") spans the row
+const widgets = computed(() => {
+  const out = [], c = ch.value, pos = d.value?.position;
+  const dep = S.plans?.departure;
+  const next = dep?.timers?.find((t) => t.id === dep.firstTimerId && t.enabled) || dep?.timers?.find((t) => t.enabled);
+  if (next) out.push({ icon: timeOutline, l: "Next departure", v: next.time, s: daysText(next) + (next.targetSoc ? ` · ${next.targetSoc}%` : ""), go: () => router.push("/charging/timers") });
+  const prof = d.value?.profiles || S.plans?.profiles;
+  const cur = prof?.profiles?.find((x) => x.id === prof.currentId) || null;
+  const win = cur?.times?.find((t) => t.enabled);
+  if (ev.value && d.value?.charging) out.push({ icon: flashOutline, l: "Charging plan",
+    v: prof?.nextChargingTime && !charging.value ? `From ${prof.nextChargingTime}` : `Limit ${num(cur?.targetSoc ?? c.targetPct)}%`,
+    s: cur ? `${cur.name} · ${win ? `${win.start}–${win.end}` : "any time"}` : c.mode ? MODE_LABEL[c.mode] || nice(c.mode) : "", go: () => router.push("/charging/locations") });
+  if (X()) {
+    const wk = S.week && !S.week.failed ? weekDistance(S.week) : null;
+    out.push({ icon: analyticsOutline, l: "This week", v: wk ? (wk.km == null ? "–" : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
+      s: S.week && !S.week.failed ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : null].filter(Boolean).join(" · ") : "",
+      go: () => router.push("/trips") });
+  } else {
+    const ow = odoWeek();
+    out.push({ icon: speedometerOutline, l: "Odometer", v: mileage.value != null ? `${num(mileage.value)} km` : "–", s: ow && ow.km ? `${num(ow.km)} km this week` : "Total distance", go: () => openModal("details") });
+  }
+  out.push({ icon: locationOutline, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
+    v: pos?.address ? pos.address.split(",")[0] : pos?.lat != null ? "On the map" : "–",
+    s: pos?.address?.includes(",") ? pos.address.split(",").slice(1).join(",").trim() : pos ? "" : "No position while driving", go: () => router.push("/location") });
+  return out;
+});
+</script>
+
+<style scoped>
+.ctl { border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+.ctl ion-list.inset { box-shadow: none; border-radius: 0; }
+.ctl ion-list.inset:only-child { border-radius: var(--r); }
+.ctl-extra { border-top: 1px solid var(--line); }
+</style>

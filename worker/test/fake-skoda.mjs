@@ -1,0 +1,94 @@
+// A fake Škoda (identity.vwgroup.io sign-in + MyŠkoda API) for tests. Replaces global fetch.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+export const VIN = "TMBJB9NY0RF000001";
+export const b64u = (s) => Buffer.from(s).toString("base64url");
+export const jwt = (exp) => `${b64u('{"alg":"none"}')}.${b64u(JSON.stringify({ exp }))}.sig`;
+export const now = () => Math.floor(Date.now() / 1000);
+export const state = { refreshCount: 0, lastBody: {}, calls: [] };
+let challenge = null;
+
+function idk(hmac, relay, csrf) {
+  return `<html><script>\nwindow._IDK = {\n  templateModel: {"hmac":"${hmac}","relayState":"${relay}","emailPasswordForm":{}},\n  csrf_token: '${csrf}',\n  currentLocale: 'en'\n}\n</script></html>`;
+}
+const redirect = (loc, cookie) => new Response(null, { status: 302, headers: { location: loc, ...(cookie ? { "set-cookie": cookie } : {}) } });
+const ok = (o) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(typeof input === "string" ? input : input.url);
+  const method = (init.method || "GET").toUpperCase();
+  const headers = new Headers(init.headers || {});
+  const body = init.body ? String(init.body) : "";
+  state.calls.push(`${method} ${url.host}${url.pathname}`);
+  const cookie = headers.get("cookie") || "";
+  if (url.host === "identity.vwgroup.io") {
+    const p = url.pathname;
+    if (p === "/oidc/v1/authorize") {
+      challenge = url.searchParams.get("code_challenge");
+      assert.equal(url.searchParams.get("code_challenge_method"), "s256");
+      return redirect("/signin-service/v1/CID/login/identifier?relayState=R0", "SESSION=s1; Path=/; Secure; HttpOnly");
+    }
+    if (p.endsWith("/login/identifier") && method === "GET") { assert.match(cookie, /SESSION=s1/); return new Response(idk("H1", "R1", "C1")); }
+    if (p.endsWith("/login/identifier") && method === "POST") {
+      const f = new URLSearchParams(body);
+      assert.equal(f.get("_csrf"), "C1"); assert.equal(f.get("hmac"), "H1"); assert.equal(f.get("relayState"), "R1");
+      assert.match(cookie, /SESSION=s1/);
+      return redirect("https://identity.vwgroup.io/signin-service/v1/CID/login/authenticate?relayState=R1&email=x", "STEP=2; Path=/");
+    }
+    if (p.endsWith("/login/authenticate") && method === "GET") { assert.match(cookie, /STEP=2/); return new Response(idk("H2", "R2", "C2")); }
+    if (p.endsWith("/login/authenticate") && method === "POST") {
+      const f = new URLSearchParams(body);
+      assert.equal(f.get("_csrf"), "C2"); assert.equal(f.get("hmac"), "H2");
+      if (f.get("password") === "terms") return redirect("https://identity.vwgroup.io/signin-service/v1/CID/terms-and-conditions?x=1");
+      if (f.get("password") !== "pw") return redirect("https://identity.vwgroup.io/signin-service/v1/CID/login/authenticate?relayState=R2&error=login.errors.password_invalid");
+      return redirect("https://identity.vwgroup.io/oidc/v1/oauth/sso?clientId=CID", "SSO=1; Domain=.vwgroup.io; Path=/");
+    }
+    if (p === "/oidc/v1/oauth/sso") { assert.match(cookie, /SSO=1/); return redirect("/oidc/v1/oauth/client/callback?x=1"); }
+    if (p === "/oidc/v1/oauth/client/callback") return redirect("myskoda://redirect/login/?code=CODE123&state=s");
+  }
+  if (url.host === "mysmob.api.connect.skoda-auto.cz") {
+    const p = url.pathname.replace(/^\/api/, "");
+    if (p === "/v1/authentication/exchange-authorization-code") {
+      const b = JSON.parse(body);
+      assert.equal(b.code, "CODE123"); assert.equal(b.redirectUri, "myskoda://redirect/login/");
+      assert.equal(createHash("sha256").update(b.verifier).digest("base64url"), challenge, "PKCE verifier matches challenge");
+      return ok({ accessToken: jwt(now() + 3600), refreshToken: jwt(now() + 86400 * 30) + "R1", idToken: "x" });
+    }
+    if (p === "/v1/authentication/refresh-token") {
+      state.refreshCount++;
+      return ok({ accessToken: jwt(now() + 3600) + "new", refreshToken: jwt(now() + 86400 * 30) + "R2", idToken: "x" });
+    }
+    const auth = headers.get("authorization") || "";
+    if (auth.includes("REVOKED")) return new Response("", { status: 401 });
+    assert.match(auth, /^Bearer ey/);
+    if (method !== "GET") { state.lastBody[p] = body ? JSON.parse(body) : null; return new Response("", { status: 202 }); }
+    const ts = "2026-12-10T10:00:00Z";
+    const routes = {
+      "/v2/garage": { vehicles: [{ vin: VIN, name: "Elroq", title: "Škoda Elroq" }] },
+      [`/v2/garage/vehicles/${VIN}`]: { vin: VIN, name: "My Elroq", licensePlate: "ΙΚΧ-1234", softwareVersion: "4.1",
+        specification: { title: "Škoda Elroq 85", model: "Elroq", modelYear: "2025", engine: { type: "iV" } },
+        renders: [{ url: "https://x/front.png", viewPoint: "EXTERIOR_FRONT" }, { url: "https://x/side.png", viewPoint: "EXTERIOR_SIDE" }],
+        capabilities: { capabilities: ["CHARGING", "CHARGING_MEB", "AIR_CONDITIONING", "PARKING_POSITION", "DEPARTURE_TIMERS", "CHARGING_PROFILES", "ACCESS"].map((id) => ({ id })) } },
+      [`/v2/vehicle-status/${VIN}`]: { carCapturedTimestamp: ts, overall: { doors: "CLOSED", doorsLocked: "YES", locked: "YES", windows: "CLOSED", lights: "OFF", reliableLockStatus: "LOCKED" }, detail: { bonnet: "CLOSED", trunk: "CLOSED", sunroof: "UNSUPPORTED" } },
+      [`/v2/vehicle-status/${VIN}/driving-range`]: { carCapturedTimestamp: ts, carType: "electric", totalRangeInKm: 300, primaryEngineRange: { engineType: "electric", currentSoCInPercent: 66, remainingRangeInKm: 300 } },
+      [`/v1/vehicle-health-report/warning-lights/${VIN}`]: { mileageInKm: 1500, warningLights: [{ category: "ENGINE", defects: [] }] },
+      [`/v3/vehicle-maintenance/vehicles/${VIN}`]: { maintenanceReport: { mileageInKm: 1500, inspectionDueInDays: 700, inspectionDueInKm: 28500 } },
+      [`/v1/charging/${VIN}`]: { carCapturedTimestamp: ts, isVehicleInSavedLocation: true, errors: [], status: { state: "CHARGING", chargePowerInKw: 10.5, chargeType: "AC", remainingTimeToFullyChargedInMinutes: 90, battery: { stateOfChargeInPercent: 66, remainingCruisingRangeInMeters: 300400 } }, settings: { targetStateOfChargeInPercent: 80, maxChargeCurrentAc: "MAXIMUM", chargingCareMode: "ACTIVATED", autoUnlockPlugWhenCharged: "OFF" } },
+      [`/v2/air-conditioning/${VIN}`]: { carCapturedTimestamp: ts, state: "OFF", targetTemperature: { temperatureValue: 21, unitInCar: "CELSIUS" }, outsideTemperature: { temperatureValue: 9 }, windowHeatingState: { front: "OFF", rear: "OFF" }, chargerConnectionState: "CONNECTED", campingMode: { enabled: false }, timers: [], errors: [] },
+      [`/v3/maps/positions/vehicles/${VIN}/parking`]: { carCapturedTimestamp: ts, parkingPosition: { gpsCoordinates: { latitude: 37.98, longitude: 23.72 }, formattedAddress: "Syntagma, Athens" } },
+      [`/v1/maps/positions`]: { positions: [{ type: "VEHICLE", gpsCoordinates: { latitude: 37.98, longitude: 23.72 } }], errors: [] },
+      [`/v1/trip-statistics/${VIN}`]: { vehicleType: "ELECTRIC", overallMileageInKm: 120, overallTravelTimeInMin: 150, overallAverageElectricConsumption: 15.1, detailedStatistics: [{ date: "2026-12-09", mileageInKm: 40, travelTimeInMin: 50, tripIds: [1, 2] }] },
+      [`/v1/charging/${VIN}/history`]: { periods: [{ totalChargedInKWh: 50, sessions: [{ startAt: "2026-11-20T20:00:00Z", chargedInKWh: 30.5, durationInMinutes: 200, currentType: "AC" }, { startAt: "2026-12-02T12:00:00Z", chargedInKWh: 40, durationInMinutes: 30, currentType: "DC" }] }] },
+      [`/v1/vehicle-automatization/${VIN}/departure/timers`]: { firstOccurringTimerId: 1, minimumBatteryStateOfChargeInPercent: 20, targetTemperature: { celsius: 21 },
+        timers: [{ id: 1, enabled: true, time: "07:30", type: "RECURRING", recurringOn: ["MONDAY"], charging: true, climatisation: true, targetBatteryStateOfChargeInPercent: 80, preferredChargingTimes: [] }, { id: 2, enabled: false, time: "09:00", type: "ONE_OFF", oneOffDay: "SATURDAY" }] },
+      [`/v1/charging/${VIN}/profiles`]: { currentVehiclePositionProfile: { id: 1, name: "Home", nextChargingTime: "23:00:00" },
+        chargingProfiles: [{ id: 1, name: "Home", location: { latitude: 1, longitude: 2 }, timers: [], settings: { maxChargingCurrent: "MAXIMUM", targetStateOfChargeInPercent: 80, autoUnlockPlugWhenCharged: "OFF", minBatteryStateOfCharge: { minimumBatteryStateOfChargeInPercent: 20 } },
+          preferredChargingTimes: [{ id: 1, enabled: true, startTime: "23:00", endTime: "07:00" }, { id: 2, enabled: false, startTime: "13:00", endTime: "15:00" }] }] },
+    };
+    if (routes[p]) return ok(routes[p]);
+    return new Response("not found " + p, { status: 404 });
+  }
+  throw new Error("unexpected fetch " + url);
+};
+

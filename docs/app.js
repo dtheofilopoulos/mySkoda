@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.2.0";
+  const VERSION = "1.3.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -11,10 +11,10 @@
   // ------------------------------------------------------------------ settings
   const DEFAULT_BRIDGE = (window.MYSKODA_BRIDGE || "").replace(/\/+$/, "") || (onPages ? "" : location.origin);
   const settings = Object.assign(
-    { url: "", session: "", refresh: "", email: "", demo: false, vin: "" },
+    { url: "", access: "", refresh: "", email: "", demo: false, vin: "" },
     safeJson(localStorage.getItem(KEY))
   );
-  delete settings.token;
+  delete settings.token; delete settings.session;
   const bridgeUrl = () => (settings.url || DEFAULT_BRIDGE).replace(/\/+$/, "");
   function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
   function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
@@ -28,16 +28,16 @@
       try {
         res = await fetch(this.url + path, {
           ...opts,
-          headers: { Authorization: "Bearer " + settings.session, "X-Refresh-Token": settings.refresh,
+          headers: { Authorization: "Bearer " + settings.access, "X-Refresh-Token": settings.refresh,
             "Content-Type": "application/json", ...(opts.headers || {}) },
         });
       } catch (e) {
         throw new Error("Can't reach the bridge at " + this.url);
       } finally { clearTimeout(slow); }
-      const rt = res.headers.get("X-Refresh-Token"), sid = res.headers.get("X-Session");
+      const at = res.headers.get("X-Access-Token"), rt = res.headers.get("X-Refresh-Token");
+      if (at) settings.access = at;
       if (rt) settings.refresh = rt;
-      if (sid) settings.session = sid;
-      if (rt || sid) save();
+      if (at || rt) save();
       const body = await res.json().catch(() => ({}));
       if (res.status === 401 && body.signIn) { signedOut(body.error); throw Object.assign(new Error(body.error), { status: 401, handled: true }); }
       if (!res.ok) throw Object.assign(new Error(body.error || "HTTP " + res.status), { status: res.status });
@@ -45,7 +45,7 @@
     }
     async login(email, password) {
       const r = await this.req("/api/login", { method: "POST", body: JSON.stringify({ email, password }) });
-      settings.session = r.session; settings.refresh = r.refreshToken || ""; settings.email = email; save();
+      settings.access = r.accessToken || ""; settings.refresh = r.refreshToken || ""; settings.email = email; save();
       return r;
     }
     logout() { return this.req("/api/logout", { method: "POST" }).catch(() => {}); }
@@ -58,9 +58,9 @@
     action(vin, name, body) { return this.req(`/api/vehicles/${vin}/actions/${name}`, { method: "POST", body: JSON.stringify(body || {}) }); }
   }
   let api = null;
-  function makeApi() { api = settings.demo ? window.DemoApi : (bridgeUrl() && settings.session ? new BridgeApi(bridgeUrl()) : null); }
+  function makeApi() { api = settings.demo ? window.DemoApi : (bridgeUrl() && settings.refresh ? new BridgeApi(bridgeUrl()) : null); }
   function signedOut(msg) {
-    settings.session = ""; settings.refresh = ""; save();
+    settings.access = ""; settings.refresh = ""; save();
     S.vehicles = []; S.data = null; S.plans = null; S.history = null; S.trips = null;
     api = null;
     if (sheet.open) sheet.close();

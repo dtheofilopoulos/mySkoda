@@ -7,10 +7,10 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.2.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.3.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
-<img alt="Python" src="https://img.shields.io/badge/bridge-Python%203.13-1a2d5c">
-<img alt="Docker" src="https://img.shields.io/badge/bridge%20runs%20on-Koyeb%20(free)-1a2d5c">
+<img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
+<img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
 </p>
 
 <p align="center"><img alt="Works with Škoda Connect" src="https://img.shields.io/badge/works%20with-%C5%A0koda%20Connect-34d6a0"></p>
@@ -45,62 +45,47 @@ Every value shows when the car last reported it, so you can tell fresh data from
 ## How it works
 
 ```
- iPhone (web app from GitHub Pages)  ──HTTPS──▶  mySkoda bridge (Koyeb, free)  ──▶  MyŠkoda cloud  ──▶  car
+ iPhone (app from GitHub Pages)  ──HTTPS──▶  mySkoda bridge (Cloudflare Worker, free)  ──▶  MyŠkoda cloud  ──▶  car
 ```
 
-You open <https://dtheofilopoulos.github.io/mySkoda/> and **sign in with your Škoda ID**, the same email and password as the MyŠkoda app. Nothing else to set up.
+Everything lives in this repository: the app in [`docs/`](docs) (served by GitHub Pages) and the bridge in [`worker/`](worker). Cloudflare runs the bridge and redeploys it automatically whenever `worker/` changes on GitHub.
 
-Škoda's servers don't accept calls straight from a web page (browsers block them), so a small **bridge** passes the app's requests on to Škoda. It uses the community [`myskoda`](https://github.com/skodaconnect/myskoda) library, the same one behind the Home Assistant MySkoda integration.
+You open <https://dtheofilopoulos.github.io/mySkoda/> and **sign in with your Škoda ID**, the same email and password as the MyŠkoda app.
+
+Škoda's servers don't accept calls straight from a web page (browsers block them), so a tiny **bridge** passes the app's requests on. It signs in to Škoda the same way the MyŠkoda app does, following the community [`myskoda`](https://github.com/skodaconnect/myskoda) library, which is also behind the Home Assistant MySkoda integration.
 
 - **Your password is never stored.** It goes through the bridge to Škoda once, when you sign in.
-- **Your iPhone keeps a sign-in key** from Škoda, just like the official app. The bridge holds sessions in memory only, so if it restarts, the app quietly signs back in with that key. **Sign out** in Settings removes it.
+- **Your iPhone keeps Škoda's sign-in keys**, just like the official app. The bridge itself stores nothing at all; when a key is about to expire, it fetches a fresh one and hands it back to the app. **Sign out** in Settings removes them.
 - **Your S-PIN is never stored.** You type it each time you lock or unlock.
-- The bridge keeps car data for 60 seconds, and the app refreshes every 5 minutes while open, so it is gentle on Škoda's servers and on the car's 12 V battery.
+- The app refreshes every 5 minutes while open, so it is gentle on Škoda's servers and on the car's 12 V battery.
 
-## Setup
+## Setup (one time)
 
-The bridge has to run somewhere once. It needs **no settings and no secrets**.
+1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com) (free).
+2. **Workers & Pages → Create → Import a repository**, then connect GitHub and pick **mySkoda**.
+3. **Root directory:** `worker`. Leave the build command empty; the deploy command is `npx wrangler deploy`.
+4. Deploy. The bridge gets an address like `https://myskoda.<you>.workers.dev`, and opening it shows `"ok": true`.
+5. Put that address in [`docs/config.js`](docs/config.js) (`window.MYSKODA_BRIDGE = "https://…"`).
 
-### 1. Deploy the bridge on Koyeb (free)
+Then, on the iPhone: open the app in **Safari**, sign in, and tap **Share → Add to Home Screen**.
 
-1. Sign up at [koyeb.com](https://www.koyeb.com) with your GitHub account.
-2. **Create Web Service → GitHub**, then pick the `mySkoda` repository and branch `main`.
-3. **Builder:** Dockerfile. **Instance:** Free. **Region:** Frankfurt.
-4. **Environment variable:** `PORT` = `8765`. **Exposed port:** `8765`, HTTP. **Health check:** HTTP on path `/api/ping`.
-5. Deploy. After a minute or two the service has an address like `https://myskoda-<you>.koyeb.app`. Opening `…/api/ping` shows `"ok": true`.
-6. Put that address in [`docs/config.js`](docs/config.js) (`window.MYSKODA_BRIDGE = "https://…"`), so the app uses it without asking.
-
-Koyeb redeploys by itself whenever this repository changes. The free instance sleeps after an hour without use and wakes in a few seconds; while it wakes, the app shows "Waking up the bridge…".
-
-### 2. Use it on your iPhone
-
-1. Open <https://dtheofilopoulos.github.io/mySkoda/> in **Safari**.
-2. Sign in with your Škoda ID.
-3. Tap **Share → Add to Home Screen**. From then on it opens full screen like a native app.
-
-### Other ways to run the bridge
-
-It's a standard Docker image, so it also runs on a Synology NAS, a Raspberry Pi (64-bit OS) or any server: `docker compose up -d --build`. The GitHub Pages app can only reach a bridge over **HTTPS**, so put a home bridge behind a reverse proxy with a certificate. A home bridge also serves the app itself at `http://<address>:8765`. A different bridge address can be entered in the app under **Advanced**.
-
-Without Docker, the bridge needs Python 3.13 or newer: `pip install -r server/requirements.txt`, then `python server/bridge.py`.
+The bridge never sleeps and needs no settings or secrets. To test it locally against a simulated Škoda, run `node worker/test/run.mjs`.
 
 ## Bridge API
 
-`POST /api/login` with `{email, password}` returns `{session, refreshToken, vehicles}`. Every other endpoint (except `/api/ping`) needs the headers `Authorization: Bearer <session>` and `X-Refresh-Token: <refreshToken>`. If the bridge has restarted, it rebuilds the session from the refresh token. When Škoda issues a new refresh token, the response carries it in an `X-Refresh-Token` header.
+`POST /api/login` with `{email, password}` returns `{accessToken, refreshToken, vehicles}`. Every other endpoint (except `/api/ping`) needs the headers `Authorization: Bearer <accessToken>` and `X-Refresh-Token: <refreshToken>`. When the bridge renews them, the response carries the new pair in `X-Access-Token` and `X-Refresh-Token`.
 
 | Method | Path | |
 |---|---|---|
 | GET | `/api/ping` | Version |
 | POST | `/api/login` | Sign in with Škoda ID email and password |
-| POST | `/api/logout` | Forget this session on the bridge |
 | GET | `/api/vehicles` | Cars on the account |
-| GET | `/api/vehicles/{vin}` | Everything at once: status, range, charging, climate, position, maintenance, health. Add `?refresh=1` to skip the cache |
+| GET | `/api/vehicles/{vin}` | Everything at once: status, range, charging, climate, position, maintenance, health |
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics |
-| GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (cached 10 minutes) |
+| GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals |
 | GET | `/api/vehicles/{vin}/plans` | Departure timers and charging locations |
 | POST | `/api/vehicles/{vin}/actions/{action}` | `lock`/`unlock` `{spin}`, `honk_flash`, `flash`, `wakeup`, `ac_start`/`target_temperature` `{temperature}`, `ac_stop`, `window_heating_start`/`_stop`, `ventilation_start`/`_stop`, `aux_heating_start` `{spin}`/`_stop`, `charge_start`/`_stop`, `charge_limit` `{limit}`, `battery_care`/`reduced_current`/`auto_unlock_plug` `{enabled}`, `camping_start` `{temperature}`/`camping_stop`, `departure_timer` `{id, enabled, time, type, days, oneOffDay, charging, climatisation, targetSoc}`, `charging_profile` `{id, targetSoc, minSoc, maxCurrent, autoUnlock, times}` |
 
-Ten failed sign-ins or expired sessions from one address within 5 minutes lock that address out for 5 minutes.
 
 ## Good to know
 
@@ -110,7 +95,7 @@ Ten failed sign-ins or expired sessions from one address within 5 minutes lock t
 
 ## Updating
 
-Nothing needs doing: Koyeb redeploys the bridge and GitHub Pages updates the app whenever the repository changes. On your phone the app picks up the new version the next time it opens. See the [changelog](CHANGELOG.md) for what changed.
+Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates the app whenever the repository changes. On your phone the app picks up the new version the next time it opens. See the [changelog](CHANGELOG.md) for what changed.
 
 ## Credits
 

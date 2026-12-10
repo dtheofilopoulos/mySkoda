@@ -1,0 +1,126 @@
+// Runs the Worker against a fake Škoda (identity + API) to check the sign-in flow, token
+// refresh, data shapes and commands. `node test/run.mjs`
+import worker from "../src/index.js";
+import assert from "node:assert/strict";
+import { VIN, jwt, now, state } from "./fake-skoda.mjs";
+
+const ORIGIN = "https://dtheofilopoulos.github.io";
+async function call(method, path, { body, access, refresh } = {}) {
+  const headers = { Origin: ORIGIN, "Content-Type": "application/json" };
+  if (access) headers.Authorization = "Bearer " + access;
+  if (refresh) headers["X-Refresh-Token"] = refresh;
+  const res = await worker.fetch(new Request("https://myskoda.example.workers.dev" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), {});
+  return { status: res.status, headers: res.headers, data: await res.json().catch(() => null) };
+}
+
+let pass = 0;
+async function t(name, fn) { await fn(); pass++; console.log("✓", name); }
+
+await t("ping + CORS", async () => {
+  const r = await call("GET", "/api/ping");
+  assert.equal(r.data.ok, true);
+  assert.equal(r.headers.get("access-control-allow-origin"), ORIGIN);
+});
+await t("wrong password", async () => {
+  const r = await call("POST", "/api/login", { body: { email: "me@x.gr", password: "nope" } });
+  assert.equal(r.status, 401); assert.equal(r.data.signIn, true); assert.equal(r.data.error, "Wrong email or password.");
+});
+await t("terms not accepted", async () => {
+  const r = await call("POST", "/api/login", { body: { email: "me@x.gr", password: "terms" } });
+  assert.equal(r.status, 401); assert.match(r.data.error, /accept new terms/);
+});
+let tokens;
+await t("sign in (cookies, redirects, PKCE, code exchange) + vehicles", async () => {
+  const r = await call("POST", "/api/login", { body: { email: "me@x.gr", password: "pw" } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(r.data.accessToken && r.data.refreshToken);
+  assert.equal(r.data.vehicles[0].vin, VIN); assert.equal(r.data.vehicles[0].render, "https://x/side.png");
+  tokens = r.data;
+});
+await t("overview with valid token: all parts, no refresh", async () => {
+  state.refreshCount = 0;
+  const r = await call("GET", `/api/vehicles/${VIN}`, { access: tokens.accessToken, refresh: tokens.refreshToken });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const d = r.data;
+  assert.deepEqual(d.errors, {});
+  assert.equal(d.status.locked, true); assert.equal(d.range.totalKm, 300); assert.equal(d.charging.rangeKm, 300);
+  assert.equal(d.charging.state, "CHARGING"); assert.equal(d.climate.targetC, 21); assert.equal(d.position.address, "Syntagma, Athens");
+  assert.equal(d.maintenance.inspectionDays, 700); assert.equal(d.health.mileageKm, 1500);
+  assert.equal(state.refreshCount, 0); assert.equal(r.headers.get("x-access-token"), null);
+});
+await t("expired access token is refreshed and returned", async () => {
+  const r = await call("GET", `/api/vehicles/${VIN}`, { access: jwt(now() - 10), refresh: tokens.refreshToken });
+  assert.equal(r.status, 200); assert.equal(state.refreshCount, 1);
+  assert.match(r.headers.get("x-access-token"), /new$/); assert.match(r.headers.get("x-refresh-token"), /R2$/);
+  assert.match(r.headers.get("access-control-expose-headers"), /X-Refresh-Token/);
+});
+await t("bridge restart needs no state: refresh token alone works", async () => {
+  const r = await call("GET", "/api/vehicles", { refresh: tokens.refreshToken });
+  assert.equal(r.status, 200); assert.equal(r.data[0].name, "My Elroq");
+});
+await t("revoked access -> sign in again", async () => {
+  const r = await call("GET", `/api/vehicles/${VIN}`, { access: jwt(now() + 3600) + "REVOKED", refresh: tokens.refreshToken });
+  assert.equal(r.status, 401); assert.equal(r.data.signIn, true);
+});
+await t("expired refresh token -> sign in again", async () => {
+  const r = await call("GET", "/api/vehicles", { refresh: jwt(now() - 100) });
+  assert.equal(r.status, 401); assert.equal(r.data.signIn, true);
+});
+await t("no tokens -> sign in", async () => {
+  const r = await call("GET", "/api/vehicles");
+  assert.equal(r.status, 401);
+});
+const A = () => ({ access: tokens.accessToken, refresh: tokens.refreshToken });
+await t("trips + charging history + plans", async () => {
+  let r = await call("GET", `/api/vehicles/${VIN}/trips?period=month`, A());
+  assert.equal(r.data.totalKm, 120); assert.equal(r.data.days[0].trips, 2);
+  r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
+  assert.equal(r.data.sessions.length, 2); assert.equal(r.data.sessions[0].type, "DC");
+  assert.deepEqual(r.data.months.map((m) => [m.month, m.kwh, m.dc]), [["2026-11", 30.5, 0], ["2026-12", 40, 40]]);
+  r = await call("GET", `/api/vehicles/${VIN}/plans`, A());
+  assert.equal(r.data.departure.timers.length, 2); assert.equal(r.data.profiles.nextChargingTime, "23:00");
+  assert.equal(r.data.profiles.profiles[0].minSoc, 20);
+});
+await t("commands send the right requests", async () => {
+  const cases = [
+    ["unlock", { spin: "1234" }, `/v1/vehicle-access/${VIN}/unlock`, { currentSpin: "1234" }],
+    ["ac_start", { temperature: 22.3 }, `/v2/air-conditioning/${VIN}/start`, { heaterSource: "ELECTRIC", targetTemperature: { temperatureValue: 22.5, unitInCar: "CELSIUS" } }],
+    ["charge_limit", { limit: 90 }, `/v1/charging/${VIN}/set-charge-limit`, { targetSOCInPercent: 90 }],
+    ["camping_start", { temperature: 20 }, `/v2/air-conditioning/${VIN}/camping/start`, { temperatureValue: 20, unitInCar: "CELSIUS" }],
+    ["honk_flash", {}, `/v1/vehicle-access/${VIN}/honk-and-flash`, { mode: "HONK_AND_FLASH", vehiclePosition: { latitude: 37.98, longitude: 23.72 } }],
+    ["battery_care", { enabled: false }, `/v1/charging/${VIN}/set-care-mode`, { chargingCareMode: "DEACTIVATED" }],
+  ];
+  for (const [name, body, path, expected] of cases) {
+    const r = await call("POST", `/api/vehicles/${VIN}/actions/${name}`, { ...A(), body });
+    assert.equal(r.status, 200, name + " " + JSON.stringify(r.data));
+    assert.deepEqual(state.lastBody[path], expected, name);
+  }
+});
+await t("bad input is rejected before reaching Škoda", async () => {
+  for (const [name, body, msg] of [["unlock", {}, /S-PIN/], ["charge_limit", { limit: 85 }, /steps of 10/], ["ac_start", { temperature: 40 }, /16–30/], ["nope", {}, /unknown action/]]) {
+    const r = await call("POST", `/api/vehicles/${VIN}/actions/${name}`, { ...A(), body });
+    assert.ok(r.status === 400 || r.status === 404); assert.match(r.data.error, msg);
+  }
+});
+await t("edit departure timer", async () => {
+  const r = await call("POST", `/api/vehicles/${VIN}/actions/departure_timer`, { ...A(), body: { id: 2, enabled: true, time: "6:45", type: "RECURRING", days: ["tuesday", "MONDAY"], targetSoc: 90, charging: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const sent = state.lastBody[`/v1/vehicle-automatization/${VIN}/departure/timers`];
+  assert.ok(sent.deviceDateTime);
+  assert.deepEqual(sent.timers[0], { id: 2, enabled: true, time: "06:45", type: "RECURRING", recurringOn: ["MONDAY", "TUESDAY"], targetBatteryStateOfChargeInPercent: 90, charging: true });
+});
+await t("edit charging location", async () => {
+  const r = await call("POST", `/api/vehicles/${VIN}/actions/charging_profile`, { ...A(), body: { id: 1, targetSoc: 90, minSoc: 30, maxCurrent: "REDUCED", times: [{ id: 2, enabled: true, start: "01:00", end: "05:30" }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const sent = state.lastBody[`/v1/charging/${VIN}/profiles/1`];
+  assert.equal(sent.settings.targetStateOfChargeInPercent, 90);
+  assert.equal(sent.settings.minBatteryStateOfCharge.minimumBatteryStateOfChargeInPercent, 30);
+  assert.equal(sent.settings.maxChargingCurrent, "REDUCED");
+  assert.deepEqual(sent.preferredChargingTimes, [{ id: 1, enabled: true, startTime: "23:00", endTime: "07:00" }, { id: 2, enabled: true, startTime: "01:00", endTime: "05:30" }]);
+  assert.deepEqual(sent.location, { latitude: 1, longitude: 2 });
+});
+await t("other websites can't use it (no CORS for foreign origins)", async () => {
+  const res = await worker.fetch(new Request("https://w/api/ping", { headers: { Origin: "https://evil.example" } }), {});
+  assert.equal(res.headers.get("access-control-allow-origin"), null);
+});
+console.log(`\n${pass} checks passed`);

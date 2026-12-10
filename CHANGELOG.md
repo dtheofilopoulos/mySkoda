@@ -2,6 +2,18 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.3.0] – 2026-12-10
+
+### Changed
+- The bridge is now a **Cloudflare Worker** in `worker/`. It is free, never sleeps, and Cloudflare deploys it from this repository automatically.
+- The bridge stores nothing. The app keeps Škoda's sign-in keys, and the bridge renews them when needed.
+
+### Removed
+- The Python/Docker bridge and the Koyeb instructions.
+
+### Added
+- Tests that run the bridge against a simulated Škoda: sign-in, key renewal, data and every command.
+
 ## [1.2.0] – 2026-12-10
 
 Sign in with your Škoda ID. Nothing else to set up.
@@ -51,6 +63,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/63e078d...v1.1.0
 [1.0.0]: https://github.com/dtheofilopoulos/mySkoda/commit/63e078d

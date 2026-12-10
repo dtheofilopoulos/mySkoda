@@ -1,9 +1,8 @@
 {
-  "version": "1.11.0",
+  "version": "1.11.1",
   "date": "2026-12-10",
   "notes": [
-    "Header stays at the top again",
-    "This week: correct km",
-    "Tidier dashboard: no duplicate cabin tile, outside temperature in the summary"
+    "Less space above the car picture",
+    "This week: time with the car switched on but not moving is labelled as such"
   ]
 }

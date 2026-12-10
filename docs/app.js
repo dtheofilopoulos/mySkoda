@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.0";
+  const VERSION = "1.11.1";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -442,7 +442,7 @@
         <button class="tile" data-tab="trips">
           <span class="t-h">${icon("route")}This week</span>
           <b>${S.week ? num(weekKm(S.week)) + " km" : "…"}</b>
-          <span class="t-s">${S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + " driving" : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
+          <span class="t-s">${S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + (weekKm(S.week) ? " driving" : " switched on") : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
         </button>
         <button class="tile ${warnings.length ? "alert" : ""}" data-tab="car" data-scroll="service">
           <span class="t-h">${icon("wrench")}Service</span>

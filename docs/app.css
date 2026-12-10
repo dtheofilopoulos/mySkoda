@@ -259,3 +259,7 @@ input[type=time]::-webkit-calendar-picker-indicator { filter: invert(.8); }
 .slot input[type=time] { padding: 9px 8px; font-size: 14px; text-align: center; }
 .slot input[type=time]::-webkit-calendar-picker-indicator { display: none; }
 .works { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--ok); }
+.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
+.adv[open] summary { margin-bottom: 8px; }
+.notice { margin: 0; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(255,181,71,.12); color: var(--warn); font-size: 13.5px; }
+.top-actions[hidden] { display: none; }

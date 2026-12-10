@@ -2,14 +2,19 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
-## [Unreleased]
+## [1.2.0] – 2026-12-10
+
+Sign in with your Škoda ID. Nothing else to set up.
 
 ### Added
-- Setup for running the bridge free on Koyeb, so no home server is needed. The README walks through Koyeb and adding the app to the iPhone.
-- A "Waking up the bridge…" notice when the bridge takes a few seconds to start from sleep.
+- **Sign-in screen**: use the same email and password as the MyŠkoda app. Wrong-password and "accept new terms" messages are clear.
+- The password is never stored. The iPhone keeps Škoda's sign-in key, the app stays signed in, and **Sign out** is in Settings.
+- The bridge serves any number of accounts, keeps sessions in memory only, and restores them automatically after a restart or sleep.
+- Setup for running the bridge free on Koyeb with no settings or secrets. The README walks through it and adding the app to the iPhone.
+- A "Waking up the bridge…" notice while the bridge starts from sleep.
 
 ### Changed
-- The welcome and settings screens describe the bridge without assuming it runs at home.
+- The access token and the bridge's stored email and password are gone. The bridge address moved to **Advanced** and comes from `docs/config.js` by default.
 
 ## [1.1.0] – 2026-12-10
 
@@ -46,5 +51,6 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/63e078d...v1.1.0
 [1.0.0]: https://github.com/dtheofilopoulos/mySkoda/commit/63e078d

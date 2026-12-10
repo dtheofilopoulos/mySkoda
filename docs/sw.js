@@ -1,6 +1,6 @@
 // Keeps the app shell available offline. Car data (/api) is never cached.
-const CACHE = "myskoda-1.1.0";
-const SHELL = ["./", "index.html", "app.css", "app.js", "demo.js", "icon.svg", "manifest.webmanifest"];
+const CACHE = "myskoda-1.2.0";
+const SHELL = ["./", "index.html", "app.css", "app.js", "demo.js", "config.js", "icon.svg", "manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));

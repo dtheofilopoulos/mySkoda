@@ -1,6 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
+  const VERSION = "1.2.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -8,31 +9,46 @@
   const onPages = /github\.io$/.test(location.hostname);
 
   // ------------------------------------------------------------------ settings
+  const DEFAULT_BRIDGE = (window.MYSKODA_BRIDGE || "").replace(/\/+$/, "") || (onPages ? "" : location.origin);
   const settings = Object.assign(
-    { url: onPages ? "" : location.origin, token: "", demo: false, vin: "" },
+    { url: "", session: "", refresh: "", email: "", demo: false, vin: "" },
     safeJson(localStorage.getItem(KEY))
   );
+  delete settings.token;
+  const bridgeUrl = () => (settings.url || DEFAULT_BRIDGE).replace(/\/+$/, "");
   function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
   function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
 
   // ------------------------------------------------------------------ api
   class BridgeApi {
-    constructor(url, token) { this.url = url.replace(/\/+$/, ""); this.token = token; }
+    constructor(url) { this.url = url; }
     async req(path, opts = {}) {
       let res;
       const slow = setTimeout(() => toast("Waking up the bridge…"), 4000);
       try {
         res = await fetch(this.url + path, {
           ...opts,
-          headers: { Authorization: "Bearer " + this.token, "Content-Type": "application/json", ...(opts.headers || {}) },
+          headers: { Authorization: "Bearer " + settings.session, "X-Refresh-Token": settings.refresh,
+            "Content-Type": "application/json", ...(opts.headers || {}) },
         });
       } catch (e) {
         throw new Error("Can't reach the bridge at " + this.url);
       } finally { clearTimeout(slow); }
+      const rt = res.headers.get("X-Refresh-Token"), sid = res.headers.get("X-Session");
+      if (rt) settings.refresh = rt;
+      if (sid) settings.session = sid;
+      if (rt || sid) save();
       const body = await res.json().catch(() => ({}));
+      if (res.status === 401 && body.signIn) { signedOut(body.error); throw Object.assign(new Error(body.error), { status: 401, handled: true }); }
       if (!res.ok) throw Object.assign(new Error(body.error || "HTTP " + res.status), { status: res.status });
       return body;
     }
+    async login(email, password) {
+      const r = await this.req("/api/login", { method: "POST", body: JSON.stringify({ email, password }) });
+      settings.session = r.session; settings.refresh = r.refreshToken || ""; settings.email = email; save();
+      return r;
+    }
+    logout() { return this.req("/api/logout", { method: "POST" }).catch(() => {}); }
     ping() { return this.req("/api/ping"); }
     vehicles() { return this.req("/api/vehicles"); }
     overview(vin, force) { return this.req(`/api/vehicles/${vin}${force ? "?refresh=1" : ""}`); }
@@ -42,7 +58,14 @@
     action(vin, name, body) { return this.req(`/api/vehicles/${vin}/actions/${name}`, { method: "POST", body: JSON.stringify(body || {}) }); }
   }
   let api = null;
-  function makeApi() { api = settings.demo ? window.DemoApi : (settings.url && settings.token ? new BridgeApi(settings.url, settings.token) : null); }
+  function makeApi() { api = settings.demo ? window.DemoApi : (bridgeUrl() && settings.session ? new BridgeApi(bridgeUrl()) : null); }
+  function signedOut(msg) {
+    settings.session = ""; settings.refresh = ""; save();
+    S.vehicles = []; S.data = null; S.plans = null; S.history = null; S.trips = null;
+    api = null;
+    if (sheet.open) sheet.close();
+    welcome(msg);
+  }
 
   // ------------------------------------------------------------------ state
   const S = { tab: "car", vehicles: [], data: null, loading: false, trips: null, period: "week", offset: 0, temp: null, map: null, chargeView: "now", plans: null, history: null, months: 6, showAll: false };
@@ -91,8 +114,8 @@
       const errs = Object.keys(S.data.errors || {});
       if (force && errs.length) toast("Some data unavailable: " + errs.join(", "), "");
     } catch (e) {
-      if (e.status === 401) { toast("Access token rejected", "bad"); openSettings(); }
-      else toast(e.message, "bad");
+      if (e.handled) return;
+      toast(e.message, "bad");
       if (!S.data) view.innerHTML = `<div class="card full empty">${icon("warn")}<div>${esc(e.message)}</div><br><button class="btn" data-act="settings">Open settings</button></div>`;
     } finally { S.loading = false; spin(false); }
   }
@@ -573,43 +596,79 @@
       ? `<div class="field"><label>Vehicle</label><select id="sVin">${S.vehicles.map((v) => `<option value="${esc(v.vin)}" ${v.vin === settings.vin ? "selected" : ""}>${esc(v.name || v.title || v.vin)}</option>`).join("")}</select></div>` : "";
     openSheet(`
       <h2>Settings<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
-      <p>Your mySkoda bridge holds your MyŠkoda login. Paste its address (e.g. https://myskoda-you.koyeb.app) and your access token. The README shows how to set it up.</p>
-      <div class="field"><label for="sUrl">Bridge address</label><input id="sUrl" type="url" placeholder="https://car.example.com" value="${esc(settings.url)}"></div>
-      <div class="field"><label for="sTok">Access token</label><input id="sTok" type="password" autocomplete="off" value="${esc(settings.token)}"></div>
+      <p>${settings.demo ? "You're looking at the demo car." : `Signed in as <b>${esc(settings.email || "your Škoda ID")}</b>`}</p>
       ${cars}
-      <div class="row"><span class="lbl">Demo mode (sample car)</span><label class="switch"><input type="checkbox" id="sDemo" ${settings.demo ? "checked" : ""}><span></span></label></div>
-      <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="save" id="sSave">Save & connect</button></div>
+      <div class="actions">
+        ${settings.demo ? `<button class="btn primary" value="leave-demo">Sign in with Škoda ID</button>` : `<button class="btn danger" value="logout">Sign out</button>`}
+      </div>
+      ${cars ? `<div class="actions"><button class="btn primary" value="save">Save</button></div>` : ""}
+      <details class="adv"><summary>Advanced</summary>
+        <div class="field"><label for="sUrl">Bridge address</label><input id="sUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
+        <button class="btn block" value="save">Save address</button>
+      </details>
       <p class="works center">Works with Škoda Connect</p>
-      <p class="small center">mySkoda is unofficial and not affiliated with Škoda Auto.</p>`);
-    sheet.addEventListener("close", function done() {
+      <p class="small center">mySkoda ${esc(VERSION)} · unofficial, not affiliated with Škoda Auto.</p>`);
+    sheet.addEventListener("close", async function done() {
       sheet.removeEventListener("close", done);
-      if (sheet.returnValue !== "save") return;
+      const v = sheet.returnValue;
+      if (v === "logout") { if (api && api.logout) await api.logout(); return signedOut(); }
+      if (v === "leave-demo") { settings.demo = false; save(); return signedOut(); }
+      if (v !== "save") return;
       const vinSel = $("#sVin", sheet);
-      const changed = settings.url !== $("#sUrl", sheet).value.trim() || settings.token !== $("#sTok", sheet).value.trim() || settings.demo !== $("#sDemo", sheet).checked;
-      settings.url = $("#sUrl", sheet).value.trim();
-      settings.token = $("#sTok", sheet).value.trim();
-      settings.demo = $("#sDemo", sheet).checked;
       if (vinSel) settings.vin = vinSel.value;
+      const url = $("#sUrl", sheet).value.trim();
+      if (url !== settings.url) { settings.url = url; S.vehicles = []; }
       save();
       S.data = null; S.trips = null; S.plans = null; S.history = null;
-      if (changed) S.vehicles = [];
       makeApi();
       start();
     });
   }
 
-  function welcome() {
+  function welcome(msg) {
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = true));
+    $(".top-actions").hidden = true;
+    $("#carName .name").textContent = "mySkoda";
+    $("#carPlate").textContent = "";
     view.innerHTML = `
-      <div class="welcome full">
+      <form class="welcome full" id="loginForm" autocomplete="on">
         <img class="logo" src="icon.svg" alt="">
-        <h1>Your car, in the browser</h1>
-        <p class="muted">Check status, lock or unlock, warm up the cabin, manage charging, find where you parked and review trips. The app talks to your own small bridge (free to run on Koyeb), which keeps your MyŠkoda login, never this page.</p>
-        <button class="btn primary block" data-act="settings">Connect to my bridge</button>
-        <button class="btn block" data-act="demo">Try the demo car</button>
+        <h1>Sign in</h1>
+        <p class="muted">Use your Škoda ID, the same email and password as the MyŠkoda app.</p>
+        ${msg ? `<p class="notice">${esc(msg)}</p>` : ""}
+        <div class="field"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required value="${esc(settings.email)}"></div>
+        <div class="field"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" required></div>
+        <button class="btn primary block" type="submit" id="lGo">Sign in</button>
+        <button class="btn block" type="button" data-act="demo">Try the demo car</button>
+        <p class="small muted center">Your password goes only to Škoda and is never saved. This iPhone keeps a sign-in key, like the official app.</p>
         <p class="works center">Works with Škoda Connect</p>
-        <p class="small muted center">Unofficial project, not affiliated with Škoda Auto.</p>
-      </div>`;
+        <details class="adv"><summary class="small muted">Advanced</summary>
+          <div class="field"><label for="lUrl">Bridge address</label><input id="lUrl" type="url" placeholder="${esc(DEFAULT_BRIDGE || "https://…")}" value="${esc(settings.url)}"></div>
+        </details>
+      </form>`;
+    if (!DEFAULT_BRIDGE && !settings.url) $(".adv", view).open = true;
+    $("#loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      settings.url = $("#lUrl").value.trim();
+      settings.demo = false;
+      settings.email = $("#lEmail").value.trim(); save();
+      const url = bridgeUrl();
+      if (!url) { toast("Enter the bridge address under Advanced", "bad"); return; }
+      const btn = $("#lGo"); btn.disabled = true; btn.textContent = "Signing in…";
+      try {
+        const a = new BridgeApi(url);
+        const r = await a.login($("#lEmail").value.trim(), $("#lPw").value);
+        S.vehicles = r.vehicles || [];
+        if (!S.vehicles.some((v) => v.vin === settings.vin)) settings.vin = S.vehicles[0]?.vin || "";
+        save();
+        api = a;
+        start();
+      } catch (err) {
+        if (!err.handled) toast(err.message, "bad");
+        else { const n = $(".notice", view); if (!n) toast(err.message, "bad"); }
+        const b = $("#lGo"); if (b) { b.disabled = false; b.textContent = "Sign in"; }
+      }
+    });
   }
 
   // ------------------------------------------------------------------ events
@@ -666,6 +725,7 @@
 
   function start() {
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = false));
+    $(".top-actions").hidden = false;
     if (!api) return welcome();
     render();
     refresh(false);

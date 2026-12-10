@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import re
-import hmac
+import secrets
 import json
 import logging
 import os
@@ -31,16 +31,15 @@ except ImportError:  # pragma: no cover
     MySkoda = None  # type: ignore[assignment]
     CapabilityId = None  # type: ignore[assignment]
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 LOG = logging.getLogger("myskoda")
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = Path(os.environ.get("WEB_DIR", ROOT / "docs"))
 
-EMAIL = os.environ.get("SKODA_EMAIL", "")
-PASSWORD = os.environ.get("SKODA_PASSWORD", "")
-APP_TOKEN = os.environ.get("APP_TOKEN", "")
+SESSION_IDLE_HOURS = float(os.environ.get("SESSION_IDLE_HOURS", "6"))
+MAX_SESSIONS = int(os.environ.get("MAX_SESSIONS", "50"))
 PORT = int(os.environ.get("PORT", "8765"))
 CACHE_SECONDS = int(os.environ.get("CACHE_SECONDS", "60"))
 ALLOWED_ORIGINS = {
@@ -395,51 +394,23 @@ def parse_days(value: Any) -> list[str]:
 
 
 class CarService:
-    """Owns the MySkoda connection and a short-lived cache per vehicle."""
+    """One signed-in MyŠkoda account: its client and a short-lived cache per vehicle."""
 
-    def __init__(self, client_factory: Callable[[ClientSession], Any] | None = None) -> None:
-        self._factory = client_factory
-        self.session: ClientSession | None = None
-        self.client: Any = None
-        self._lock = asyncio.Lock()
+    def __init__(self, client: Any) -> None:
+        self.client = client
         self._cache: dict[str, tuple[float, dict]] = {}
         self._info: dict[str, Any] = {}
-        self.last_error: str | None = None
-
-    async def start(self) -> None:
-        self.session = ClientSession()
-        await self.connect()
-
-    async def connect(self) -> None:
-        async with self._lock:
-            if self.client is not None:
-                return
-            if self._factory is not None:
-                self.client = self._factory(self.session)
-            else:
-                if MySkoda is None:
-                    raise RuntimeError("The 'myskoda' package is not installed")
-                if not (EMAIL and PASSWORD):
-                    raise RuntimeError("SKODA_EMAIL and SKODA_PASSWORD must be set")
-                client = MySkoda(self.session, mqtt_enabled=False)
-                await client.connect(EMAIL, PASSWORD)
-                self.client = client
-            self.last_error = None
-            LOG.info("Connected to MyŠkoda")
-
-    async def stop(self) -> None:
-        if self.client is not None and hasattr(self.client, "disconnect"):
-            try:
-                await self.client.disconnect()
-            except Exception:  # noqa: BLE001
-                pass
-        if self.session is not None:
-            await self.session.close()
+        self.last_used = time.monotonic()
 
     async def ensure(self) -> Any:
-        if self.client is None:
-            await self.connect()
+        self.last_used = time.monotonic()
         return self.client
+
+    async def refresh_token(self) -> str | None:
+        try:
+            return await self.client.get_refresh_token()
+        except Exception:  # noqa: BLE001
+            return None
 
     async def info(self, vin: str) -> Any:
         if vin not in self._info:
@@ -694,6 +665,110 @@ class CarService:
         return limit
 
 
+# --------------------------------------------------------------------------- sessions
+
+
+class AuthError(Exception):
+    """Sign-in failed or expired."""
+
+
+class Sessions:
+    """Signed-in accounts, kept in memory only.
+
+    The bridge never stores a password. On sign-in it returns a session id and Škoda's
+    refresh token to the app. If the bridge restarts (or sleeps), the app sends both again
+    and the session is rebuilt from the refresh token.
+    """
+
+    def __init__(self, client_factory: Callable[[ClientSession], Any] | None = None) -> None:
+        self._factory = client_factory
+        self.http: ClientSession | None = None
+        self._items: dict[str, CarService] = {}
+        self._lock = asyncio.Lock()
+
+    def _new_client(self) -> Any:
+        if self._factory is not None:
+            return self._factory(self.http)
+        if MySkoda is None:
+            raise RuntimeError("The 'myskoda' package is not installed")
+        return MySkoda(self.http, mqtt_enabled=False)
+
+    def _prune(self) -> None:
+        now = time.monotonic()
+        for sid, svc in list(self._items.items()):
+            if now - svc.last_used > SESSION_IDLE_HOURS * 3600:
+                self._items.pop(sid, None)
+                asyncio.create_task(self._close(svc))
+        while len(self._items) >= MAX_SESSIONS:
+            sid = min(self._items, key=lambda k: self._items[k].last_used)
+            asyncio.create_task(self._close(self._items.pop(sid)))
+
+    @staticmethod
+    async def _close(svc: CarService) -> None:
+        if hasattr(svc.client, "disconnect"):
+            try:
+                await svc.client.disconnect()
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def login(self, email: str, password: str) -> tuple[str, CarService]:
+        client = self._new_client()
+        try:
+            await client.connect(email=email, password=password)
+        except Exception as err:  # noqa: BLE001
+            LOG.info("sign-in failed: %s", type(err).__name__)
+            raise AuthError(_auth_message(err)) from None
+        async with self._lock:
+            self._prune()
+            sid = secrets.token_urlsafe(24)
+            svc = CarService(client)
+            self._items[sid] = svc
+        return sid, svc
+
+    async def resume(self, sid: str, refresh_token: str) -> tuple[str, CarService]:
+        svc = self._items.get(sid)
+        if svc is not None:
+            return sid, svc
+        if not refresh_token:
+            raise AuthError("Please sign in again.")
+        async with self._lock:
+            svc = self._items.get(sid)
+            if svc is not None:
+                return sid, svc
+            client = self._new_client()
+            try:
+                await client.connect(refresh_token=refresh_token)
+            except Exception as err:  # noqa: BLE001
+                LOG.info("session resume failed: %s", type(err).__name__)
+                raise AuthError("Your sign-in has expired. Please sign in again.") from None
+            self._prune()
+            sid = sid if sid and len(sid) >= 24 else secrets.token_urlsafe(24)
+            svc = CarService(client)
+            self._items[sid] = svc
+            return sid, svc
+
+    def logout(self, sid: str) -> None:
+        svc = self._items.pop(sid, None)
+        if svc is not None:
+            asyncio.create_task(self._close(svc))
+
+    async def close(self) -> None:
+        for svc in self._items.values():
+            await self._close(svc)
+        self._items.clear()
+        if self.http is not None:
+            await self.http.close()
+
+
+def _auth_message(err: Exception) -> str:
+    name = type(err).__name__
+    if name in ("TermsAndConditionsError", "MarketingConsentError"):
+        return "Škoda needs you to accept new terms first. Open the MyŠkoda app once, accept them, then try again."
+    if name in ("AuthorizationFailedError", "AuthorizationError", "InvalidStatusError", "NotAuthorizedError"):
+        return "Wrong email or password."
+    return f"Sign-in failed ({name}). Check your details and try again."
+
+
 # --------------------------------------------------------------------------- web app
 
 _failures: dict[str, list[float]] = {}
@@ -706,7 +781,8 @@ async def cors_and_auth(request: web.Request, handler):
     if origin and (origin in ALLOWED_ORIGINS or "*" in ALLOWED_ORIGINS):
         cors = {
             "Access-Control-Allow-Origin": origin,
-            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Refresh-Token",
+            "Access-Control-Expose-Headers": "X-Refresh-Token, X-Session",
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
             "Access-Control-Max-Age": "600",
             "Vary": "Origin",
@@ -717,46 +793,79 @@ async def cors_and_auth(request: web.Request, handler):
     if request.method == "OPTIONS":
         return web.Response(status=204, headers=cors)
 
-    if request.path.startswith("/api/") and request.path != "/api/ping":
-        ip = request.remote or "?"
-        now = time.monotonic()
-        recent = [t for t in _failures.get(ip, []) if now - t < 300]
-        _failures[ip] = recent
+    ip = request.remote or "?"
+    now = time.monotonic()
+    recent = [t for t in _failures.get(ip, []) if now - t < 300]
+    _failures[ip] = recent
+
+    sent_rt = ""
+    if request.path.startswith("/api/") and request.path not in ("/api/ping", "/api/login"):
         if len(recent) >= 10:
-            return web.json_response({"error": "Too many failed attempts, wait 5 minutes"},
-                                     status=429, headers=cors)
-        token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
-        if not APP_TOKEN or not hmac.compare_digest(token.encode(), APP_TOKEN.encode()):
+            return web.json_response({"error": "Too many failed attempts, wait 5 minutes"}, status=429, headers=cors)
+        sid = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        sent_rt = request.headers.get("X-Refresh-Token", "").strip()
+        try:
+            sid, svc = await request.app["sessions"].resume(sid, sent_rt)
+        except AuthError as err:
             recent.append(now)
-            return web.json_response({"error": "Wrong or missing access token"}, status=401, headers=cors)
+            return web.json_response({"error": str(err), "signIn": True}, status=401, headers=cors)
+        request["svc"] = svc
+        request["sid"] = sid
+    elif request.path == "/api/login" and len(recent) >= 10:
+        return web.json_response({"error": "Too many failed attempts, wait 5 minutes"}, status=429, headers=cors)
 
     try:
         resp = await handler(request)
     except web.HTTPException as exc:
         exc.headers.update(cors)
         raise
+    except AuthError as err:
+        recent.append(now)
+        resp = web.json_response({"error": str(err), "signIn": True}, status=401)
     except Exception as err:  # noqa: BLE001
         LOG.exception("request failed")
         resp = web.json_response({"error": f"{type(err).__name__}: {err}"[:300]}, status=502)
     resp.headers.update(cors)
+    if "svc" in request:
+        resp.headers["X-Session"] = request["sid"]
+        current = await request["svc"].refresh_token()
+        if current and current != sent_rt:
+            resp.headers["X-Refresh-Token"] = current
     if request.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-store"
     return resp
 
 
 async def ping(request: web.Request) -> web.Response:
-    svc: CarService = request.app["svc"]
-    return web.json_response({"ok": True, "version": __version__,
-                              "connected": svc.client is not None, "error": svc.last_error})
+    return web.json_response({"ok": True, "version": __version__})
+
+
+async def login(request: web.Request) -> web.Response:
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        body = {}
+    email = str(body.get("email") or "").strip()
+    password = str(body.get("password") or "")
+    if not email or not password:
+        raise bad("Enter your Škoda ID email and password.")
+    sid, svc = await request.app["sessions"].login(email, password)
+    vehicles = await svc.vehicles()
+    return web.json_response({"session": sid, "refreshToken": await svc.refresh_token(), "vehicles": vehicles})
+
+
+async def logout(request: web.Request) -> web.Response:
+    request.app["sessions"].logout(request["sid"])
+    return web.json_response({"ok": True})
 
 
 async def vehicles(request: web.Request) -> web.Response:
-    return web.json_response(await request.app["svc"].vehicles())
+    return web.json_response(await request["svc"].vehicles())
 
 
 async def overview(request: web.Request) -> web.Response:
     force = request.query.get("refresh") == "1"
-    return web.json_response(await request.app["svc"].overview(request.match_info["vin"], force))
+    return web.json_response(await request["svc"].overview(request.match_info["vin"], force))
 
 
 async def trips(request: web.Request) -> web.Response:
@@ -765,7 +874,7 @@ async def trips(request: web.Request) -> web.Response:
         offset = max(0, min(52, int(request.query.get("offset", "0"))))
     except ValueError:
         offset = 0
-    return web.json_response(await request.app["svc"].trips(request.match_info["vin"], period, offset))
+    return web.json_response(await request["svc"].trips(request.match_info["vin"], period, offset))
 
 
 async def history(request: web.Request) -> web.Response:
@@ -773,11 +882,11 @@ async def history(request: web.Request) -> web.Response:
         months = max(1, min(24, int(request.query.get("months", "6"))))
     except ValueError:
         months = 6
-    return web.json_response(await request.app["svc"].history(request.match_info["vin"], months))
+    return web.json_response(await request["svc"].history(request.match_info["vin"], months))
 
 
 async def plans(request: web.Request) -> web.Response:
-    return web.json_response(await request.app["svc"].plans(request.match_info["vin"]))
+    return web.json_response(await request["svc"].plans(request.match_info["vin"]))
 
 
 async def action(request: web.Request) -> web.Response:
@@ -785,7 +894,7 @@ async def action(request: web.Request) -> web.Response:
         body = await request.json()
     except Exception:  # noqa: BLE001
         body = {}
-    await request.app["svc"].action(request.match_info["vin"], request.match_info["name"], body or {})
+    await request["svc"].action(request.match_info["vin"], request.match_info["name"], body or {})
     return web.json_response({"ok": True})
 
 
@@ -795,23 +904,20 @@ async def index(request: web.Request) -> web.FileResponse:
 
 def make_app(client_factory: Callable[[ClientSession], Any] | None = None) -> web.Application:
     app = web.Application(middlewares=[cors_and_auth])
-    svc = CarService(client_factory)
-    app["svc"] = svc
+    sessions = Sessions(client_factory)
+    app["sessions"] = sessions
 
     async def on_start(_: web.Application) -> None:
-        svc.session = ClientSession()
-        try:
-            await svc.connect()
-        except Exception as err:  # noqa: BLE001  keep serving, retry on next request
-            svc.last_error = f"{type(err).__name__}: {err}"[:300]
-            LOG.error("Could not connect to MyŠkoda yet: %s", svc.last_error)
+        sessions.http = ClientSession()
 
     async def on_stop(_: web.Application) -> None:
-        await svc.stop()
+        await sessions.close()
 
     app.on_startup.append(on_start)
     app.on_cleanup.append(on_stop)
     app.router.add_get("/api/ping", ping)
+    app.router.add_post("/api/login", login)
+    app.router.add_post("/api/logout", logout)
     app.router.add_get("/api/vehicles", vehicles)
     app.router.add_get("/api/vehicles/{vin}", overview)
     app.router.add_get("/api/vehicles/{vin}/trips", trips)
@@ -828,8 +934,6 @@ def make_app(client_factory: Callable[[ClientSession], Any] | None = None) -> we
 def main() -> None:
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    if not APP_TOKEN:
-        raise SystemExit("APP_TOKEN is not set. Pick a long random string, e.g. `openssl rand -hex 24`.")
     LOG.info("mySkoda bridge %s on port %s", __version__, PORT)
     web.run_app(make_app(), port=PORT, access_log=None)
 

@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.3.0";
+  const VERSION = "2.4.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -111,7 +111,7 @@
   /** Features only the Škoda ID sign-in (old API) has: lock, trips, history, service… */
   const X = () => !S.data || S.data.source !== "public" || !!S.data.extras;
   const op = (n) => (S.data?.vehicle?.operations || []).find((o) => o.name === n);
-  const hhmmOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const hhmmOf = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const MODE_LABEL = { MANUAL: "Now", TIMER: "Departure timer", TIMER_CHARGING_WITH_CLIMATISATION: "Timer + climate", PREFERRED_CHARGING_TIMES: "Cheaper hours",
     ONLY_OWN_CURRENT: "Own power only", IMMEDIATE_DISCHARGING: "Discharge", HOME_STORAGE_CHARGING: "Home storage" };
   const PUBLIC_CMDS = ["charge_current", "charge_mode", "charge_start", "charge_stop", "charge_limit", "reduced_current", "ac_start", "ac_stop", "aux_heating_start", "aux_heating_stop", "ventilation_start", "ventilation_stop", "charging_profile"];
@@ -251,8 +251,13 @@
 
   function header() {
     const v = S.data?.vehicle || {};
-    $("#carName .name").textContent = settings.carName || v.name || v.title || "mySkoda";
-    $("#carPlate").textContent = settings.plate || v.plate || "";
+    const car = settings.carName || v.name || v.title || "mySkoda";
+    const plate = settings.plate || v.plate || "";
+    const title = { climate: "Climate", charge: "Charging", map: "Location", trips: "Trips" }[S.tab];
+    // Home shows the car; every other section names itself, with the car underneath
+    $("#carName .name").textContent = title || car;
+    $("#carPlate").textContent = title ? [car, plate].filter(Boolean).join(" · ") : plate;
+    $("#carName").classList.toggle("section", !!title);
     const chargeTab = $('[data-tab="charge"]');
     chargeTab.hidden = !(S.data?.charging || has("CHARGING", "CHARGING_MEB", "CHARGING_MQB"));
     $('[data-tab="trips"]').hidden = !X();
@@ -320,6 +325,7 @@
       b.classList.toggle("active", on);
       if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
+    if (S.data) header();
     ({ car: viewCar, climate: viewClimate, charge: viewCharge, map: viewMap, trips: viewTrips }[S.tab] || viewCar)();
     if (S.offline || S.stale) {
       const n = document.createElement("p");
@@ -470,11 +476,11 @@
     const plugged = cl?.plug === "CONNECTED" || charging || ["READY_FOR_CHARGING", "CONSERVING", "CHARGING"].includes(ch.state);
     const climateOn = cl && cl.state && !["OFF", "INVALID"].includes(cl.state);
     if (S.temp == null) S.temp = cl?.targetC ?? 21;
-    const clock = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
     // one line that says what the battery is doing
     let chargeLine = "";
-    if (charging) chargeLine = `Charging${ch.powerKw ? ` · ${num(ch.powerKw, 1)} kW` : ""}${ch.minutesToFull != null ? ` · ${num(ch.targetPct)}% at ${clock(ch.minutesToFull)}` : ""}`;
+    if (charging) chargeLine = `Charging${ch.powerKw ? ` · ${num(ch.powerKw, 1)} kW` : ""}${ch.fullAt ? ` · ${num(ch.targetPct)}% at ${hhmmOf(ch.fullAt)}` : ch.minutesToFull != null ? ` · ${num(ch.targetPct)}% at ${clock(ch.minutesToFull)}` : ""}`;
     else if (ev && plugged) chargeLine = `Plugged in${ch.targetPct != null ? ` · limit ${ch.targetPct}%` : ""}`;
     else if (ev && ch.targetPct != null) chargeLine = `Charge limit ${ch.targetPct}%`;
 
@@ -503,48 +509,55 @@
     if (cl?.outsideC != null) checks.push({ k: "info", t: `${num(cl.outsideC, 0)} °C outside` });
     const attention = checks.filter((c) => c.k === "warn" || c.k === "bad").length;
 
-    // plan tile: next departure (extras) or the next cheaper charging window (official API)
+    // widgets: four equal tiles, each opens its section
     const prof = d.profiles || S.plans?.profiles;
     const curProf = prof?.profiles?.find((x) => x.id === prof.currentId) || null;
     const win = curProf?.times?.find((t) => t.enabled);
-    const planTile = has("DEPARTURE_TIMERS") && X() && (!dep || next || dep.timers?.length)
-      ? `<button class="tile" data-tab="charge" data-cview="timers">
-          <span class="t-h">${icon("wake")}Next departure</span>
-          <b>${next ? esc(next.time) : dep ? "None on" : "…"}</b>
-          <span class="t-s">${next ? esc(daysText(next)) + (next.charging && next.targetSoc ? ` · ${next.targetSoc}%` : "") : dep ? "Tap to set a timer" : "Loading"}</span>
-        </button>`
-      : ev && d.charging ? `<button class="tile" data-tab="charge" data-cview="${curProf ? "locations" : "now"}">
-          <span class="t-h">${icon("bolt")}Charging plan</span>
-          <b>${prof?.nextChargingTime ? "From " + esc(prof.nextChargingTime) : win ? `${esc(win.start)}–${esc(win.end)}` : `Up to ${num(ch.targetPct)}%`}</b>
-          <span class="t-s">${[curProf ? esc(curProf.name) : null, (curProf?.targetSoc ?? ch.targetPct) != null ? `limit ${curProf?.targetSoc ?? ch.targetPct}%` : null].filter(Boolean).join(" · ") || "Charge limit"}</span>
-        </button>` : "";
-    const distTile = X()
-      ? `<button class="tile" data-tab="trips">
-          <span class="t-h">${icon("route")}This week</span>
-          ${(() => { const w = S.week && !S.week.failed ? weekDistance(S.week) : null; S._wd = w; return `<b>${w ? (w.km == null ? "–" : num(w.km) + " km") : S.week?.failed ? "–" : "…"}</b>`; })()}
-          <span class="t-s">${S.week?.failed ? "Not available right now" : S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + " driving" : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
-        </button>`
-      : `<div class="tile">
-          <span class="t-h">${icon("route")}Odometer</span>
-          <b>${mileage != null ? num(mileage) + " km" : "–"}</b>
-          <span class="t-s">${(() => { const w = odoWeek(); return w && w.km ? `${num(w.km)} km this week` : "Total distance"; })()}</span>
-        </div>`;
+    const wk = X() && S.week && !S.week.failed ? weekDistance(S.week) : null;
+    const odoW = !X() ? odoWeek() : null;
+    const widget = (attrs, ic, tone, label, value, sub) => `<button class="widget" ${attrs}>
+        <span class="w-ic ${tone}">${icon(ic)}</span><span class="w-l">${label}</span><b class="w-v">${value}</b><span class="w-s">${sub || "&nbsp;"}</span></button>`;
+    const widgets = [
+      cl ? widget('data-tab="climate"', "fan", climateOn ? "on" : "", "Climate", climateOn ? esc(nice(cl.state)) : "Off",
+        [climateOn && cl.readyAt ? `ready ${hhmmOf(cl.readyAt)}` : `set to ${(cl.targetC ?? S.temp).toFixed(1)} °C`, cl.outsideC != null ? `${num(cl.outsideC, 0)} °C outside` : null].filter(Boolean).join(" · ").replace(/^\w/, (c) => c.toUpperCase())) : "",
+      ev && d.charging ? widget('data-tab="charge" data-cview="locations"', "bolt", "", next ? "Next departure" : "Charging plan",
+        next ? esc(next.time) : prof?.nextChargingTime && !charging ? `From ${esc(prof.nextChargingTime)}` : `Limit ${num(curProf?.targetSoc ?? ch.targetPct)}%`,
+        next ? esc(daysText(next)) + (next.targetSoc ? ` · ${next.targetSoc}%` : "") : curProf ? `${esc(curProf.name)} · ${win ? `${esc(win.start)}–${esc(win.end)}` : "any time"}` : ch.mode ? esc(MODE_LABEL[ch.mode] || nice(ch.mode)) : "") : "",
+      widget('data-tab="map"', "pin", "", d.connection?.inMotion ? "Driving" : "Parked",
+        pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "–",
+        pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : pos ? "" : "No position while driving"),
+      X() ? widget('data-tab="trips"', "route", "", "This week", wk ? (wk.km == null ? "–" : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
+          S.week && !S.week.failed ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : null].filter(Boolean).join(" · ") : "")
+        : widget('data-details="1"', "route", "", "Odometer", mileage != null ? `${num(mileage)} km` : "–", odoW && odoW.km ? `${num(odoW.km)} km this week` : "Total distance"),
+    ].join("");
+
+    // round controls, the way car apps do it
+    const ctrl = (act, ic, label, sub, tone, extra = "") => `<button class="ctrl ${tone}" data-act="${act}" ${extra}><span class="c-ic">${icon(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
+    const ctrls = [
+      has("ACCESS") ? ctrl(locked === false ? "lock" : "unlock", locked === false ? "unlock" : "lock", locked == null ? "Lock" : locked ? "Locked" : "Unlocked", locked === false ? "Tap to lock" : "Tap to unlock", locked === false ? "warn" : "") : "",
+      cl ? ctrl(climateOn ? "ac_stop" : "ac_start", "fan", climateOn ? "Climate on" : "Climate", climateOn ? "Tap to stop" : `${S.temp.toFixed(1)} °C`, climateOn ? "on" : "") : "",
+      d.charging ? ctrl(charging ? "charge_stop" : "charge_start", "bolt", charging ? "Charging" : "Charge", charging ? "Tap to stop" : plugged ? "Tap to start" : "Unplugged", charging ? "on" : "", !plugged && !charging ? "disabled" : "") : "",
+      has("HONK_AND_FLASH") ? ctrl("honk_flash", "horn", "Honk", "and flash", "") : "",
+      X() && !has("HONK_AND_FLASH") ? ctrl("wakeup", "wake", "Wake", "fresh data", "") : "",
+    ].filter(Boolean);
+    const target = ch.targetPct ?? null;
 
     view.innerHTML = `
-      <section class="dash-hero full">
-        <div class="hero-img ${charging ? "charging" : ""}">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
-        <div class="hero-main">
-          <div class="soc ${charging ? "charging" : ""}">
-            <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="42"/><circle class="bar" cx="50" cy="50" r="42" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - (pct || 0) / 100)}"/></svg>
-            <div><b>${num(pct)}<small>%</small></b></div>
-          </div>
-          <div class="hero-text">
-            ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}
-            <div class="big">${num(range)} <small>km</small></div>
-            <div class="muted">${chargeLine ? esc(chargeLine) : ev ? "Range" : "Fuel"}</div>
-            <div class="muted small">${rel(st.updated || r.updated || ch.updated) ? `Updated ${rel(st.updated || r.updated || ch.updated)}` : ""}</div>
-          </div>
+      <section class="hero2 full ${charging ? "charging" : ""}">
+        <div class="hero-img">${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}</div>
+        <div class="hero-top">
+          ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}
+          <span class="muted small">${rel(st.updated || r.updated || ch.updated) ? `Updated ${rel(st.updated || r.updated || ch.updated)}` : ""}</span>
         </div>
+        <div class="hero-nums">
+          <div class="pct">${num(pct)}<small>%</small></div>
+          <div class="rng"><b>${num(range)}</b><span>km ${ev ? "range" : ""}</span></div>
+        </div>
+        <div class="batt" role="img" aria-label="Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ""}">
+          <i style="width:${Math.max(2, Math.min(100, pct || 0))}%"></i>
+          ${target && target < 100 ? `<em style="left:${target}%" title="Charge limit"></em>` : ""}
+        </div>
+        <div class="hero-sub">${esc(chargeLine || (ev ? (plugged ? "Plugged in" : "Not plugged in") : ""))}${target && !charging ? ` · limit ${target}%` : ""}</div>
       </section>
 
       ${keyNotice()}
@@ -555,30 +568,9 @@
         <span class="checks-more">Details ›</span>
       </button>
 
-      <div class="actions3 full">
-        ${has("ACCESS") ? `<button class="act ${locked === false ? "warn" : "ok"}" data-act="${locked === false ? "lock" : "unlock"}">
-          ${icon(locked === false ? "unlock" : "lock")}<b>${locked == null ? "Lock" : locked ? "Locked" : "Unlocked"}</b><span>${locked === false ? "Tap to lock" : "Tap to unlock"}</span></button>` : ""}
-        ${cl ? `<button class="act ${climateOn ? "on" : ""}" data-act="${climateOn ? "ac_stop" : "ac_start"}">
-          ${icon("fan")}<b>${climateOn ? nice(cl.state) : "Climate"}</b><span>${climateOn ? "Tap to stop" : `${S.temp.toFixed(1)} °C`}</span></button>` : ""}
-        ${d.charging ? `<button class="act ${charging ? "on" : ""}" data-act="${charging ? "charge_stop" : "charge_start"}" ${!plugged && !charging ? "disabled" : ""}>
-          ${icon("bolt")}<b>${charging ? "Charging" : "Charge"}</b><span>${charging ? "Tap to stop" : plugged ? "Tap to start" : "Not plugged in"}</span></button>` : ""}
-      </div>
+      ${ctrls.length ? `<div class="ctrls full" style="--n:${ctrls.length}">${ctrls.join("")}</div>` : ""}
 
-      <div class="tiles full">
-        <button class="tile wide" data-tab="map">
-          <span class="t-h">${icon("pin")}${d.connection?.inMotion ? "Driving" : "Parked"}</span>
-          <b class="clip2">${pos?.address ? esc(pos.address.split(",")[0]) : pos?.lat != null ? "On the map" : "Unknown"}</b>
-          <span class="t-s">${[pos?.address && pos.address.includes(",") ? esc(pos.address.split(",").slice(1).join(",").trim()) : null, pos ? null : "No position while driving"].filter(Boolean).join(" · ")}</span>
-        </button>
-        ${planTile}
-        ${distTile}
-      </div>
-
-      ${has("HONK_AND_FLASH") || X() ? `<div class="quick full">
-        ${has("HONK_AND_FLASH") ? `<button class="btn" data-act="honk_flash">${icon("horn")}Honk & flash</button>
-        <button class="btn" data-act="flash">${icon("light")}Flash</button>` : ""}
-        ${X() ? `<button class="btn" data-act="wakeup" title="Ask the car to send fresh data (uses a little battery)">${icon("wake")}Wake car</button>` : ""}
-      </div>` : ""}
+      <div class="widgets full">${widgets}</div>
     `;
 
     // fetch this week's trips quietly for the "This week" tile
@@ -1315,6 +1307,42 @@
     });
   }
 
+  // ------------------------------------------------------------------ navigation
+  // Each section has its own address (#/charging/locations…), so the back gesture and back button work,
+  // and each section remembers how far down you had scrolled.
+  const ROUTES = { car: "home", climate: "climate", charge: "charging", map: "location", trips: "trips" };
+  const FROM_ROUTE = Object.fromEntries(Object.entries(ROUTES).map(([k, v]) => [v, k]));
+  S.scroll = {};
+  const routeOf = () => "#/" + ROUTES[S.tab] + (S.tab === "charge" && S.chargeView !== "now" ? "/" + S.chargeView : "");
+  function readRoute() {
+    const [, sec, sub] = (location.hash.match(/^#\/([a-z]+)(?:\/([a-z]+))?/) || []);
+    return FROM_ROUTE[sec] ? { tab: FROM_ROUTE[sec], sub: sub || null } : null;
+  }
+  function go(tab, sub = null, { push = true, keepScroll = false } = {}) {
+    if (tab === "trips" && S.data && !X()) tab = "car";
+    const changed = S.tab !== tab || (sub && sub !== S.chargeView);
+    S.scroll[S.tab + (S.tab === "charge" ? ":" + S.chargeView : "")] = window.scrollY;
+    S.tab = tab; if (tab === "charge" && sub) S.chargeView = sub;
+    settings.tab = tab; save();
+    if (push && changed) history.pushState({ tab, sub: S.chargeView }, "", routeOf());
+    else history.replaceState({ tab, sub: S.chargeView }, "", routeOf());
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const paint = () => render();
+    if (changed && document.startViewTransition && !reduce) document.startViewTransition(paint); else paint();
+    const y = keepScroll ? window.scrollY : S.scroll[tab + (tab === "charge" ? ":" + S.chargeView : "")] || 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+  // hairline under the fixed header once the page is scrolled
+  const onScroll = () => document.body.classList.toggle("scrolled", window.scrollY > 4);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("popstate", (e) => {
+    const r = e.state || readRoute() || { tab: "car" };
+    if (sheet.open) sheet.close();
+    go(r.tab, r.sub, { push: false });
+  });
+  { const r = readRoute(); if (r) { S.tab = r.tab; if (r.sub) S.chargeView = r.sub; } }
+  history.replaceState({ tab: S.tab, sub: S.chargeView }, "", routeOf());
+
   // ------------------------------------------------------------------ events
   document.addEventListener("change", (e) => {
     const sw = e.target.closest("[data-ptimer]");
@@ -1328,18 +1356,14 @@
     const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-mode],[data-amp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile],[data-minsoc]");
     if (!t) { const w = e.target.closest("[data-why]"); if (w) toast(w.dataset.why); return; }
     if (t.dataset.minsoc) { S.plans = null; return act("departure_min_soc", { minSoc: Number(t.dataset.minsoc) }, `Minimum charge ${t.dataset.minsoc}%`); }
-    if (t.dataset.cview && !t.dataset.tab) { S.chargeView = t.dataset.cview; viewCharge(); return; }
+    if (t.dataset.cview && !t.dataset.tab) { go("charge", t.dataset.cview, { keepScroll: true }); return; }
     if (t.dataset.months) { S.months = Number(t.dataset.months); S.showAll = false; chargeHistory($("#cbody")); return; }
     if (t.dataset.editTimer) return editTimer(Number(t.dataset.editTimer));
     if (t.dataset.editProfile) return editProfile(Number(t.dataset.editProfile));
     if (t.dataset.tab) {
-      if (t.dataset.cview) S.chargeView = t.dataset.cview;
-      const changed = S.tab !== t.dataset.tab;
-      S.tab = t.dataset.tab; settings.tab = S.tab; save();
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (changed && document.startViewTransition && !reduce) document.startViewTransition(() => render()); else render();
-      const target = t.dataset.scroll && document.getElementById(t.dataset.scroll);
-      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" }); else window.scrollTo(0, 0);
+      // tapping the section you're in scrolls it back to the top
+      if (t.dataset.tab === S.tab && !t.dataset.cview && t.closest(".tabs")) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      go(t.dataset.tab, t.dataset.cview || null);
       return;
     }
     if (t.dataset.temp) {

@@ -2,6 +2,22 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.4.0] – 2026-12-11
+
+### Changed
+- **New dashboard.**
+  - Big battery percentage and range, with a battery bar that marks the charge limit and flows while charging.
+  - Round controls for lock, climate, charging and honk.
+  - Four equal tiles that each open their section, without repeating what's already shown above them: climate, charging plan or next departure, where the car is parked, and the week's distance or odometer.
+- **Fixed header and tab bar.** They stay in place on every screen and while scrolling. The header keeps one height everywhere and gets a hairline under it once you scroll, and section switches no longer redraw it.
+- **Navigation.**
+  - Each section and charging sub-view has its own address (#/charging/locations…), so the iPhone back swipe and the back button step back through where you've been.
+  - Every section remembers how far you'd scrolled.
+  - Tapping the current tab scrolls back to the top.
+  - The header names the section you're in.
+  - The tab bar floats, with the current section highlighted.
+  - The charging sub-tabs stay pinned under the header.
+
 ## [2.3.0] – 2026-12-11
 
 ### Added
@@ -318,6 +334,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.2...v2.1.0

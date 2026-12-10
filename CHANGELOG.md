@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.7.1] - 2026-12-11
+
+### Fixed
+- Price per kWh and battery size in Settings accept a decimal point or comma (0.52 or 0,52), whatever keyboard the phone shows.
+
 ## [2.7.0] – 2026-12-11
 
 ### Added

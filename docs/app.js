@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.7.0";
+  const VERSION = "2.7.1";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -175,13 +175,14 @@
   const lastCharge = () => (safeJson(localStorage.getItem(chgKey())).sessions || []).slice(-1)[0] || null;
   /** usable battery kWh: yours from Settings, else the Elroq model's (an estimate) */
   function batteryKwh() {
-    if (Number(settings.batteryKwh) > 0) return { kwh: Number(settings.batteryKwh), est: false };
+    const own = Number(String(settings.batteryKwh).replace(",", "."));
+    if (own > 0) return { kwh: own, est: false };
     const t = `${S.data?.vehicle?.title || ""} ${S.data?.vehicle?.model || ""} ${S.data?.vehicle?.name || ""}`;
     const m = /\b(85x?|60|50)\b/.exec(t);
     const map = { 85: 77, "85x": 77, 60: 59, 50: 52 };
     return m ? { kwh: map[m[1]], est: true } : null;
   }
-  const price = (type) => { const v = Number(type === "DC" ? settings.priceDc : settings.priceAc); return v > 0 ? v : null; };
+  const price = (type) => { const v = Number(String((type === "DC" ? settings.priceDc : settings.priceAc) ?? "").replace(",", ".")); return v > 0 ? v : null; };
   const money = (v) => v == null ? "" : new Intl.NumberFormat(undefined, { style: "currency", currency: settings.currency || "EUR", maximumFractionDigits: 2 }).format(v);
   function mondayStart(now = new Date()) {
     const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime();
@@ -1151,6 +1152,8 @@
     });
   }
 
+  // "0,52" and "0.52" both work, whatever the phone's keyboard offers
+  const dec = (v) => (v == null ? v : String(v).trim().replace(/\s/g, "").replace(",", "."));
   const keyHint = (k) => (k ? "••••" + esc(k.slice(-4)) : "");
   const day = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   function quotaText() {
@@ -1194,10 +1197,10 @@
       </div>
       <h3 class="about-h">Charging</h3>
       <div class="pair2">
-        <div class="field"><label for="sPriceAc">Price per kWh, AC</label><input id="sPriceAc" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(settings.priceAc)}" placeholder="0.20"></div>
-        <div class="field"><label for="sPriceDc">Price per kWh, DC</label><input id="sPriceDc" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(settings.priceDc)}" placeholder="0.55"></div>
+        <div class="field"><label for="sPriceAc">Price per kWh, AC</label><input id="sPriceAc" type="text" inputmode="decimal" autocomplete="off" value="${esc(settings.priceAc)}" placeholder="0.20"></div>
+        <div class="field"><label for="sPriceDc">Price per kWh, DC</label><input id="sPriceDc" type="text" inputmode="decimal" autocomplete="off" value="${esc(settings.priceDc)}" placeholder="0.55"></div>
       </div>
-      <div class="field"><label for="sBatt">Usable battery (kWh)</label><input id="sBatt" type="number" inputmode="decimal" step="0.1" min="10" max="150" value="${esc(settings.batteryKwh)}" placeholder="${(() => { const b = batteryKwh(); return b?.est ? `${b.kwh} (estimate for your model)` : "77"; })()}"></div>
+      <div class="field"><label for="sBatt">Usable battery (kWh)</label><input id="sBatt" type="text" inputmode="decimal" autocomplete="off" value="${esc(settings.batteryKwh)}" placeholder="${(() => { const b = batteryKwh(); return b?.est ? `${b.kwh} (estimate for your model)` : "77"; })()}"></div>
       <h3 class="about-h">Extras</h3>
       <div class="row"><span class="lbl">${icon("car")}<div class="one-line"><div>Škoda ID</div>${extrasOn ? `<div class="muted small ellip">${esc(settings.email || "")}</div>` : ""}</div></span>
         <label class="switch"><input type="checkbox" id="sExtras" ${extrasOn ? "checked" : ""}><span></span></label></div>
@@ -1212,7 +1215,7 @@
       <button class="btn quiet-danger" value="logout">Sign out completely</button>
       <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     const vals = () => ({ key: $("#sKey", sheet)?.value.trim(), vin: ($("#sVin", sheet)?.value || $("#sVinTxt", sheet)?.value || "").trim().toUpperCase(),
-      url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), priceAc: $("#sPriceAc", sheet)?.value.trim(), priceDc: $("#sPriceDc", sheet)?.value.trim(), batt: $("#sBatt", sheet)?.value.trim(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
+      url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), priceAc: dec($("#sPriceAc", sheet)?.value), priceDc: dec($("#sPriceDc", sheet)?.value), batt: dec($("#sBatt", sheet)?.value), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
     let v0 = null;
     $("#sExtras", sheet)?.addEventListener("change", (e) => {
       if (extrasOn && !e.target.checked) { $("#sExtrasOff", sheet).click(); return; }

@@ -1,1 +1,1 @@
-{"version":"2.7.0","date":"2026-12-11","notes":["Tab bar docked to the bottom edge","Charging insights: session progress, average and peak power, kWh and cost to the limit, range at the limit","Charging history: average power and cost per session, AC and DC averages"]}
+{"version":"2.7.1","date":"2026-12-11","notes":["Prices and battery size accept both 0.52 and 0,52"]}

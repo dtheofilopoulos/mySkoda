@@ -1,0 +1,469 @@
+/* mySkoda web app */
+(() => {
+  "use strict";
+  const $ = (s, el = document) => el.querySelector(s);
+  const view = $("#view");
+  const sheet = $("#sheet");
+  const KEY = "myskoda.settings";
+  const onPages = /github\.io$/.test(location.hostname);
+
+  // ------------------------------------------------------------------ settings
+  const settings = Object.assign(
+    { url: onPages ? "" : location.origin, token: "", demo: false, vin: "" },
+    safeJson(localStorage.getItem(KEY))
+  );
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
+  function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return {}; } }
+
+  // ------------------------------------------------------------------ api
+  class BridgeApi {
+    constructor(url, token) { this.url = url.replace(/\/+$/, ""); this.token = token; }
+    async req(path, opts = {}) {
+      let res;
+      try {
+        res = await fetch(this.url + path, {
+          ...opts,
+          headers: { Authorization: "Bearer " + this.token, "Content-Type": "application/json", ...(opts.headers || {}) },
+        });
+      } catch (e) {
+        throw new Error("Can't reach the bridge at " + this.url);
+      }
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(body.error || "HTTP " + res.status), { status: res.status });
+      return body;
+    }
+    ping() { return this.req("/api/ping"); }
+    vehicles() { return this.req("/api/vehicles"); }
+    overview(vin, force) { return this.req(`/api/vehicles/${vin}${force ? "?refresh=1" : ""}`); }
+    trips(vin, period, offset) { return this.req(`/api/vehicles/${vin}/trips?period=${period}&offset=${offset}`); }
+    action(vin, name, body) { return this.req(`/api/vehicles/${vin}/actions/${name}`, { method: "POST", body: JSON.stringify(body || {}) }); }
+  }
+  let api = null;
+  function makeApi() { api = settings.demo ? window.DemoApi : (settings.url && settings.token ? new BridgeApi(settings.url, settings.token) : null); }
+
+  // ------------------------------------------------------------------ state
+  const S = { tab: "car", vehicles: [], data: null, loading: false, trips: null, period: "week", offset: 0, temp: null, map: null };
+  const caps = () => (S.data && S.data.vehicle && S.data.vehicle.capabilities) || [];
+  const has = (...c) => !caps().length || c.some((x) => caps().includes(x));
+
+  // ------------------------------------------------------------------ format
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v, d = 0) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
+  const icon = (id) => `<svg><use href="#i-${id}"/></svg>`;
+  const nice = (s) => (s == null ? "–" : String(s).replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()));
+  function rel(iso) {
+    if (!iso) return "unknown";
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return m + " min ago";
+    const h = Math.round(m / 60);
+    if (h < 24) return h + " h ago";
+    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  const minutes = (m) => (m == null ? "–" : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `${m} min`);
+
+  // ------------------------------------------------------------------ toast
+  function toast(msg, kind = "") {
+    const el = document.createElement("div");
+    el.className = "toast " + kind;
+    el.innerHTML = (kind === "bad" ? icon("warn") : "") + `<span>${esc(msg)}</span>`;
+    $("#toasts").appendChild(el);
+    setTimeout(() => el.remove(), kind === "bad" ? 6000 : 3500);
+  }
+
+  // ------------------------------------------------------------------ loading
+  async function loadVehicles() {
+    S.vehicles = await api.vehicles();
+    if (!S.vehicles.length) throw new Error("No vehicles on this MyŠkoda account");
+    if (!S.vehicles.some((v) => v.vin === settings.vin)) { settings.vin = S.vehicles[0].vin; save(); }
+  }
+  async function refresh(force = false) {
+    if (!api) return welcome();
+    S.loading = true; spin(true);
+    try {
+      if (!S.vehicles.length) await loadVehicles();
+      S.data = await api.overview(settings.vin, force);
+      header();
+      render();
+      const errs = Object.keys(S.data.errors || {});
+      if (force && errs.length) toast("Some data unavailable: " + errs.join(", "), "");
+    } catch (e) {
+      if (e.status === 401) { toast("Access token rejected", "bad"); openSettings(); }
+      else toast(e.message, "bad");
+      if (!S.data) view.innerHTML = `<div class="card full empty">${icon("warn")}<div>${esc(e.message)}</div><br><button class="btn" data-act="settings">Open settings</button></div>`;
+    } finally { S.loading = false; spin(false); }
+  }
+  function spin(on) { $("#refreshBtn").classList.toggle("spin", on); }
+
+  function header() {
+    const v = S.data?.vehicle || {};
+    $("#carName .name").textContent = v.name || v.title || "mySkoda";
+    $("#carPlate").textContent = [v.plate, settings.demo ? "Demo mode" : null].filter(Boolean).join(" · ");
+    const chargeTab = $('[data-tab="charge"]');
+    chargeTab.hidden = !(S.data?.charging || has("CHARGING", "CHARGING_MEB", "CHARGING_MQB"));
+  }
+
+  // ------------------------------------------------------------------ actions
+  async function act(name, body = {}, label = "Command") {
+    if (!api) return;
+    if (["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin) {
+      const spin = await askPin(label);
+      if (!spin) return;
+      body.spin = spin;
+    }
+    toast(label + " sent…");
+    try {
+      await api.action(settings.vin, name, body);
+      toast(label + ": accepted by the car", "ok");
+      setTimeout(() => refresh(true), settings.demo ? 100 : 15000);
+    } catch (e) {
+      toast(label + " failed: " + e.message, "bad");
+    }
+  }
+
+  // ------------------------------------------------------------------ views
+  function render() {
+    if (!S.data) { view.innerHTML = `<div class="skeleton full"></div><div class="skeleton"></div><div class="skeleton"></div>`; return; }
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === S.tab));
+    if (S.tab !== "map" && S.map) { S.map.remove(); S.map = null; }
+    ({ car: viewCar, climate: viewClimate, charge: viewCharge, map: viewMap, trips: viewTrips }[S.tab] || viewCar)();
+  }
+
+  const silhouette = `<svg class="silhouette" viewBox="0 0 240 100"><path d="M18 70h204M14 70l6-20c2-6 7-9 13-10l30-4 24-16c5-3 10-4 16-4h48c6 0 11 2 15 6l20 18 22 4c7 1 12 6 13 13l1 13"/><circle cx="60" cy="72" r="13"/><circle cx="182" cy="72" r="13"/><path d="M92 36h46V20M140 36h40"/></svg>`;
+
+  function viewCar() {
+    const d = S.data, st = d.status || {}, r = d.range || {}, m = d.maintenance || {}, h = d.health || {};
+    const ch = d.charging || {};
+    const ev = (r.primary?.socPct != null) || ch.socPct != null;
+    const pct = ev ? (ch.socPct ?? r.primary?.socPct) : r.primary?.fuelPct;
+    const range = r.totalKm ?? ch.rangeKm ?? r.primary?.km;
+    const mileage = h.mileageKm ?? m.mileageKm;
+    const locked = st.locked;
+    const open = [["doors", "Doors"], ["windows", "Windows"], ["trunk", "Boot"], ["bonnet", "Bonnet"], ["sunroof", "Sunroof"]]
+      .filter(([k]) => st[k] && st[k] !== "UNSUPPORTED");
+    const warnings = (h.warnings || []).filter((w) => w.defects);
+
+    view.innerHTML = `
+      <section class="hero full">
+        ${d.vehicle.render ? `<img src="${esc(d.vehicle.render)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(window.__sil))">` : silhouette}
+        <div class="stats">
+          <div class="stat"><b>${num(pct)}<small>%</small></b><span>${ev ? "Battery" : "Fuel"}</span></div>
+          <div class="stat"><b>${num(range)}<small> km</small></b><span>Range</span></div>
+          <div class="stat"><b>${num(mileage)}</b><span>km total</span></div>
+        </div>
+        <div class="updated" title="When the car last reported">Car reported ${rel(st.updated || r.updated)}</div>
+      </section>
+
+      ${has("ACCESS") ? `
+      <button class="lock-btn ${locked === false ? "unlocked" : ""}" data-act="${locked === false ? "lock" : "unlock"}">
+        <div class="ring">${icon(locked === false ? "unlock" : "lock")}</div>
+        <div><b>${locked == null ? "Lock state unknown" : locked ? "Locked" : "Unlocked"}</b>
+        <span>Tap to ${locked === false ? "lock" : "unlock"} · needs your S-PIN</span></div>
+      </button>` : ""}
+
+      <div class="quick">
+        ${has("HONK_AND_FLASH") ? `<button class="btn" data-act="honk_flash">${icon("horn")}Honk & flash</button>
+        <button class="btn" data-act="flash">${icon("light")}Flash</button>` : ""}
+        <button class="btn" data-act="wakeup" title="Ask the car to send fresh data (uses a little battery)">${icon("wake")}Wake car</button>
+      </div>
+
+      <div class="card">
+        <h3>Status</h3>
+        ${open.map(([k, l]) => `<div class="row"><span class="lbl">${l}</span><span class="chip ${st[k] === "OPEN" ? "warn" : st[k] === "CLOSED" ? "" : "off"}">${nice(st[k])}</span></div>`).join("")}
+        ${st.lights ? `<div class="row"><span class="lbl">Lights</span><span class="chip ${st.lights === "ON" ? "warn" : "off"}">${nice(st.lights)}</span></div>` : ""}
+        ${!open.length && !st.lights ? `<div class="muted small">No status reported.</div>` : ""}
+      </div>
+
+      <div class="card">
+        <h3>Service <small>${m.updated ? rel(m.updated) : ""}</small></h3>
+        ${m.inspectionDays != null || m.inspectionKm != null ? `<div class="row"><span class="lbl">${icon("wrench")}Inspection due</span><span class="val">${[m.inspectionDays != null ? num(m.inspectionDays) + " days" : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" / ")}</span></div>` : ""}
+        ${m.oilDays != null || m.oilKm != null ? `<div class="row"><span class="lbl">${icon("flame")}Oil service</span><span class="val">${[m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ")}</span></div>` : ""}
+        ${warnings.length ? warnings.map((w) => `<div class="row"><span class="lbl" style="color:var(--warn)">${icon("warn")}${nice(w.category)}</span><span class="val">${w.defects} warning${w.defects > 1 ? "s" : ""}</span></div>`).join("") : `<div class="row"><span class="lbl">${icon("car")}Warning lights</span><span class="chip">None</span></div>`}
+        ${m.partner ? `<div class="row"><span class="lbl"><div><div>${esc(m.partner.name)}</div><div class="muted small">${esc([m.partner.street, m.partner.house].filter(Boolean).join(" "))}${m.partner.city ? ", " + esc(m.partner.city) : ""}</div></div></span>
+          <span class="top-actions">${m.partner.phone ? `<a class="icon-btn" href="tel:${esc(m.partner.phone)}" title="Call">${icon("phone")}</a>` : ""}${m.partner.lat ? `<a class="icon-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${m.partner.lat},${m.partner.lon}" title="Directions">${icon("nav")}</a>` : ""}</span></div>` : ""}
+      </div>
+      ${d.vehicle.title || d.vehicle.software ? `<div class="card full"><h3>Vehicle</h3>
+        <div class="row"><span class="lbl">Model</span><span class="val">${esc(d.vehicle.title || d.vehicle.model)} ${esc(d.vehicle.modelYear || "")}</span></div>
+        <div class="row"><span class="lbl">VIN</span><span class="val small">${esc(d.vehicle.vin)}</span></div>
+        ${d.vehicle.software ? `<div class="row"><span class="lbl">Software</span><span class="val">${esc(d.vehicle.software)}</span></div>` : ""}
+      </div>` : ""}
+    `;
+  }
+  window.__sil = silhouette;
+
+  function viewClimate() {
+    const c = S.data.climate;
+    if (!c) { view.innerHTML = emptyCard("fan", "Climate data isn't available for this car.", S.data.errors?.climate); return; }
+    if (S.temp == null) S.temp = c.targetC ?? 21;
+    const on = c.state && !["OFF", "INVALID"].includes(c.state);
+    const winOn = c.windowHeatingFront === "ON" || c.windowHeatingRear === "ON";
+    view.innerHTML = `
+      <div class="card full center">
+        <h3>Cabin <small>${rel(c.updated)}</small></h3>
+        <span class="state-pill ${on ? "on" : ""}">${icon("fan")}${on ? nice(c.state) : "Off"}${on && c.readyAt ? " · ready " + new Date(c.readyAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+        <div class="dial">
+          <button class="round" data-temp="-0.5" title="Cooler">${icon("minus")}</button>
+          <div class="temp" id="temp">${S.temp.toFixed(1)}<sup>°C</sup></div>
+          <button class="round" data-temp="0.5" title="Warmer">${icon("plus")}</button>
+        </div>
+        <div class="muted small">${c.outsideC != null ? `Outside ${num(c.outsideC, 1)} °C` : ""}</div>
+        <br>
+        <div class="actions">
+          ${on ? `<button class="btn danger" data-act="ac_stop">Stop climate</button>
+                  <button class="btn" data-act="target_temperature">Set ${S.temp.toFixed(1)} °C</button>`
+               : `<button class="btn primary block" data-act="ac_start">Start climate at ${S.temp.toFixed(1)} °C</button>`}
+        </div>
+      </div>
+      <div class="card">
+        <h3>Extras</h3>
+        <div class="row"><span class="lbl">${icon("window")}Window heating</span>${toggle("window_heating", winOn)}</div>
+        ${has("ACTIVE_VENTILATION") && caps().length ? `<div class="row"><span class="lbl">${icon("fan")}Ventilation</span>
+          <span class="top-actions"><button class="btn" data-act="ventilation_start">Start</button><button class="btn" data-act="ventilation_stop">Stop</button></span></div>` : ""}
+        ${has("AUXILIARY_HEATING") && caps().length ? `<div class="row"><span class="lbl">${icon("flame")}Auxiliary heating</span>
+          <span class="top-actions"><button class="btn" data-act="aux_heating_start">Start</button><button class="btn" data-act="aux_heating_stop">Stop</button></span></div>` : ""}
+        ${c.plug ? `<div class="row"><span class="lbl">${icon("plug")}Charging cable</span><span class="chip ${c.plug === "CONNECTED" ? "" : "off"}">${nice(c.plug)}</span></div>` : ""}
+        <div class="row"><span class="lbl">Runs on battery</span><span class="val">${c.withoutExternalPower == null ? "–" : c.withoutExternalPower ? "Allowed" : "Plugged-in only"}</span></div>
+      </div>
+      <div class="card">
+        <h3>Timers</h3>
+        ${(c.timers || []).length ? c.timers.map((t) => `<div class="row"><span class="lbl"><div><b>${esc(String(t.time || "").slice(0, 5))}</b><div class="muted small">${t.type === "ONE_OFF" ? "Once" : (t.days || []).map((d) => d.slice(0, 2)).join(" ")}</div></div></span><span class="chip ${t.enabled ? "" : "off"}">${t.enabled ? "On" : "Off"}</span></div>`).join("")
+          : `<div class="muted small">No climate timers set. Timers are set in the car or the official app.</div>`}
+      </div>`;
+  }
+
+  function viewCharge() {
+    const c = S.data.charging;
+    if (!c) { view.innerHTML = emptyCard("bolt", "Charging data isn't available for this car.", S.data.errors?.charging); return; }
+    const soc = c.socPct ?? 0;
+    const charging = c.state === "CHARGING";
+    const C = 2 * Math.PI * 88;
+    const limits = [50, 60, 70, 80, 90, 100];
+    view.innerHTML = `
+      <div class="card full center ${charging ? "charging" : ""}">
+        <h3>Battery <small>${rel(c.updated)}</small></h3>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="88"/>
+            <circle class="bar" cx="100" cy="100" r="88" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - soc / 100)}"/></svg>
+          <div class="inner"><b>${num(soc)}%</b><span>${num(c.rangeKm)} km</span></div>
+        </div>
+        <span class="state-pill ${charging ? "on" : ""}">${icon("bolt")}${nice(c.state || "Unknown")}${charging && c.powerKw ? ` · ${num(c.powerKw, 1)} kW` : ""}</span>
+        ${charging ? `<p class="muted small">${c.minutesToFull != null ? `Full (to ${num(c.targetPct)}%) in ${minutes(c.minutesToFull)}` : ""}${c.rateKmh ? ` · +${num(c.rateKmh)} km/h` : ""}</p>` : "<br>"}
+        <div class="actions" style="margin-top:6px">
+          ${charging ? `<button class="btn danger block" data-act="charge_stop">Stop charging</button>` : `<button class="btn ok block" data-act="charge_start">Start charging</button>`}
+        </div>
+      </div>
+      <div class="card">
+        <h3>Charge limit</h3>
+        <div class="seg">${limits.map((l) => `<button class="${c.targetPct === l ? "on" : ""}" data-limit="${l}">${l}</button>`).join("")}</div>
+        <p class="muted small" style="margin:10px 0 0">80% is kinder to the battery for daily driving.</p>
+      </div>
+      <div class="card">
+        <h3>Settings</h3>
+        ${c.batteryCare != null ? `<div class="row"><span class="lbl">${icon("leaf")}Battery care</span>${toggle("battery_care", c.batteryCare === "ACTIVATED")}</div>` : ""}
+        ${c.maxCurrent != null ? `<div class="row"><span class="lbl">${icon("bolt")}Reduced AC current</span>${toggle("reduced_current", c.maxCurrent === "REDUCED")}</div>` : ""}
+        ${c.autoUnlockPlug != null ? `<div class="row"><span class="lbl">${icon("plug")}Release cable when charged</span>${toggle("auto_unlock_plug", c.autoUnlockPlug !== "OFF")}</div>` : ""}
+        <div class="row"><span class="lbl">Charger type</span><span class="val">${esc(c.type || "–")}</span></div>
+      </div>`;
+  }
+
+  function viewMap() {
+    const p = S.data.position;
+    if (!p || p.lat == null) {
+      view.innerHTML = emptyCard("pin", "No parked position. The car doesn't report one while it's being driven.", S.data.errors?.position);
+      return;
+    }
+    view.innerHTML = `
+      <div id="map" class="full"></div>
+      <div class="card full">
+        <div class="row"><span class="lbl">${icon("pin")}<div><div>${esc(p.address || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`)}</div><div class="muted small">Parked · ${rel(p.updated)}</div></div></span>
+          <span class="top-actions">
+            <a class="btn primary" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking">${icon("nav")}Walk there</a>
+          </span></div>
+      </div>`;
+    const go = () => {
+      if (!window.L) return setTimeout(go, 150);
+      S.map = L.map("map", { zoomControl: false, attributionControl: true }).setView([p.lat, p.lon], 16);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+      }).addTo(S.map);
+      L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<div class="car-marker">${icon("car")}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) }).addTo(S.map);
+      navigator.geolocation?.getCurrentPosition?.((pos) => {
+        if (!S.map) return;
+        const me = [pos.coords.latitude, pos.coords.longitude];
+        L.circleMarker(me, { radius: 7, color: "#fff", weight: 2, fillColor: "#34d6a0", fillOpacity: 1 }).addTo(S.map);
+        S.map.fitBounds(L.latLngBounds([me, [p.lat, p.lon]]).pad(0.3), { maxZoom: 17 });
+      }, () => {}, { timeout: 8000, maximumAge: 60000 });
+    };
+    go();
+  }
+
+  async function viewTrips() {
+    view.innerHTML = `
+      <div class="card full">
+        <div class="pager">
+          <button class="icon-btn" data-offset="1" title="Earlier">${icon("chev-l")}</button>
+          <div class="seg"><button class="${S.period === "week" ? "on" : ""}" data-period="week">Week</button><button class="${S.period === "month" ? "on" : ""}" data-period="month">Month</button></div>
+          <button class="icon-btn" data-offset="-1" title="Later" ${S.offset === 0 ? "disabled style='opacity:.35'" : ""}>${icon("chev-r")}</button>
+        </div>
+        <div id="tripBody"><div class="skeleton" style="margin-top:14px"></div></div>
+      </div>`;
+    try {
+      const key = `${settings.vin}|${S.period}|${S.offset}`;
+      if (!S.trips || S.trips.key !== key) S.trips = { key, data: await api.trips(settings.vin, S.period, S.offset) };
+      if (S.tab !== "trips") return;
+      const t = S.trips.data;
+      const max = Math.max(1, ...t.days.map((d) => d.km || 0));
+      const fmtDay = (iso) => {
+        const d = new Date(iso + "T12:00:00");
+        return S.period === "week" ? d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2) : d.getDate();
+      };
+      const range = t.days.length ? `${new Date(t.days[0].date).toLocaleDateString(undefined, { day: "numeric", month: "short" })} – ${new Date(t.days[t.days.length - 1].date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "";
+      const cons = t.avgElectric != null ? `${num(t.avgElectric, 1)}<small>kWh</small>` : t.avgFuel != null ? `${num(t.avgFuel, 1)}<small>l</small>` : "–";
+      $("#tripBody").innerHTML = `
+        <p class="muted small center" style="margin:12px 0 4px">${range}</p>
+        <div class="stats">
+          <div class="stat"><b>${num(t.totalKm)}</b><span>km</span></div>
+          <div class="stat"><b>${minutes(t.totalMinutes)}</b><span>driving</span></div>
+          <div class="stat"><b>${cons}</b><span>per 100 km</span></div>
+        </div>
+        <div class="bars">${t.days.map((d) => `<div class="b" title="${esc(d.date)}: ${num(d.km)} km${d.trips ? `, ${d.trips} trips` : ""}"><i style="height:${(100 * (d.km || 0)) / max}%"></i>${S.period === "week" || t.days.length <= 10 || new Date(d.date).getDate() % 5 === 1 ? `<span>${fmtDay(d.date)}</span>` : "<span>&nbsp;</span>"}</div>`).join("")}</div>
+        ${t.avgSpeed != null ? `<div class="row" style="margin-top:8px"><span class="lbl">Average speed</span><span class="val">${num(t.avgSpeed)} km/h</span></div>` : ""}
+        ${t.cost != null ? `<div class="row"><span class="lbl">Estimated cost</span><span class="val">${num(t.cost, 2)} ${esc(t.currency || "")}</span></div>` : ""}`;
+    } catch (e) {
+      const b = $("#tripBody");
+      if (b) b.innerHTML = `<div class="empty">${icon("route")}<div>${esc(e.message)}</div></div>`;
+    }
+  }
+
+  const toggle = (name, on) => `<label class="switch"><input type="checkbox" data-toggle="${name}" ${on ? "checked" : ""}><span></span></label>`;
+  const emptyCard = (ic, msg, err) => `<div class="card full empty">${icon(ic)}<div>${esc(msg)}</div>${err ? `<div class="small" style="margin-top:6px">${esc(err)}</div>` : ""}</div>`;
+
+  // ------------------------------------------------------------------ sheets
+  function openSheet(html) {
+    sheet.innerHTML = `<form method="dialog" class="sheet">${html}</form>`;
+    if (!sheet.open) sheet.showModal();
+    return sheet;
+  }
+
+  function askPin(label) {
+    return new Promise((resolve) => {
+      openSheet(`
+        <h2>${esc(label)}<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
+        <p>Enter your 4-digit S-PIN. It is sent once to Škoda and never stored.</p>
+        <div class="pin">${[0, 1, 2, 3].map(() => `<input inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="off">`).join("")}</div>
+        <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok" id="pinOk">Confirm</button></div>`);
+      const inputs = [...sheet.querySelectorAll(".pin input")];
+      inputs[0].focus();
+      inputs.forEach((inp, i) => {
+        inp.addEventListener("input", () => {
+          inp.value = inp.value.replace(/\D/g, "").slice(-1);
+          if (inp.value && inputs[i + 1]) inputs[i + 1].focus();
+          if (inputs.every((x) => x.value)) $("#pinOk").click();
+        });
+        inp.addEventListener("keydown", (e) => { if (e.key === "Backspace" && !inp.value && inputs[i - 1]) inputs[i - 1].focus(); });
+      });
+      sheet.addEventListener("close", function done() {
+        sheet.removeEventListener("close", done);
+        const pin = inputs.map((x) => x.value).join("");
+        resolve(sheet.returnValue === "ok" && /^\d{4}$/.test(pin) ? pin : null);
+        inputs.forEach((x) => (x.value = ""));
+      });
+    });
+  }
+
+  function openSettings() {
+    const cars = S.vehicles.length > 1
+      ? `<div class="field"><label>Vehicle</label><select id="sVin">${S.vehicles.map((v) => `<option value="${esc(v.vin)}" ${v.vin === settings.vin ? "selected" : ""}>${esc(v.name || v.title || v.vin)}</option>`).join("")}</select></div>` : "";
+    openSheet(`
+      <h2>Settings<button class="icon-btn" value="cancel" title="Close">${icon("x")}</button></h2>
+      <p>The app talks to your own mySkoda bridge, which holds your MyŠkoda login. See the README to set it up.</p>
+      <div class="field"><label for="sUrl">Bridge address</label><input id="sUrl" type="url" placeholder="https://car.example.com" value="${esc(settings.url)}"></div>
+      <div class="field"><label for="sTok">Access token</label><input id="sTok" type="password" autocomplete="off" value="${esc(settings.token)}"></div>
+      ${cars}
+      <div class="row"><span class="lbl">Demo mode (sample car)</span><label class="switch"><input type="checkbox" id="sDemo" ${settings.demo ? "checked" : ""}><span></span></label></div>
+      <div class="actions"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="save" id="sSave">Save & connect</button></div>
+      <p class="small center">mySkoda is unofficial and not affiliated with Škoda Auto.</p>`);
+    sheet.addEventListener("close", function done() {
+      sheet.removeEventListener("close", done);
+      if (sheet.returnValue !== "save") return;
+      const vinSel = $("#sVin", sheet);
+      const changed = settings.url !== $("#sUrl", sheet).value.trim() || settings.token !== $("#sTok", sheet).value.trim() || settings.demo !== $("#sDemo", sheet).checked;
+      settings.url = $("#sUrl", sheet).value.trim();
+      settings.token = $("#sTok", sheet).value.trim();
+      settings.demo = $("#sDemo", sheet).checked;
+      if (vinSel) settings.vin = vinSel.value;
+      save();
+      if (changed) { S.vehicles = []; S.data = null; S.trips = null; }
+      else { S.data = null; S.trips = null; }
+      makeApi();
+      start();
+    });
+  }
+
+  function welcome() {
+    document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = true));
+    view.innerHTML = `
+      <div class="welcome full">
+        <img class="logo" src="icon.svg" alt="">
+        <h1>Your car, in the browser</h1>
+        <p class="muted">Check status, lock or unlock, warm up the cabin, manage charging, find where you parked and review trips. The app talks to a small bridge you run at home, so your MyŠkoda login stays with you.</p>
+        <button class="btn primary block" data-act="settings">Connect to my bridge</button>
+        <button class="btn block" data-act="demo">Try the demo car</button>
+        <p class="small muted center">Unofficial project, not affiliated with Škoda Auto.</p>
+      </div>`;
+  }
+
+  // ------------------------------------------------------------------ events
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset]");
+    if (!t) return;
+    if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
+    if (t.dataset.temp) {
+      S.temp = Math.min(30, Math.max(16, (S.temp ?? 21) + Number(t.dataset.temp)));
+      $("#temp").innerHTML = `${S.temp.toFixed(1)}<sup>°C</sup>`;
+      document.querySelectorAll('[data-act="ac_start"],[data-act="target_temperature"]').forEach((b) => {
+        b.textContent = b.dataset.act === "ac_start" ? `Start climate at ${S.temp.toFixed(1)} °C` : `Set ${S.temp.toFixed(1)} °C`;
+      });
+      return;
+    }
+    if (t.dataset.limit) { act("charge_limit", { limit: Number(t.dataset.limit) }, `Charge limit ${t.dataset.limit}%`); return; }
+    if (t.dataset.period) { S.period = t.dataset.period; S.offset = 0; viewTrips(); return; }
+    if (t.dataset.offset) { S.offset = Math.max(0, S.offset + Number(t.dataset.offset)); viewTrips(); return; }
+    const a = t.dataset.act;
+    const labels = { lock: "Lock", unlock: "Unlock", honk_flash: "Honk & flash", flash: "Flash", wakeup: "Wake car",
+      ac_stop: "Stop climate", charge_start: "Start charging", charge_stop: "Stop charging",
+      ventilation_start: "Start ventilation", ventilation_stop: "Stop ventilation",
+      aux_heating_start: "Start auxiliary heating", aux_heating_stop: "Stop auxiliary heating" };
+    if (a === "settings") return openSettings();
+    if (a === "demo") { settings.demo = true; save(); makeApi(); return start(); }
+    if (a === "ac_start") return act("ac_start", { temperature: S.temp }, `Climate ${S.temp.toFixed(1)} °C`);
+    if (a === "target_temperature") return act("target_temperature", { temperature: S.temp }, `Temperature ${S.temp.toFixed(1)} °C`);
+    if (labels[a]) return act(a, {}, labels[a]);
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target.closest("[data-toggle]");
+    if (!t) return;
+    const n = t.dataset.toggle, on = t.checked;
+    if (n === "window_heating") return act(on ? "window_heating_start" : "window_heating_stop", {}, on ? "Window heating on" : "Window heating off");
+    act(n, { enabled: on }, `${{ battery_care: "Battery care", reduced_current: "Reduced current", auto_unlock_plug: "Cable release" }[n]} ${on ? "on" : "off"}`);
+  });
+  $("#refreshBtn").addEventListener("click", () => refresh(true));
+  $("#settingsBtn").addEventListener("click", openSettings);
+  $("#carName").addEventListener("click", () => S.vehicles.length > 1 && openSettings());
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && api && Date.now() - lastAuto > 120000) auto(); });
+
+  let lastAuto = 0;
+  function auto() { lastAuto = Date.now(); if (!S.loading && !sheet.open) refresh(false); }
+  setInterval(() => { if (!document.hidden && api) auto(); }, 5 * 60000);
+
+  function start() {
+    document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = false));
+    if (!api) return welcome();
+    render();
+    refresh(false);
+  }
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  makeApi();
+  start();
+})();

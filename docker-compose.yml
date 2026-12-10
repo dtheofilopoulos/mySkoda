@@ -1,0 +1,8 @@
+services:
+  myskoda:
+    build: .
+    container_name: myskoda
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8765:8765"

@@ -450,8 +450,9 @@
     const go = () => {
       if (!window.L) return setTimeout(go, 150);
       S.map = L.map("map", { zoomControl: false, attributionControl: true }).setView([p.lat, p.lon], 16);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, className: "map-tiles",
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(S.map);
       L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<div class="car-marker">${icon("car")}</div>`, iconSize: [38, 38], iconAnchor: [19, 19] }) }).addTo(S.map);
       navigator.geolocation?.getCurrentPosition?.((pos) => {

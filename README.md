@@ -100,7 +100,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 ## Credits
 
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda): MyŠkoda API library (MIT)
-- [Leaflet](https://leafletjs.com) with © OpenStreetMap and © CARTO map tiles
+- [Leaflet](https://leafletjs.com) with © OpenStreetMap map tiles
 - [Inter](https://rsms.me/inter/) typeface
 
 ## Licence

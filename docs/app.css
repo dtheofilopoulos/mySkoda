@@ -338,3 +338,7 @@ dialog { overscroll-behavior: contain; }
 .hero-img .car-art { margin-top: -4px; }
 .charging .port-glow { animation: portglow 1.6s ease-in-out infinite; }
 @keyframes portglow { 0%, 100% { opacity: 0; } 50% { opacity: .55; } }
+/* OpenStreetMap tiles (no API key), darkened to match the app */
+.map-tiles { filter: invert(1) hue-rotate(200deg) brightness(.95) contrast(.88) saturate(.6); }
+.leaflet-control-attribution { background: rgba(10,20,40,.7) !important; color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--accent2) !important; }

@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.0.1";
+  const VERSION = "2.0.2";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -11,7 +11,7 @@
   // ------------------------------------------------------------------ settings
   const DEFAULT_BRIDGE = (window.MYSKODA_BRIDGE || "").replace(/\/+$/, "") || (onPages ? "" : location.origin);
   const settings = Object.assign(
-    { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "" },
+    { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "" },
     safeJson(localStorage.getItem(KEY))
   );
   delete settings.token; delete settings.session; delete settings.demo;
@@ -247,8 +247,8 @@
 
   function header() {
     const v = S.data?.vehicle || {};
-    $("#carName .name").textContent = v.name || v.title || "mySkoda";
-    $("#carPlate").textContent = v.plate || "";
+    $("#carName .name").textContent = settings.carName || v.name || v.title || "mySkoda";
+    $("#carPlate").textContent = settings.plate || v.plate || "";
     const chargeTab = $('[data-tab="charge"]');
     chargeTab.hidden = !(S.data?.charging || has("CHARGING", "CHARGING_MEB", "CHARGING_MQB"));
     $('[data-tab="trips"]').hidden = !X();
@@ -1037,6 +1037,10 @@
       <div class="field"><label for="sKey">${settings.apiKey ? "Replace API key" : "API key"}</label><input id="sKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key from the MyŠkoda app"></div>
       <p class="small"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create or renew a key in the MyŠkoda app</a></p>
       ${cars || `<div class="field"><label for="sVinTxt">VIN</label><input id="sVinTxt" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}"></div>`}
+      <h3 class="about-h">Your car</h3>
+      <div class="field"><label for="sName">Name</label><input id="sName" type="text" maxlength="40" value="${esc(settings.carName)}" placeholder="${esc(S.data?.vehicle?.name || "From Škoda")}"></div>
+      <div class="field"><label for="sPlate">Number plate</label><input id="sPlate" type="text" maxlength="15" autocapitalize="characters" spellcheck="false" value="${esc(settings.plate)}" placeholder="${esc(S.data?.vehicle?.plate || "e.g. IKX-1234")}"></div>
+      <p class="muted small">Shown in mySkoda only. Leave empty to use what Škoda has on file.</p>
       <h3 class="about-h">Extras (Škoda ID)</h3>
       <p class="muted small">Lock and unlock, honk & flash, trips, charging history, departure timers, service and camping mode aren't in the official API yet. They use your Škoda ID and the older app interface, which Škoda is switching off for unofficial apps.</p>
       ${extrasOn ? `<div class="row"><span class="lbl">Signed in</span><span class="val">${esc(settings.email || "Škoda ID")}</span></div>
@@ -1052,7 +1056,7 @@
       </details>
       <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     const vals = () => ({ key: $("#sKey", sheet)?.value.trim(), vin: ($("#sVin", sheet)?.value || $("#sVinTxt", sheet)?.value || "").trim().toUpperCase(),
-      url: $("#sUrl", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
+      url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
     let v0 = null;
     sheet.querySelectorAll("button[value]").forEach((b) => b.addEventListener("click", () => { v0 = vals(); }));
     sheet.addEventListener("close", async function done() {
@@ -1073,6 +1077,8 @@
         return;
       }
       if (v !== "save") return;
+      if (f.plate != null) settings.plate = f.plate;
+      if (f.name != null) settings.carName = f.name;
       if (f.key) settings.apiKey = f.key;
       if (f.vin && /^[A-Z0-9]{17}$/.test(f.vin)) settings.vin = f.vin; else if (f.vin) return toast("A VIN has 17 letters and numbers.", "bad");
       if (f.url != null && f.url !== settings.url) { settings.url = f.url; S.vehicles = []; }

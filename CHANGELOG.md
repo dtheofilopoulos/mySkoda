@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.2] – 2026-12-11
+
+### Added
+- **Number plate and car name in Settings**, for when Škoda has none on file. They show in mySkoda only. Leave them empty to use Škoda's.
+
 ## [2.0.1] – 2026-12-10
 
 ### Added
@@ -278,6 +283,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.1...v2.0.2
 [2.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.2...v2.0.0
 [1.12.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.1...v1.12.2

@@ -795,3 +795,25 @@ body.welcoming .tabs, body.welcoming::after { display: none; }
 .map-actions .icon-btn { background: var(--surface2); }
 @media (orientation: landscape) and (max-height: 540px) { .map-wrap { flex-direction: row; } .map-wrap .gmap { height: calc(100vh - 80px); flex: 1.4; } .map-card { flex: 1; } }
 .map-wrap .gmap { border-radius: 0; min-height: 0; overflow: visible; background: var(--surface2); }
+
+/* 2.6.1: tab bar docked to the bottom edge, like a native app (no floating gap) */
+.tabs {
+  left: 0 !important; right: 0 !important; bottom: 0 !important;
+  border-radius: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; box-shadow: none !important;
+  padding: var(--s1) var(--s2) calc(env(safe-area-inset-bottom) + var(--s1)) !important;
+  background: var(--bg) !important;
+}
+.tabs button { min-height: 52px; }
+.tabs button.active::before { inset: 2px 6px; border-radius: 16px; }
+#app { padding-bottom: calc(60px + env(safe-area-inset-bottom) + var(--s4)) !important; }
+body::after { height: calc(60px + env(safe-area-inset-bottom) + 24px); background: linear-gradient(to bottom, transparent, var(--bg) 60%); }
+.topbar, .tabs { view-transition-name: none; }
+@media (min-width: 900px) {
+  .tabs { right: auto !important; top: 0 !important; border-top: 0 !important; border-right: 1px solid var(--line) !important; padding: 88px var(--s2) var(--s2) !important; }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .tabs { right: auto !important; top: 0 !important; border-top: 0 !important; border-right: 1px solid var(--line) !important;
+    padding: var(--s2) var(--s1) var(--s2) calc(env(safe-area-inset-left) + var(--s1)) !important; }
+  #app { padding-bottom: var(--s4) !important; }
+}
+.linkish-chip { border: 0; cursor: pointer; color: var(--accent2); font: inherit; font-size: 12px; }

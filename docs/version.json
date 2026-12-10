@@ -1,1 +1,1 @@
-{"version":"2.6.0","date":"2026-12-11","notes":["Full design audit: switches for lock, climate and charging, a map like the official app, cleaner details and less repetition","Fixes for light mode, landscape and the start screen"]}
+{"version":"2.7.0","date":"2026-12-11","notes":["Tab bar docked to the bottom edge","Charging insights: session progress, average and peak power, kWh and cost to the limit, range at the limit","Charging history: average power and cost per session, AC and DC averages"]}

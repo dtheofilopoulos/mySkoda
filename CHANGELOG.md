@@ -2,6 +2,23 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.7.0] – 2026-12-11
+
+### Added
+- **Charging insights** on Charging › Now.
+  - **This session and last session:** % added, kWh added and its cost, when it was charged, and average and peak power. Škoda only reports the moment, so the app keeps its own log of each charge while it's open.
+  - **To the limit:** % left, kWh needed, time left and cost.
+  - **Range:** at the limit, and per 1%.
+  - **Usable battery:** from Settings, or estimated from the Elroq model (50 / 60 / 85).
+- **More in Charging history.**
+  - Each session's average power and cost.
+  - kWh per session, AC and DC average power, the biggest session, the share of a full battery, and the total cost.
+- **Settings › Charging:** price per kWh for AC and DC, and your usable battery size.
+
+### Changed
+- **The tab bar is docked to the bottom edge** like a native app instead of floating above it.
+- Section switches are instant, so the header and tab bar never blur or shift.
+
 ## [2.6.0] – 2026-12-11
 
 A full audit of every screen in dark, light and landscape, with and without the Škoda ID extras, using the official MyŠkoda app as a reference.
@@ -420,6 +437,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.5.1...v2.6.0
 [2.5.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.2...v2.5.0

@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.6.0";
+  const VERSION = "2.7.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -11,7 +11,7 @@
   // ------------------------------------------------------------------ settings
   const DEFAULT_BRIDGE = (window.MYSKODA_BRIDGE || "").replace(/\/+$/, "") || (onPages ? "" : location.origin);
   const settings = Object.assign(
-    { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "" },
+    { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR" },
     safeJson(localStorage.getItem(KEY))
   );
   delete settings.token; delete settings.session; delete settings.demo;
@@ -156,6 +156,33 @@
     log.push({ t: Date.now(), km });
     try { localStorage.setItem(odoKey(), JSON.stringify({ log: log.slice(-400) })); } catch {}
   }
+  // ---- charging: this app's own session log (Škoda only gives a snapshot), battery size and prices
+  const chgKey = () => `myskoda.chg.${settings.vin}`;
+  function logCharge(d) {
+    const c = d?.charging; if (!c || !settings.vin) return;
+    const store = safeJson(localStorage.getItem(chgKey()));
+    const list = store.sessions || [];
+    let cur = list[list.length - 1];
+    const now = Date.now(), soc = c.socPct, kw = c.powerKw ?? null;
+    if (c.state === "CHARGING") {
+      if (!cur || cur.end || now - cur.last > 3 * 3600e3) { cur = { start: now, soc0: soc, last: now, samples: [] }; list.push(cur); }
+      const prev = cur.samples[cur.samples.length - 1];
+      if (!prev || prev.soc !== soc || prev.kw !== kw) cur.samples.push({ t: now, soc, kw, range: c.rangeKm ?? null });
+      cur.last = now; cur.type = c.type || cur.type;
+    } else if (cur && !cur.end) { cur.end = now; cur.socEnd = soc; }
+    try { localStorage.setItem(chgKey(), JSON.stringify({ sessions: list.slice(-30) })); } catch {}
+  }
+  const lastCharge = () => (safeJson(localStorage.getItem(chgKey())).sessions || []).slice(-1)[0] || null;
+  /** usable battery kWh: yours from Settings, else the Elroq model's (an estimate) */
+  function batteryKwh() {
+    if (Number(settings.batteryKwh) > 0) return { kwh: Number(settings.batteryKwh), est: false };
+    const t = `${S.data?.vehicle?.title || ""} ${S.data?.vehicle?.model || ""} ${S.data?.vehicle?.name || ""}`;
+    const m = /\b(85x?|60|50)\b/.exec(t);
+    const map = { 85: 77, "85x": 77, 60: 59, 50: 52 };
+    return m ? { kwh: map[m[1]], est: true } : null;
+  }
+  const price = (type) => { const v = Number(type === "DC" ? settings.priceDc : settings.priceAc); return v > 0 ? v : null; };
+  const money = (v) => v == null ? "" : new Intl.NumberFormat(undefined, { style: "currency", currency: settings.currency || "EUR", maximumFractionDigits: 2 }).format(v);
   function mondayStart(now = new Date()) {
     const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime();
   }
@@ -235,7 +262,7 @@
       if (S.data.extrasSignedOut) extrasOff();
       if (S.data.notice && force) toast(S.data.notice, "bad");
       S.offline = false;
-      logOdometer(S.data);
+      logOdometer(S.data); logCharge(S.data);
       saveLast();
       header();
       render();
@@ -707,6 +734,33 @@
     ({ now: chargeNow, timers: chargeTimers, locations: chargeLocations, history: chargeHistory }[S.chargeView] || chargeNow)(body);
   }
 
+  /** Everything we can work out about the current or last charge */
+  function chargeInsights(c) {
+    const soc = c.socPct, target = c.targetPct, charging = c.state === "CHARGING";
+    const cap = batteryKwh(), pr = price(c.type === "DC" ? "DC" : "AC");
+    const kmPerPct = soc ? (c.rangeKm ?? S.data.range?.totalKm) / soc : null;
+    const toLimitPct = target != null && soc != null ? Math.max(0, target - soc) : null;
+    const toLimitKwh = cap && toLimitPct != null ? (cap.kwh * toLimitPct) / 100 : null;
+    const sess = lastCharge();
+    const recent = sess && (charging || (sess.end && Date.now() - sess.end < 12 * 3600e3));
+    const sAdded = recent && sess.soc0 != null ? ((charging ? soc : sess.socEnd ?? soc) - sess.soc0) : null;
+    const kws = recent ? sess.samples.map((x) => x.kw).filter((x) => x > 0) : [];
+    const avgKw = kws.length ? kws.reduce((a, b) => a + b, 0) / kws.length : null;
+    const peakKw = kws.length ? Math.max(...kws) : null;
+    const rows = [];
+    const r = (ic, l, v) => rows.push(`<div class="row"><span class="lbl">${icon(ic)}${l}</span><span class="val">${v}</span></div>`);
+    if (recent && sAdded > 0) r("bolt", charging ? "This session" : "Last session", `+${num(sAdded)}%${cap ? ` · ≈${num((cap.kwh * sAdded) / 100, 1)} kWh` : ""}${pr && cap ? ` · ≈${money((cap.kwh * sAdded / 100) * pr)}` : ""}`);
+    if (recent && (sAdded > 0 || !charging)) r("wake", charging ? "Tracked since" : "Charged", `${when(new Date(sess.start).toISOString())}${!charging && sess.end ? ` – ${hhmmOf(new Date(sess.end).toISOString())}` : ""}`);
+    if (avgKw) r("bolt", "Average power", `${num(avgKw, 1)} kW${peakKw && peakKw > avgKw + 0.5 ? ` · peak ${num(peakKw, 1)} kW` : ""}`);
+    if (toLimitPct) r("leaf", `To ${target}%`, [`${num(toLimitPct)}%`, toLimitKwh ? `≈${num(toLimitKwh, 1)} kWh` : null, c.minutesToFull != null && charging ? minutes(c.minutesToFull) : null, pr && toLimitKwh ? `≈${money(toLimitKwh * pr)}` : null].filter(Boolean).join(" · "));
+    if (kmPerPct && target) r("route", `Range at ${target}%`, `≈${num(kmPerPct * target)} km`);
+    if (kmPerPct) r("route", "Range per 1%", `${num(kmPerPct, 1)} km`);
+    if (cap) r("bolt", "Usable battery", `${cap.est ? "≈" : ""}${num(cap.kwh)} kWh`);
+    if (!rows.length) return "";
+    return `<div class="card"><h3>Charging insights</h3>${rows.join("")}
+      ${!pr ? `<div class="chips" style="margin-top:var(--s2)"><button class="chip off linkish-chip" data-act="settings">Add your price per kWh</button></div>` : ""}</div>`;
+  }
+
   function chargeNow(view) {
     const c = S.data.charging;
     if (!c) { view.innerHTML = emptyCard("bolt", "Charging data isn't available for this car.", S.data.errors?.charging); return; }
@@ -730,6 +784,7 @@
           ${charging ? `<button class="btn danger block" data-act="charge_stop">Stop charging</button>` : `<button class="btn ok block" data-act="charge_start">Start charging</button>`}
         </div>
       </div>
+      ${chargeInsights(c)}
       <div class="card">
         <h3>Charge limit</h3>
         <div class="seg">${limits.map((l) => `<button class="${c.targetPct === l ? "on" : ""}" data-limit="${l}">${l}</button>`).join("")}</div>
@@ -991,6 +1046,12 @@
       const h = S.history.data, ss = h.sessions || [];
       if (!ss.length) { $("#hbody").innerHTML = `<div class="empty">${icon("bolt")}<div>No charging sessions in this period.</div></div>`; return; }
       const tot = ss.reduce((a, x) => a + (x.kwh || 0), 0), dc = ss.filter((x) => x.type === "DC").reduce((a, x) => a + (x.kwh || 0), 0);
+      const kwOf = (x) => (x.kwh && x.minutes ? x.kwh / (x.minutes / 60) : null);
+      const avgKw = (t) => { const xs = ss.filter((x) => (t ? x.type === t : true) && kwOf(x)); const k = xs.reduce((a, x) => a + x.kwh, 0), h = xs.reduce((a, x) => a + x.minutes / 60, 0); return h ? k / h : null; };
+      const costOf = (x) => { const p = price(x.type); return p && x.kwh ? x.kwh * p : null; };
+      const cost = ss.reduce((a, x) => a + (costOf(x) || 0), 0);
+      const biggest = ss.reduce((a, x) => ((x.kwh || 0) > (a?.kwh || 0) ? x : a), null);
+      const cap = batteryKwh();
       const max = Math.max(1, ...h.months.map((m) => m.kwh));
       const list = S.showAll ? ss : ss.slice(0, 8);
       $("#hbody").innerHTML = `
@@ -999,11 +1060,19 @@
           <div class="stat"><b>${ss.length}</b><span>sessions</span></div>
           <div class="stat"><b>${num(tot ? (100 * dc) / tot : 0)}<small>%</small></b><span>fast (DC)</span></div>
         </div>
+        <div class="chips" style="margin-top:var(--s3)">
+          <span class="chip off">${num(tot / ss.length, 1)} kWh per session</span>
+          ${avgKw("AC") ? `<span class="chip off">AC avg ${num(avgKw("AC"), 1)} kW</span>` : ""}
+          ${avgKw("DC") ? `<span class="chip warn">DC avg ${num(avgKw("DC"))} kW</span>` : ""}
+          ${biggest ? `<span class="chip off">Biggest ${num(biggest.kwh, 1)} kWh</span>` : ""}
+          ${cap ? `<span class="chip off">≈${num((100 * tot) / cap.kwh)}% of a full battery</span>` : ""}
+          ${cost ? `<span class="chip">≈${money(cost)} total</span>` : ""}
+        </div>
         <div class="bars">${h.months.map((m) => `<div class="b" title="${esc(m.month)}: ${num(m.kwh, 1)} kWh in ${m.sessions} sessions">
           <i class="stack" style="height:${(100 * m.kwh) / max}%"><i class="dc" style="height:${m.kwh ? (100 * m.dc) / m.kwh : 0}%"></i></i>
           <span>${new Date(m.month + "-15").toLocaleDateString(undefined, { month: "short" })}</span></div>`).join("")}</div>
         <div class="legend small muted"><span><i class="sw ac"></i>AC</span><span><i class="sw dc"></i>DC</span></div>
-        ${list.map((x) => `<div class="row"><span class="lbl"><div><div>${new Date(x.start).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(x.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div><div class="muted small">${minutes(x.minutes)}</div></div></span>
+        ${list.map((x) => `<div class="row"><span class="lbl"><div><div>${new Date(x.start).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(x.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div><div class="muted small">${[minutes(x.minutes), kwOf(x) ? `avg ${num(kwOf(x), 1)} kW` : null, costOf(x) ? `≈${money(costOf(x))}` : null].filter(Boolean).join(" · ")}</div></div></span>
           <span class="val"><span class="chip ${x.type === "DC" ? "warn" : ""}">${esc(x.type || "?")}</span> <b style="color:var(--text)">${num(x.kwh, 1)} kWh</b></span></div>`).join("")}
         <div class="actions" style="margin-top:10px">
           ${ss.length > 8 ? `<button class="btn" data-act="history_more">${S.showAll ? "Show fewer" : `Show all ${ss.length}`}</button>` : ""}
@@ -1123,6 +1192,12 @@
         ${cars ? "" : `<div class="field"><label for="sVinTxt">VIN</label><input id="sVinTxt" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}"></div>`}
         <p class="small" style="margin:0"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create a key in the MyŠkoda app</a></p>
       </div>
+      <h3 class="about-h">Charging</h3>
+      <div class="pair2">
+        <div class="field"><label for="sPriceAc">Price per kWh, AC</label><input id="sPriceAc" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(settings.priceAc)}" placeholder="0.20"></div>
+        <div class="field"><label for="sPriceDc">Price per kWh, DC</label><input id="sPriceDc" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(settings.priceDc)}" placeholder="0.55"></div>
+      </div>
+      <div class="field"><label for="sBatt">Usable battery (kWh)</label><input id="sBatt" type="number" inputmode="decimal" step="0.1" min="10" max="150" value="${esc(settings.batteryKwh)}" placeholder="${(() => { const b = batteryKwh(); return b?.est ? `${b.kwh} (estimate for your model)` : "77"; })()}"></div>
       <h3 class="about-h">Extras</h3>
       <div class="row"><span class="lbl">${icon("car")}<div class="one-line"><div>Škoda ID</div>${extrasOn ? `<div class="muted small ellip">${esc(settings.email || "")}</div>` : ""}</div></span>
         <label class="switch"><input type="checkbox" id="sExtras" ${extrasOn ? "checked" : ""}><span></span></label></div>
@@ -1137,7 +1212,7 @@
       <button class="btn quiet-danger" value="logout">Sign out completely</button>
       <p class="small center muted">mySkoda ${esc(VERSION)}</p>`);
     const vals = () => ({ key: $("#sKey", sheet)?.value.trim(), vin: ($("#sVin", sheet)?.value || $("#sVinTxt", sheet)?.value || "").trim().toUpperCase(),
-      url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
+      url: $("#sUrl", sheet)?.value.trim(), plate: $("#sPlate", sheet)?.value.trim().toUpperCase(), priceAc: $("#sPriceAc", sheet)?.value.trim(), priceDc: $("#sPriceDc", sheet)?.value.trim(), batt: $("#sBatt", sheet)?.value.trim(), name: $("#sName", sheet)?.value.trim(), email: $("#sEmail", sheet)?.value.trim(), pw: $("#sPw", sheet)?.value });
     let v0 = null;
     $("#sExtras", sheet)?.addEventListener("change", (e) => {
       if (extrasOn && !e.target.checked) { $("#sExtrasOff", sheet).click(); return; }
@@ -1164,6 +1239,9 @@
       }
       if (v !== "save") return;
       if (f.plate != null) settings.plate = f.plate;
+      if (f.priceAc != null) settings.priceAc = f.priceAc;
+      if (f.priceDc != null) settings.priceDc = f.priceDc;
+      if (f.batt != null) settings.batteryKwh = f.batt;
       if (f.name != null) settings.carName = f.name;
       if (f.key) settings.apiKey = f.key;
       if (f.vin && /^[A-Z0-9]{17}$/.test(f.vin)) settings.vin = f.vin; else if (f.vin) return toast("A VIN has 17 letters and numbers.", "bad");
@@ -1356,7 +1434,7 @@
     else history.replaceState({ tab, sub: S.chargeView }, "", routeOf());
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const paint = () => render();
-    if (changed && document.startViewTransition && !reduce) document.startViewTransition(paint); else paint();
+    paint(); // instant: no snapshot cross-fade, so the header and tab bar never blur or shift
     const y = keepScroll ? window.scrollY : S.scroll[tab + (tab === "charge" ? ":" + S.chargeView : "")] || 0;
     requestAnimationFrame(() => window.scrollTo(0, y));
   }
@@ -1455,7 +1533,7 @@
   $("#themeBtn").addEventListener("click", () => {
     settings.theme = document.documentElement.dataset.theme === "light" ? "dark" : "light"; save();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (document.startViewTransition && !reduce) document.startViewTransition(() => applyTheme(settings.theme)); else applyTheme(settings.theme);
+    applyTheme(settings.theme);
   });
   $("#carName").addEventListener("click", () => S.vehicles.length > 1 && openSettings());
   document.addEventListener("visibilitychange", () => { if (!document.hidden && api && Date.now() - lastAuto > 120000) auto(); });

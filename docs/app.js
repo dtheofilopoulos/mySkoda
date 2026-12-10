@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.12.0";
+  const VERSION = "1.12.1";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -109,6 +109,54 @@
     const sum = (t.days || []).reduce((a, d) => a + (Number(d.km) || 0), 0);
     return Math.max(Number(t.totalKm) || 0, sum);
   };
+
+  // Odometer log kept on this phone: the fallback when Škoda reports time but no distance.
+  const odoKey = () => "myskoda.odo." + settings.vin;
+  function logOdometer(d) {
+    const km = d?.health?.mileageKm ?? d?.maintenance?.mileageKm;
+    if (km == null || !settings.vin) return;
+    const log = safeJson(localStorage.getItem(odoKey())).log || [];
+    const last = log[log.length - 1];
+    if (last && last.km === km) return;
+    log.push({ t: Date.now(), km });
+    try { localStorage.setItem(odoKey(), JSON.stringify({ log: log.slice(-400) })); } catch {}
+  }
+  function mondayStart(now = new Date()) {
+    const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime();
+  }
+  /** km driven this week according to the odometer log, and since when we know it */
+  function odoWeek() {
+    const log = safeJson(localStorage.getItem(odoKey())).log || [];
+    if (log.length < 1) return null;
+    const start = mondayStart();
+    const before = [...log].reverse().find((e) => e.t <= start);
+    const base = before || log.find((e) => e.t >= start);
+    const now = log[log.length - 1];
+    if (!base || !now) return null;
+    return { km: Math.max(0, now.km - base.km), since: before ? null : base.t };
+  }
+  /** what to show for the week: Škoda's figure, the odometer's, or "not reported" */
+  function weekDistance(t) {
+    const skoda = weekKm(t) || 0, odo = odoWeek();
+    if (skoda > 0 || (odo && odo.km > skoda)) {
+      return odo && odo.km > skoda ? { km: odo.km, note: odo.since ? `since ${new Date(odo.since).toLocaleDateString(undefined, { weekday: "short" })} · from odometer` : "from odometer" } : { km: skoda, note: "" };
+    }
+    if (t && (t.totalMinutes || 0) > 0) return { km: null, note: odo ? `Škoda reports no distance · tracking odometer${odo.since ? " since " + new Date(odo.since).toLocaleDateString(undefined, { weekday: "short" }) : ""}` : "Škoda reports no distance" };
+    return { km: 0, note: "" };
+  }
+  /** Škoda sends trip times in several shapes; Safari is strict, so try them all. */
+  function parseWhen(start, date) {
+    const ok = (d) => d instanceof Date && !isNaN(d);
+    const day = date ? String(date).slice(0, 10) : null;
+    if (start) {
+      const t = String(start).trim();
+      for (const c of [t, t.replace(" ", "T"), t.replace(" ", "T") + "Z"]) { const d = new Date(c); if (ok(d) && /\d{4}-\d{2}-\d{2}/.test(c)) return { d, hasTime: true }; }
+      const hm = t.match(/^(\d{1,2}):(\d{2})/);
+      if (hm && day) { const d = new Date(`${day}T${hm[1].padStart(2, "0")}:${hm[2]}:00`); if (ok(d)) return { d, hasTime: true }; }
+    }
+    if (day) { const d = new Date(day + "T12:00:00"); if (ok(d)) return { d, hasTime: false }; }
+    return null;
+  }
   const minutes = (m) => (m == null ? "–" : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `${m} min`);
 
   // ------------------------------------------------------------------ toast
@@ -149,6 +197,7 @@
       if (!S.vehicles.length && !settings.vin) await loadVehicles();
       S.data = await api.overview(settings.vin, force);
       S.offline = false;
+      logOdometer(S.data);
       saveLast();
       header();
       render();
@@ -455,8 +504,8 @@
         </button>` : ""}
         <button class="tile" data-tab="trips">
           <span class="t-h">${icon("route")}This week</span>
-          <b>${S.week && !S.week.failed ? num(weekKm(S.week)) + " km" : S.week?.failed ? "–" : "…"}</b>
-          <span class="t-s">${S.week?.failed ? "Not available right now" : S.week ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) + (weekKm(S.week) ? " driving" : " switched on") : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
+          ${(() => { const w = S.week && !S.week.failed ? weekDistance(S.week) : null; S._wd = w; return `<b>${w ? (w.km == null ? "–" : num(w.km) + " km") : S.week?.failed ? "–" : "…"}</b>`; })()}
+          <span class="t-s">${S.week?.failed ? "Not available right now" : S.week ? [S._wd?.note || null, S.week.totalMinutes && !S._wd?.note?.startsWith("Škoda") ? minutes(S.week.totalMinutes) + " driving" : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : S.week.avgFuel != null ? `${num(S.week.avgFuel, 1)} l/100 km` : null].filter(Boolean).join(" · ") || "No driving yet" : "Loading"}</span>
         </button>
         <button class="tile ${warnings.length ? "alert" : ""}" data-tab="car" data-scroll="service">
           <span class="t-h">${icon("wrench")}Service</span>
@@ -655,20 +704,21 @@
       $("#tripBody").innerHTML = `
         <p class="muted small center" style="margin:12px 0 4px">${range}</p>
         <div class="stats">
-          <div class="stat"><b>${num(weekKm(t))}</b><span>km</span></div>
+          ${(() => { const w = S.offset === 0 && S.period === "week" ? weekDistance(t) : { km: weekKm(t) || (t.totalMinutes ? null : 0), note: "" }; return `<div class="stat"><b>${w.km == null ? "–" : num(w.km)}</b><span>km</span></div>`; })()}
           <div class="stat"><b>${minutes(t.totalMinutes)}</b><span>driving</span></div>
           <div class="stat"><b>${cons}</b><span>per 100 km</span></div>
         </div>
+        ${!(weekKm(t) > 0) && t.totalMinutes ? `<p class="notice" style="margin:10px 0 0">Škoda recorded ${minutes(t.totalMinutes)} with the car in use but no distance. This can happen when the car's data-sharing or privacy settings limit trip data. ${S.offset === 0 && S.period === "week" ? "The app now keeps its own odometer log, so this week's distance fills in as you drive." : ""}</p>` : ""}
         <div class="bars">${t.days.map((d) => `<div class="b" title="${esc(d.date)}: ${num(d.km)} km${d.trips ? `, ${d.trips} trips` : ""}"><i style="height:${(100 * (d.km || 0)) / max}%"></i>${S.period === "week" || t.days.length <= 10 || new Date(d.date).getDate() % 5 === 1 ? `<span>${fmtDay(d.date)}</span>` : "<span>&nbsp;</span>"}</div>`).join("")}</div>
         ${t.avgSpeed != null ? `<div class="row" style="margin-top:8px"><span class="lbl">Average speed</span><span class="val">${num(t.avgSpeed)} km/h</span></div>` : ""}
         ${t.cost != null ? `<div class="row"><span class="lbl">Estimated cost</span><span class="val">${num(t.cost, 2)} ${esc(t.currency || "")}</span></div>` : ""}
         ${(t.tripList || []).length ? `<h3 class="about-h" style="margin-top:14px">Trips</h3>${t.tripList.map((x) => {
-          const when = x.start ? new Date(x.start) : x.date ? new Date(x.date + "T12:00:00") : null;
-          const whenTxt = when ? when.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (x.start ? " · " + when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : "";
-          const route = x.from || x.to ? `${esc(x.from || "?")} → ${esc(x.to || "?")}` : "";
+          const when = parseWhen(x.start, x.date);
+          const whenTxt = when ? when.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (when.hasTime ? " · " + when.d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "") : "Trip";
+          const route = x.from && x.to ? `${esc(x.from)} → ${esc(x.to)}` : x.to ? `To ${esc(x.to)}` : x.from ? `From ${esc(x.from)}` : "";
           const extra = [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
             x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null].filter(Boolean).join(" · ");
-          return `<div class="row trip"><span class="lbl"><div><div>${whenTxt}</div><div class="muted small">${route}${route && extra ? "<br>" : ""}${extra}</div></div></span><span class="val"><b style="color:var(--text)">${num(x.km)} km</b></span></div>`;
+          return `<div class="row trip"><span class="lbl"><div><div>${whenTxt}</div><div class="muted small">${route}${route && extra ? "<br>" : ""}${extra}</div></div></span><span class="val"><b style="color:var(--text)">${x.km ? num(x.km) + " km" : "–"}</b></span></div>`;
         }).join("")}` : ""}`;
     } catch (e) {
       const b = $("#tripBody");

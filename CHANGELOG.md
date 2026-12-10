@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.12.1] – 2026-12-10
+
+### Fixed
+- **Trip times showed "Invalid Date" on iPhone.** Škoda sends times in several formats (sometimes just "17:05"); all are now read correctly.
+- **The week still showed 0 km** because Škoda records no distance for this car at all: no km and no odometer readings, only time.
+  - The app now keeps its own **odometer log** on the phone and works out the week's distance from it, marked "from odometer".
+  - Until it has a reading from before the week started, the dashboard and Trips show **–** with a short explanation instead of a false 0.
+- A trip whose distance isn't known shows "–" instead of "0 km". A trip with only an end point reads "To Afaias, Galatsi" instead of "? → …".
+
 ## [1.12.0] – 2026-12-10
 
 ### Fixed
@@ -236,6 +245,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.12.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.0...v1.12.1
 [1.12.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.6...v1.12.0
 [1.11.6]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.5...v1.11.6
 [1.11.5]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.11.4...v1.11.5

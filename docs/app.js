@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.0.0";
+  const VERSION = "2.0.1";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -1035,6 +1035,7 @@
         ${S.data?.keyExpiresAt ? `<div class="row"><span class="lbl">Expires</span><span class="val">${day(S.data.keyExpiresAt)}</span></div>` : ""}
         ${quotaText() ? `<p class="muted small">${esc(quotaText())}</p>` : ""}` : `<p class="muted small">Not set up. With an API key from the MyŠkoda app the app uses Škoda's official API.</p>`}
       <div class="field"><label for="sKey">${settings.apiKey ? "Replace API key" : "API key"}</label><input id="sKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the key from the MyŠkoda app"></div>
+      <p class="small"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create or renew a key in the MyŠkoda app</a></p>
       ${cars || `<div class="field"><label for="sVinTxt">VIN</label><input id="sVinTxt" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}"></div>`}
       <h3 class="about-h">Extras (Škoda ID)</h3>
       <p class="muted small">Lock and unlock, honk & flash, trips, charging history, departure timers, service and camping mode aren't in the official API yet. They use your Škoda ID and the older app interface, which Škoda is switching off for unofficial apps.</p>
@@ -1191,7 +1192,8 @@
       <form class="welcome full" id="loginForm" autocomplete="on">
         <img class="logo" src="icon.svg" alt="">
         <h1>Connect your car</h1>
-        <p class="muted">mySkoda uses Škoda's official API. In the MyŠkoda app, create an API key for your car, then paste it here with the car's VIN.</p>
+        <p class="muted">mySkoda uses Škoda's official API. In the MyŠkoda app (version 8.16 or later), create an API key for your car, then paste it here with the car's VIN.</p>
+        <a class="btn block" href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create an API key in MyŠkoda</a>
         ${msg ? `<p class="notice">${esc(msg)}</p>` : ""}
         <div class="field"><label for="lKey">API key</label><input id="lKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(settings.apiKey)}" placeholder="From the MyŠkoda app"></div>
         <div class="field"><label for="lVin">VIN</label><input id="lVin" type="text" autocapitalize="characters" spellcheck="false" maxlength="17" value="${esc(settings.vin)}" placeholder="17 letters and numbers"></div>

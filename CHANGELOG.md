@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.0.1] – 2026-12-10
+
+### Added
+- **Create an API key in MyŠkoda** button on the start screen and in Settings. It opens key management in the MyŠkoda app (version 8.16 or later).
+
 ## [2.0.0] – 2026-12-10
 
 ### Changed
@@ -273,6 +278,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.2...v2.0.0
 [1.12.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.1...v1.12.2
 [1.12.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.12.0...v1.12.1

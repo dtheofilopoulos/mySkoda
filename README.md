@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.0.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.0.1-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -61,7 +61,7 @@ Everything lives in this repository: the app in [`docs/`](docs) (served by GitHu
 
 mySkoda uses Škoda's official **[MyŠkoda Public API](https://public.api.connect.skoda-auto.cz/docs)**. The community [`myskoda`](https://github.com/skodaconnect/myskoda) library that earlier versions followed has reached [end of life](https://pypi.org/project/myskoda/), because Škoda is switching its app interface off for unofficial clients.
 
-1. In the **MyŠkoda app**, create an **API key** and pick your car.
+1. In the **MyŠkoda app** (8.16 or later), open **API key** (or tap <https://go.skoda.eu/api-keys> on your phone), create a key and pick your car.
 2. Open <https://dtheofilopoulos.github.io/mySkoda/>, paste the key and the car's **VIN**, and tap **Connect**.
 
 The public API covers:

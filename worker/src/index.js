@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.3.0";
+export const VERSION = "1.4.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -222,10 +222,24 @@ class Skoda {
 
 const ts = (o) => g(o, "carCapturedTimestamp") || g(o, "timestamp") || null;
 
-export function normInfo(i) {
+export function pickRender(i) {
+  // Škoda's own pictures of this car: plain renders first, then layered "composite" renders.
   const renders = i.renders || [];
-  const side = renders.filter((r) => String(r.viewPoint || "").toUpperCase().includes("SIDE"));
-  const render = [...side, ...renders].find((r) => r.url)?.url || null;
+  const isSide = (v) => /SIDE/i.test(String(v || ""));
+  const plain = [...renders.filter((r) => isSide(r.viewPoint)), ...renders].find((r) => r.url);
+  if (plain) return plain.url;
+  const comps = i.compositeRenders || [];
+  const order = ["UNMODIFIED_EXTERIOR_SIDE", "HOME", "UNMODIFIED_EXTERIOR_FRONT"];
+  const sorted = [...comps].sort((a, b) => (order.indexOf(a.viewType) + 1 || 99) - (order.indexOf(b.viewType) + 1 || 99));
+  for (const c of sorted) {
+    const layer = [...(c.layers || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).find((l) => l.url);
+    if (layer) return layer.url;
+  }
+  return null;
+}
+
+export function normInfo(i) {
+  const render = pickRender(i);
   return {
     vin: i.vin, name: i.name, title: g(i, "specification.title"), model: g(i, "specification.model"),
     modelYear: g(i, "specification.modelYear"), engine: g(i, "specification.engine.type"),

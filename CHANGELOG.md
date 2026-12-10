@@ -15,6 +15,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
   - slim light strip and flush handles;
   - aero wheels with brake discs;
   - a charging port that glows while charging.
+- The dashboard shows **Škoda's own picture of your car**. The bridge now also finds it in Škoda's layered "composite" renders.
 - **Pull down to refresh** on every screen.
 - The app reopens on the tab you used last.
 - The font and map library are kept offline, so the app opens without a connection.

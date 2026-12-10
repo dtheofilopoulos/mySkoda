@@ -119,6 +119,13 @@ await t("edit charging location", async () => {
   assert.deepEqual(sent.preferredChargingTimes, [{ id: 1, enabled: true, startTime: "23:00", endTime: "07:00" }, { id: 2, enabled: true, startTime: "01:00", endTime: "05:30" }]);
   assert.deepEqual(sent.location, { latitude: 1, longitude: 2 });
 });
+await t("car picture falls back to Škoda's composite renders", async () => {
+  const { pickRender } = await import("../src/index.js");
+  assert.equal(pickRender({ renders: [], compositeRenders: [
+    { viewType: "UNMODIFIED_INTERIOR_FRONT", layers: [{ url: "https://x/interior.png", order: 0 }] },
+    { viewType: "UNMODIFIED_EXTERIOR_SIDE", layers: [{ url: "https://x/side-layer.png", order: 0 }] }] }), "https://x/side-layer.png");
+  assert.equal(pickRender({}), null);
+});
 await t("other websites can't use it (no CORS for foreign origins)", async () => {
   const res = await worker.fetch(new Request("https://w/api/ping", { headers: { Origin: "https://evil.example" } }), {});
   assert.equal(res.headers.get("access-control-allow-origin"), null);

@@ -1,7 +1,7 @@
 {
-  "version": "1.11.3",
+  "version": "1.11.4",
   "date": "2026-12-10",
   "notes": [
-    "Calmer refresh icon: slower, smooth turns, no flicker"
+    "Refresh icon turns slowly and evenly"
   ]
 }

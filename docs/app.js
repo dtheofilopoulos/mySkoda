@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.11.3";
+  const VERSION = "1.11.4";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -160,7 +160,7 @@
   function spin(on) {
     const b = $("#refreshBtn");
     if (on) { spinStart = performance.now(); b.classList.add("spin"); return; }
-    const turn = 1800, elapsed = performance.now() - spinStart;
+    const turn = 2400, elapsed = performance.now() - spinStart;
     const wait = Math.max(turn - elapsed, 0) + ((turn - (elapsed % turn)) % turn) * (elapsed > turn ? 1 : 0);
     setTimeout(() => b.classList.remove("spin"), wait);
   }
@@ -1171,7 +1171,7 @@
       pull = Math.max(0, e.touches[0].clientY - y0) * 0.5;
       if (window.scrollY > 0) { pull = 0; }
       ptr.style.opacity = Math.min(1, pull / 60);
-      ptr.style.transform = `translateY(${Math.min(pull, 80) - 70}px) rotate(${pull * 4}deg)`;
+      ptr.style.transform = `translateY(${Math.min(pull, 80) - 70}px) rotate(${Math.min(pull, 80) * 2}deg)`;
     }, { passive: true });
     document.addEventListener("touchend", () => {
       if (y0 == null) return;

@@ -33,6 +33,6 @@
       "purpose": "any"
     }
   ],
-  "orientation": "portrait",
+  "orientation": "any",
   "id": "./"
 }

@@ -2,6 +2,21 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.9.0] – 2026-12-10
+
+### Added
+- **Landscape layout** for phones held sideways:
+  - the tabs move to a side rail, clear of the notch and Dynamic Island;
+  - the dashboard shows the car and battery side by side, with tiles three across;
+  - content flows in two columns;
+  - the map fills the height;
+  - the charging ring and climate dial shrink;
+  - dialogs open as centred cards instead of bottom sheets.
+- The installed app can rotate (it was locked to portrait).
+
+### Fixed
+- Section headers showed "unknown" when Škoda sent no timestamp; they now show nothing.
+
 ## [1.8.0] – 2026-12-10
 
 Modern web-platform update for usability and speed.
@@ -152,6 +167,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.9.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.5.0...v1.6.0

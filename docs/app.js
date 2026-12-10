@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.8.0";
+  const VERSION = "1.9.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -500,7 +500,7 @@
     const winOn = c.windowHeatingFront === "ON" || c.windowHeatingRear === "ON";
     view.innerHTML = `
       <div class="card full center">
-        <h3>Cabin <small>${rel(c.updated)}</small></h3>
+        <h3>Cabin <small>${c.updated ? rel(c.updated) : ""}</small></h3>
         <span class="state-pill ${on ? "on" : ""}">${icon("fan")}${on ? nice(c.state) : "Off"}${on && c.readyAt ? " · ready " + new Date(c.readyAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""}</span>
         <div class="dial">
           <button class="round" data-temp="-0.5" title="Cooler">${icon("minus")}</button>
@@ -559,7 +559,7 @@
     const limits = [50, 60, 70, 80, 90, 100];
     view.innerHTML = `
       <div class="card full center ${charging ? "charging" : ""}">
-        <h3>Battery <small>${rel(c.updated)}</small></h3>
+        <h3>Battery <small>${c.updated ? rel(c.updated) : ""}</small></h3>
         <div class="ring-wrap">
           <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="88"/>
             <circle class="bar" cx="100" cy="100" r="88" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - soc / 100)}"/></svg>
@@ -670,7 +670,7 @@
       if (!d) { el.innerHTML = emptyCard("wake", "Departure timers aren't available for this car.", p.errors?.departure); return; }
       el.innerHTML = `
         <div class="card full">
-          <h3>Departure timers <small>${rel(d.updated)}</small></h3>
+          <h3>Departure timers <small>${d.updated ? rel(d.updated) : ""}</small></h3>
           <p class="muted small" style="margin:0 0 6px">The car charges and warms the cabin so it's ready when you leave.</p>
           ${(d.timers || []).map((t) => `
             <div class="row timer">

@@ -1,0 +1,40 @@
+name: Release
+
+# Publishes a GitHub release whenever docs/version.json gets a new version.
+# The release notes are that version's section of CHANGELOG.md.
+on:
+  push:
+    branches: [main]
+    paths: [docs/version.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: echo "version=$(jq -r .version docs/version.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create the release if it doesn't exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION is already released"; exit 0
+          fi
+          # notes = the "## [VERSION]" section of CHANGELOG.md
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" {grab=1; next}
+            grab && /^## \[/ {exit}
+            grab {print}
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md" > notes.md
+          gh release create "v$VERSION" --target "$GITHUB_SHA" \
+            --title "mySkoda $VERSION" --notes-file notes.md

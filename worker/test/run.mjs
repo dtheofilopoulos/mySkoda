@@ -46,6 +46,7 @@ await t("overview with valid token: all parts, no refresh", async () => {
   assert.equal(d.status.locked, true); assert.equal(d.range.totalKm, 300); assert.equal(d.charging.rangeKm, 300);
   assert.equal(d.charging.state, "CHARGING"); assert.equal(d.climate.targetC, 21); assert.equal(d.position.address, "Syntagma, Athens");
   assert.equal(d.maintenance.inspectionDays, 700); assert.equal(d.health.mileageKm, 1500);
+  assert.deepEqual([d.connection.unreachable, d.connection.inMotion, d.connection.ignitionOn, d.connection.batteryProtection], [false, false, false, false]);
   assert.equal(state.refreshCount, 0); assert.equal(r.headers.get("x-access-token"), null);
 });
 await t("expired access token is refreshed and returned", async () => {

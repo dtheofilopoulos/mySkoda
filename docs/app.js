@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "1.6.0";
+  const VERSION = "1.7.0";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -304,6 +304,21 @@
 <use href="#sv-wheel" x="462" y="150"/>
 </svg>`;
 
+  /** One word for what the car is doing right now, with a colour and an explanation. */
+  function carStatus(d) {
+    const c = d.connection || {}, ch = d.charging || {}, cl = d.climate || {};
+    const climateOn = cl.state && !["OFF", "INVALID"].includes(cl.state);
+    if (c.unreachable) return { k: "off", t: "Offline", why: "The car can't be reached right now (no mobile signal, or it's in deep sleep). Data shown is the last it sent." };
+    if (c.inMotion) return { k: "drive", t: "Driving", why: "The car is moving. Its parked position updates when it stops." };
+    if (ch.state === "CHARGING") return { k: "ok", t: "Charging", why: "The car is charging." };
+    if (c.ignitionOn) return { k: "drive", t: "Ready", why: "The car is switched on." };
+    if (climateOn) return { k: "info", t: nice(cl.state), why: "Climate is running." };
+    if (c.batteryProtection) return { k: "warn", t: "Battery protection", why: "The 12 V battery is low, so the car limits remote functions to protect it. Driving or charging restores them." };
+    if (ch.state === "CONSERVING") return { k: "info", t: "Plugged in · holding charge", why: "Charging is done; the car keeps the battery at the limit." };
+    if (["READY_FOR_CHARGING"].includes(ch.state) || cl.plug === "CONNECTED") return { k: "idle", t: "Plugged in · standby", why: "The car is parked, plugged in and asleep." };
+    return { k: "idle", t: "Parked · standby", why: "The car is parked and asleep. Commands wake it; this can take a minute." };
+  }
+
   function viewCar() {
     const d = S.data, st = d.status || {}, r = d.range || {}, m = d.maintenance || {}, h = d.health || {};
     const ch = d.charging || {}, cl = d.climate || null, pos = d.position || null;
@@ -346,6 +361,7 @@
             <div><b>${num(pct)}<small>%</small></b></div>
           </div>
           <div class="hero-text">
+            ${(() => { const cs = carStatus(d); return `<button class="status-pill ${cs.k}" data-why="${esc(cs.why)}">${esc(cs.t)}</button>`; })()}
             <div class="big">${num(range)} <small>km</small></div>
             <div class="muted">${chargeLine ? esc(chargeLine) : ev ? "Battery" : "Fuel"}</div>
             <div class="muted small">${num(mileage)} km total · updated ${rel(st.updated || r.updated || ch.updated)}</div>
@@ -353,6 +369,7 @@
         </div>
       </section>
 
+      ${d.connection?.softwareUpdate && /AVAILABLE|DOWNLOAD|INSTALL|READY/i.test(d.connection.softwareUpdate) ? `<p class="notice full">Software update: ${esc(nice(d.connection.softwareUpdate))}</p>` : ""}
       <div class="actions3 full">
         ${has("ACCESS") ? `<button class="act ${locked === false ? "warn" : "ok"}" data-act="${locked === false ? "lock" : "unlock"}">
           ${icon(locked === false ? "unlock" : "lock")}<b>${locked == null ? "Lock" : locked ? "Locked" : "Unlocked"}</b><span>${locked === false ? "Tap to lock" : "Tap to unlock"}</span></button>` : ""}
@@ -817,7 +834,6 @@
       <p>Signed in as <b>${esc(settings.email || "your Škoda ID")}</b></p>
       ${cars}
       <div class="actions">
-        <button class="btn" value="about">About</button>
         <button class="btn danger" value="logout">Sign out</button>
       </div>
       ${cars ? `<div class="actions"><button class="btn primary" value="save">Save</button></div>` : ""}
@@ -830,7 +846,6 @@
       sheet.removeEventListener("close", done);
       const v = sheet.returnValue;
       if (v === "logout") { if (api && api.logout) await api.logout(); return signedOut(); }
-      if (v === "about") return openAbout();
       if (v !== "save") return;
       const vinSel = $("#sVin", sheet);
       if (vinSel) settings.vin = vinSel.value;
@@ -884,7 +899,7 @@
 
   function welcome(msg) {
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = true));
-    $(".top-actions").hidden = true;
+    $("#refreshBtn").hidden = true; $("#settingsBtn").hidden = true;
     $("#carName .name").textContent = "mySkoda";
     $("#carPlate").textContent = "";
     view.innerHTML = `
@@ -896,7 +911,6 @@
         <div class="field"><label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="username" required value="${esc(settings.email)}"></div>
         <div class="field"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" required></div>
         <button class="btn primary block" type="submit" id="lGo">Sign in</button>
-        <button class="btn block" type="button" data-act="about">About mySkoda</button>
         <p class="small muted center">Your password goes only to Škoda and is never saved. This iPhone keeps a sign-in key, like the official app.</p>
         <p class="works center">Works with Škoda Connect</p>
         <details class="adv"><summary class="small muted">Advanced</summary>
@@ -936,7 +950,7 @@
   // ------------------------------------------------------------------ events
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-tab],[data-act],[data-temp],[data-limit],[data-period],[data-offset],[data-cview],[data-months],[data-edit-timer],[data-edit-profile],[data-minsoc]");
-    if (!t) return;
+    if (!t) { const w = e.target.closest("[data-why]"); if (w) toast(w.dataset.why); return; }
     if (t.dataset.minsoc) { S.plans = null; return act("departure_min_soc", { minSoc: Number(t.dataset.minsoc) }, `Minimum charge ${t.dataset.minsoc}%`); }
     if (t.dataset.cview && !t.dataset.tab) { S.chargeView = t.dataset.cview; viewCharge(); return; }
     if (t.dataset.months) { S.months = Number(t.dataset.months); S.showAll = false; chargeHistory($("#cbody")); return; }
@@ -993,6 +1007,7 @@
   });
   $("#refreshBtn").addEventListener("click", () => refresh(true));
   $("#settingsBtn").addEventListener("click", openSettings);
+  $("#aboutBtn").addEventListener("click", openAbout);
   $("#carName").addEventListener("click", () => S.vehicles.length > 1 && openSettings());
   document.addEventListener("visibilitychange", () => { if (!document.hidden && api && Date.now() - lastAuto > 120000) auto(); });
 
@@ -1002,7 +1017,7 @@
 
   function start() {
     document.querySelectorAll(".tabs button").forEach((b) => (b.hidden = false));
-    $(".top-actions").hidden = false;
+    $("#refreshBtn").hidden = false; $("#settingsBtn").hidden = false;
     if (!api) return welcome();
     const last = !S.data && loadLast();
     if (last) { S.data = last.data; S.week = last.week; S.stale = true; header(); }

@@ -10,7 +10,7 @@
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.5.0";
+export const VERSION = "1.6.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -327,6 +327,11 @@ export function normTrips(t) {
       speed: d.averageSpeedInKmph ?? null, fuel: d.averageFuelConsumption ?? null, electric: d.averageElectricConsumption ?? null,
       trips: (d.tripIds || []).length })) };
 }
+export function normConnection(c) {
+  return { updated: ts(c), unreachable: c.unreachable ?? null, inMotion: c.inMotion ?? null, ignitionOn: c.ignitionOn ?? null,
+    batteryProtection: c.batteryProtectionLimitOn ?? null, softwareUpdate: c.softwareUpdateStatus ?? null };
+}
+
 export function normHistory(sessions) {
   const out = sessions.map((x) => ({ start: x.startAt, kwh: x.chargedInKWh ?? null, minutes: x.durationInMinutes ?? null, type: x.currentType ?? null }))
     .sort((a, b) => String(b.start).localeCompare(String(a.start)));
@@ -407,6 +412,7 @@ async function overview(api, vin, fresh = false) {
     range: [`/v2/vehicle-status/${vin}/driving-range`, normRange],
     health: [`/v1/vehicle-health-report/warning-lights/${vin}`, normHealth],
     maintenance: [`/v3/vehicle-maintenance/vehicles/${vin}`, normMaintenance],
+    connection: [`/v2/connection-status/${vin}/readiness`, normConnection],
   };
   if (has("CHARGING", "CHARGING_MEB", "CHARGING_MQB")) parts.charging = [`/v1/charging/${vin}`, normCharging];
   if (has("AIR_CONDITIONING", "AUXILIARY_HEATING", "ACTIVE_VENTILATION")) parts.climate = [`/v2/air-conditioning/${vin}`, normClimate];

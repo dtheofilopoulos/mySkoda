@@ -255,7 +255,7 @@ input[type=time]::-webkit-calendar-picker-indicator { filter: invert(.8); }
 .adv summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
 .adv[open] summary { margin-bottom: 8px; }
 .notice { margin: 0; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(255,181,71,.12); color: var(--warn); font-size: 13.5px; }
-.top-actions[hidden] { display: none; }
+.top-actions [hidden], .icon-btn[hidden] { display: none; }
 
 /* ---------- hover only where a mouse exists (no sticky highlights after a tap) ---------- */
 @media (hover: hover) {
@@ -348,3 +348,13 @@ dialog { overscroll-behavior: contain; }
 .about-list b { color: var(--text); }
 .sheet p a { color: var(--accent2); }
 .actions a.btn { flex: 1; text-decoration: none; color: var(--text); font-size: 13.5px; }
+
+/* ---------- car status ---------- */
+.status-pill { align-self: flex-start; border: 0; display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 9px; border-radius: 99px;
+  font: inherit; font-size: 12.5px; font-weight: 600; background: var(--surface); color: var(--muted); margin-bottom: 2px; }
+.status-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.status-pill.ok { color: var(--ok); background: rgba(52,214,160,.12); }
+.status-pill.drive, .status-pill.info { color: var(--accent2); background: rgba(77,141,255,.16); }
+.status-pill.warn { color: var(--warn); background: rgba(255,181,71,.14); }
+.status-pill.off { color: var(--bad); background: rgba(255,107,129,.13); }
+.status-pill.ok::before, .status-pill.drive::before { animation: pulse 1.6s ease-in-out infinite; }

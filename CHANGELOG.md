@@ -2,6 +2,17 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [1.7.0] – 2026-12-10
+
+### Added
+- **Car status** on the dashboard, from Škoda's connection status:
+  - the possible states are *Parked · standby*, *Plugged in · standby*, *Charging*, *Plugged in · holding charge*, *Heating/Cooling*, *Ready* (switched on), *Driving*, *Battery protection* and *Offline*;
+  - tap the status for a short explanation.
+- A notice when Škoda reports a **software update** for the car.
+
+### Changed
+- **About** is now an ⓘ icon in the top bar, also on the sign-in screen.
+
 ## [1.6.0] – 2026-12-10
 
 ### Added
@@ -122,6 +133,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[1.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v1.3.0...v1.4.0

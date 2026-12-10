@@ -7,7 +7,7 @@ A self-hosted companion app for the Škoda Elroq and other connected Škodas.<br
 It works in any browser and can be installed on a phone's home screen.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.6.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-1.7.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -19,7 +19,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
 
 ## Features
 
-- **Home dashboard**: battery and range with what the charger is doing (power, and when it reaches your limit). One-tap lock/unlock (with your S-PIN), climate and charging. Tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving; each opens its full screen. Also honk & flash and wake the car
+- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range with what the charger is doing (power, and when it reaches your limit). One-tap lock/unlock (with your S-PIN), climate and charging. Tiles for the cabin, where the car is parked, doors & windows, the next departure, service and this week's driving; each opens its full screen. Also honk & flash and wake the car
 - **Climate**: start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
 - **Charging**, in four sections:
   - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), battery care, reduced AC current, cable release
@@ -30,7 +30,7 @@ It works in any browser and can be installed on a phone's home screen.</p>
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, with a daily chart
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
 
-An **About** page (sign-in screen or Settings) shows the app and bridge versions, how your data is handled, and links to report a problem.
+An **About** page (the ⓘ icon) shows the app and bridge versions, how your data is handled, and links to report a problem.
 
 Every value shows when the car last reported it, so you can tell fresh data from stale data. The app opens instantly on the last-known status and still works offline.
 
@@ -81,7 +81,7 @@ The bridge never sleeps and needs no settings or secrets. To test it locally aga
 | POST | `/api/login` | Sign in with Škoda ID email and password |
 | POST | `/api/refresh` | Renew the sign-in key pair (header `X-Refresh-Token`) |
 | GET | `/api/vehicles` | Cars on the account |
-| GET | `/api/vehicles/{vin}` | Everything at once: status, range, charging, climate, position, maintenance, health |
+| GET | `/api/vehicles/{vin}` | Everything at once: status, connection (standby/driving/offline), range, charging, climate, position, maintenance, health |
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics |
 | GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals |
 | GET | `/api/vehicles/{vin}/plans` | Departure timers and charging locations |

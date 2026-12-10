@@ -1,7 +1,7 @@
 /* mySkoda web app */
 (() => {
   "use strict";
-  const VERSION = "2.5.0";
+  const VERSION = "2.5.1";
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
   const sheet = $("#sheet");
@@ -1004,6 +1004,8 @@
     sheet.innerHTML = `<div class="grab" aria-hidden="true"></div><form method="dialog" class="sheet">${html}</form>`;
     sheet.style.transform = "";
     if (!sheet.open) sheet.showModal();
+    // don't land on the close button (iOS draws a focus ring around it)
+    sheet.tabIndex = -1; sheet.focus({ preventScroll: true });
     return sheet;
   }
   // tap outside a sheet closes it; drag its top edge down to dismiss
@@ -1095,7 +1097,7 @@
         <p class="small" style="margin:0"><a href="https://go.skoda.eu/api-keys" target="_blank" rel="noopener">Create a key in the MyŠkoda app</a></p>
       </div>
       <h3 class="about-h">Extras</h3>
-      <div class="row"><span class="lbl">${icon("unlock")}${extrasOn ? esc(settings.email || "Škoda ID") : "Škoda ID sign-in"}</span>
+      <div class="row"><span class="lbl">${icon("car")}<div class="one-line"><div>Škoda ID</div>${extrasOn ? `<div class="muted small ellip">${esc(settings.email || "")}</div>` : ""}</div></span>
         <label class="switch"><input type="checkbox" id="sExtras" ${extrasOn ? "checked" : ""}><span></span></label></div>
       <div class="chips">${["Lock", "Honk", "Trips", "History", "Timers", "Service"].map((t) => `<span class="chip ${extrasOn ? "" : "off"}">${t}</span>`).join("")}</div>
       ${extrasOn ? `<button class="btn" value="extras_off" id="sExtrasOff" hidden></button>` : `<div id="sExtrasBox" hidden>

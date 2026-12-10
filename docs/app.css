@@ -731,3 +731,10 @@ a.chip { text-decoration: none; } a.chip.off { color: var(--accent2); }
 #sKeyBox[hidden], #sExtrasBox[hidden] { display: none; }
 .sheet .actions .btn { white-space: nowrap; font-size: 14px; padding: 0 var(--s3); }
 .about-rows .row { border-top: 1px solid var(--line); } .about-rows > .row:first-child { border-top: 0; }
+/* hidden means hidden, whatever the element's own display */
+[hidden] { display: none !important; }
+dialog:focus, dialog:focus-visible { outline: none; }
+.one-line { min-width: 0; flex: 1; }
+.ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet .about-h + .row { padding-top: var(--s2); }
+.sheet .row + .chips { margin-top: calc(var(--s2) * -1); }

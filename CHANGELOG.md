@@ -2,6 +2,13 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [2.5.1] – 2026-12-11
+
+### Fixed
+- **An empty box showed above Save** in Settings when the extras were on. Anything marked hidden now really stays hidden.
+- **The close button had a focus ring** when a sheet opened on iPhone. Sheets no longer start with the close button selected.
+- **A long Škoda ID email wrapped onto two lines.** The extras row now reads "Škoda ID", with the email on one shortened line under it.
+
 ## [2.5.0] – 2026-12-11
 
 ### Changed
@@ -372,6 +379,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[2.5.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.2...v2.5.0
 [2.4.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.1...v2.4.2
 [2.4.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.4.0...v2.4.1

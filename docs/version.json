@@ -2,6 +2,7 @@
   "version": "1.12.2",
   "date": "2026-12-10",
   "notes": [
-    "Refresh icon turns like a normal refresh, also with Reduce Motion on"
+    "Refresh icon turns like a normal refresh, also with Reduce Motion on",
+    "Readable trip dates; odometer log when Škoda reports no distance"
   ]
 }

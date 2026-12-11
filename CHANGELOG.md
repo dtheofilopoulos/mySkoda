@@ -2,6 +2,13 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.3] – 2026-12-11
+
+### Fixed
+- The car's name in the header could still look soft on iPhone. It's now laid out between the buttons with no shifting, which Safari draws sharp.
+- Sheets (About, Settings, Car details…) had a grey background in dark mode from Ionic's defaults. They now use the app's own colours.
+- A long value, like a long email on About, no longer squeezes its label into a column of letters; it shortens with "…" instead.
+
 ## [3.0.2] – 2026-12-11
 
 ### Fixed
@@ -475,6 +482,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[3.0.3]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.2...v3.0.3
 [3.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.1...v3.0.0

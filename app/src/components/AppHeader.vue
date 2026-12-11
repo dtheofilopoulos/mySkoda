@@ -9,7 +9,7 @@
           <ion-icon slot="icon-only" :icon="dark ? sunnyOutline : moonOutline" />
         </ion-button>
       </ion-buttons>
-      <!-- a plain title: Ionic's iOS title sits on its own layer, which Safari can render soft -->
+      <!-- a plain title laid out between the buttons: no transforms, which Safari can render soft -->
       <div class="app-title" @click="S.vehicles.length > 1 && openModal('settings')">
         <span class="title-name">{{ carName() }}</span><span v-if="carPlate()" class="title-plate">{{ carPlate() }}</span>
       </div>
@@ -33,6 +33,6 @@ const dark = computed(() => (settings.theme || (matchMedia("(prefers-color-schem
 const toggleTheme = () => setTheme(dark.value ? "light" : "dark");
 </script>
 <style scoped>
-.app-title { position: absolute; left: 112px; right: 112px; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: auto; }
-.title-name { font-weight: 650; letter-spacing: -.01em; color: var(--text); }
+.app-title { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 4px; text-align: center; }
+.title-name { font-weight: 600; letter-spacing: -.01em; color: var(--text); max-width: 100%; }
 </style>

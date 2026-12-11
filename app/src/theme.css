@@ -78,7 +78,9 @@ ion-list.inset ion-item:last-of-type { --border-width: 0; --inner-border-width: 
 ion-item { --padding-start: var(--s4); --inner-padding-end: var(--s4); --min-height: 52px; --border-color: var(--line); font-size: 15px; }
 ion-item ion-icon[slot="start"] { margin-inline-end: var(--s3); font-size: 20px; color: var(--accent); }
 ion-item .sub { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
-ion-item .val { color: var(--muted); font-size: 15px; text-align: right; }
+/* a long value (an email) shortens with … instead of squeezing its label */
+ion-item .val { color: var(--muted); font-size: 15px; text-align: right; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ion-item ion-label { min-width: 64px; }
 ion-note { color: var(--muted); }
 ion-button { --border-radius: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; margin: 0; }
 ion-button.btn { --padding-start: var(--s4); --padding-end: var(--s4); min-height: 44px; }
@@ -86,6 +88,9 @@ ion-button.soft { --background: var(--surface2); --color: var(--text); --backgro
 ion-button.soft-danger { --background: var(--bad-bg); --color: var(--bad); --box-shadow: none; }
 ion-input, ion-select { --highlight-color-focused: var(--accent); font-size: 16px; }
 ion-modal { --border-radius: 22px; --background: var(--bg); }
+/* Ionic's dark theme gives sheets their own grey; keep them in the app's palette */
+:root ion-modal, :root.ion-palette-dark ion-modal, :root.ion-palette-dark.ios ion-modal, :root.ion-palette-dark.md ion-modal {
+  --ion-background-color: var(--bg); --ion-toolbar-background: var(--bg); --ion-item-background: var(--surface); --ion-card-background: var(--surface); }
 ion-modal ion-toolbar { --background: var(--bg); }
 ion-refresher ion-refresher-content { --color: var(--muted); }
 ion-toast.app-toast { --border-radius: 14px; font-weight: 550; }

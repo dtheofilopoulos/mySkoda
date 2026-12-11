@@ -177,7 +177,8 @@ button.chip { cursor: pointer; }
 .ctl-badge.warn { background: var(--warn-bg); color: var(--warn); }
 .ctl-title { font-weight: 600; }
 .ctl-extra { display: flex; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); background: var(--surface); }
-.ctl-extra ion-button { flex: 1; }
+.ctl-extra ion-button { flex: 1; font-size: 14px; min-height: 38px; height: 38px; --padding-start: 8px; --padding-end: 8px; }
+.ctl-extra ion-button ion-icon { font-size: 17px; margin-inline-end: 6px; }
 
 /* widgets */
 .widgets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }

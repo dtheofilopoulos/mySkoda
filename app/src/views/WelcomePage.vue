@@ -49,7 +49,7 @@ import InstallHint from "../components/InstallHint.vue";
 import { S, settings, save, toast, hasBridge, newApi, makeApi, saveLast, start, setTheme } from "../lib/store.js";
 
 const router = useRouter();
-const dark = computed(() => (settings.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "dark");
+const dark = computed(() => (S.themeNow || "dark") === "dark");
 const msg = computed(() => S.welcomeMsg);
 const key = ref(settings.apiKey), vin = ref(settings.vin), email = ref(settings.email), pw = ref("");
 const extras = ref(!!settings.email && !settings.apiKey), busy = ref(false);

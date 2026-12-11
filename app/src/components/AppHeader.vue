@@ -29,7 +29,7 @@ import { computed } from "vue";
 import { IonHeader, IonToolbar, IonButtons, IonButton, IonIcon, IonSpinner } from "@ionic/vue";
 import { informationCircleOutline, sunnyOutline, moonOutline, refreshOutline, settingsOutline } from "ionicons/icons";
 import { S, settings, refresh, openModal, carName, carPlate, setTheme } from "../lib/store.js";
-const dark = computed(() => (settings.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "dark");
+const dark = computed(() => (S.themeNow || "dark") === "dark");
 const toggleTheme = () => setTheme(dark.value ? "light" : "dark");
 </script>
 <style scoped>

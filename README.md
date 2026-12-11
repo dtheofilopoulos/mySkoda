@@ -8,7 +8,7 @@ It works in any browser and can be installed on a phone's home screen.<br>
 Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-3.0.4-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-3.0.5-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">

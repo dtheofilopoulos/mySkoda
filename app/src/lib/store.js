@@ -3,7 +3,7 @@ import { reactive } from "vue";
 import { toastController, alertController } from "@ionic/vue";
 import { nice, rel, weekKm } from "./format.js";
 
-export const VERSION = "3.0.4";
+export const VERSION = "3.0.5";
 export const REPO = "https://github.com/dtheofilopoulos/mySkoda";
 const KEY = "myskoda.settings";
 const onPages = /github\.io$/.test(location.hostname);
@@ -27,7 +27,7 @@ export const hasBridge = () => !!bridgeUrl();
 export const S = reactive({
   data: null, vehicles: [], loading: false, offline: false, stale: false,
   week: null, weekAt: 0, weekLoading: false, plans: null, plansLoading: false, history: null, trips: null,
-  pending: {}, rev: 0, temp: null, update: null, modal: null, modalArg: null, welcomeMsg: "", tick: 0,
+  pending: {}, rev: 0, themeNow: "", temp: null, update: null, modal: null, modalArg: null, welcomeMsg: "", tick: 0,
 });
 setInterval(() => { S.tick++; }, 60000); // keeps "3 min ago" honest
 
@@ -382,6 +382,7 @@ export function applyTheme() {
   const t = settings.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
   document.documentElement.classList.toggle("ion-palette-dark", t === "dark");
   document.documentElement.dataset.theme = t;
+  S.themeNow = t;
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.content = t === "light" ? "#f2f6fc" : "#08101f";
   return t;

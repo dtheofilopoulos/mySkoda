@@ -11,6 +11,13 @@
       </ion-item>
     </ion-list>
 
+    <div class="h">Appearance</div>
+    <ion-segment :value="settings.theme || 'system'" @ionChange="(e) => setTheme(e.detail.value === 'system' ? '' : e.detail.value)">
+      <ion-segment-button value="system"><ion-label>System</ion-label></ion-segment-button>
+      <ion-segment-button value="light"><ion-label>Light</ion-label></ion-segment-button>
+      <ion-segment-button value="dark"><ion-label>Dark</ion-label></ion-segment-button>
+    </ion-segment>
+
     <div class="h">Škoda's official API</div>
     <ion-list class="inset" lines="full">
       <ion-item>
@@ -58,9 +65,9 @@
 
 <script setup>
 import { computed, reactive, ref } from "vue";
-import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption } from "@ionic/vue";
+import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { keyOutline, personCircleOutline } from "ionicons/icons";
-import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec } from "../../lib/store.js";
+import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme } from "../../lib/store.js";
 import { day } from "../../lib/format.js";
 
 const f = reactive({ name: settings.carName, plate: settings.plate, vin: settings.vin, vinTxt: settings.vin, key: "", priceAc: settings.priceAc, priceDc: settings.priceDc,

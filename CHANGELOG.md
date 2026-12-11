@@ -26,7 +26,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [3.0.0] – 2026-12-11
 
-mySkoda is rebuilt with **Ionic 8 and Vue 3**, like Transmissionic, so it looks and behaves like a native iPhone app. Everything from 2.7 is still there, and your settings, API key and logs carry over.
+mySkoda is rebuilt with **Ionic 8 and Vue 3**, so it looks and behaves like a native iPhone app. Everything from 2.7 is still there, and your settings, API key and logs carry over.
 
 ### Changed
 - **Native iOS controls:** tab bar, grouped lists, switches, segmented controls, bottom sheets you can swipe down, and the S-PIN in a system-style prompt.

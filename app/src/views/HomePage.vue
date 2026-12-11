@@ -84,7 +84,7 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
@@ -210,6 +210,7 @@ const widgets = computed(() => {
     out.push({ icon: speedometerOutline, l: "Odometer", v: mileage.value != null ? `${num(mileage.value)} km` : "–", s: ow && ow.km ? `${num(ow.km)} km this week` : "Total distance", go: () => openModal("details") });
   }
   out.push({ icon: barChartOutline, l: "Reports", v: monthName, s: "Costs, savings, efficiency", go: () => openModal("reports") });
+  out.push({ icon: sparklesOutline, l: "Insights", v: "Real range", s: "Weather, speed, habits, badges", go: () => openModal("insights") });
   out.push({ icon: locationOutline, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
     v: pos?.address ? pos.address.split(",")[0] : pos?.lat != null ? "On the map" : "–",
     s: pos?.address?.includes(",") ? pos.address.split(",").slice(1).join(",").trim() : pos ? "" : "No position while driving", go: () => router.push("/location") });

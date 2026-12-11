@@ -32,6 +32,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps; a **parking note** with an optional photo (level, spot), kept on your phone and marked old once the car moves; **chargers nearby** from OpenStreetMap, with power, plug types and directions
 - **Trips**: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Tag trips as business or private and export a **logbook** as CSV or print it to PDF
 - **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; and a **year in review** with km and consumption per month and your highlights
+- **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, savings and CO₂ in everyday terms, and achievements
 - **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
 - **Siri & Shortcuts**: step-by-step recipes for "Hey Siri, car status", a Home Screen widget and voice commands (climate, charging, limit)
 - **Notifications** (optional, needs a little setup on your bridge): charging finished, charging stopped early, left unlocked, battery low
@@ -184,7 +185,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda) (MIT, end of life): how the extras talk to the older app interface
 - [Ionic Framework](https://ionicframework.com) 8 and [Vue](https://vuejs.org) 3 (MIT)
 - Google Maps (keyless embed) for the parked position
-- [Open-Meteo](https://open-meteo.com) weather (CC BY 4.0), [OpenStreetMap](https://www.openstreetmap.org/copyright) data via Overpass and Nominatim (ODbL), and [OSRM](https://project-osrm.org) routing
+- [Open-Meteo](https://open-meteo.com) weather and past temperatures (CC BY 4.0), [OpenStreetMap](https://www.openstreetmap.org/copyright) data via Overpass and Nominatim (ODbL), and [OSRM](https://project-osrm.org) routing
 - [Geist](https://vercel.com/font) typeface (SIL Open Font License)
 
 ## Support the developer

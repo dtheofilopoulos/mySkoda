@@ -6,6 +6,14 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ### Added
 - **New app icon:** an original compact electric SUV, seen from the front: a frosted glass body with a full-width light bar and a glowing charging-bolt emblem at its centre, and the battery cells, motor and seats glowing through it, over a light grid.
+- **Insights:** what your own data says about your car, worked out on your phone:
+  - your real range on a full battery, and what it is at 0 °C, at your car's best temperature and at 32 °C;
+  - a chart of consumption against each day's outside temperature, with the temperature your car likes best;
+  - your speed sweet spot, a map of when you drive, your most driven routes and favourite places;
+  - trip habits (typical trip, short-trip penalty, streaks), charging habits (the % you plug in at, how often, fast-charging share, battery cycles, cheapest and dearest kWh), and how much the battery drains while parked;
+  - your yearly pace, when you'll pass the next odometer milestone, and whether the service km or date comes first;
+  - money and planet: km per € against petrol, CO₂ saved, and fun equivalents;
+  - twelve achievements to earn.
 - **Plan a trip:** pick a destination or type the distance, and see the charge you need (with a spare margin), whether you'd need a charging stop, and when to plug in. One tap sets the charge limit.
 - **Full charge for the next trip:** charges to 100 % until your next departure, then sets your usual limit back.
 - **Battery health:** an estimate of the battery's usable capacity, measured from your own charges.

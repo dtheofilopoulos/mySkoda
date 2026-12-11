@@ -83,6 +83,7 @@ import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutli
 import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec } from "../../lib/store.js";
 import { sessionCost } from "../../lib/extra.js";
 import { num, minutes } from "../../lib/format.js";
+import { loadTripMonths } from "../../lib/insights.js";
 
 const view = ref("month"), off = ref(0), loading = ref(true), hist = ref([]), trips = ref({});
 const monthStart = (o) => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - o); return d; };
@@ -90,16 +91,7 @@ const keyOf = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${Str
 const monthName = (o) => monthStart(o).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
 // Škoda's trips per month (extras), cached on the phone: past months don't change
-const cacheKey = () => "myskoda.tripmonth." + settings.vin;
-async function loadTrips() {
-  const cache = safeJson(localStorage.getItem(cacheKey()));
-  const want = [...Array(12).keys()];
-  const todo = want.filter((o) => o <= 1 || !cache[keyOf(o)]);
-  const run = async (o) => { try { cache[keyOf(o)] = await api.trips(settings.vin, "month", o); } catch {} };
-  for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(run));
-  try { localStorage.setItem(cacheKey(), JSON.stringify(cache)); } catch {}
-  trips.value = cache;
-}
+async function loadTrips() { trips.value = await loadTripMonths(); }
 onMounted(async () => {
   try {
     if (X()) {

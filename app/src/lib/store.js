@@ -222,6 +222,18 @@ function logCharge(d) {
   } else if (cur && !cur.end) { cur.end = now; cur.socEnd = soc; }
   try { localStorage.setItem(chgKey(), JSON.stringify({ sessions: list.slice(-30) })); } catch {}
 }
+// battery % while parked and not charging, to measure the standby drain (Insights)
+function logPark(d) {
+  const c = d?.charging, km = d?.odometer?.km ?? d?.health?.mileageKm;
+  if (!settings.vin || c?.socPct == null || km == null || c.state === "CHARGING") return;
+  const k = "myskoda.park." + settings.vin + ".soc", list = safeJson(localStorage.getItem(k)).s || [];
+  const last = list[list.length - 1], t = Date.parse(d.status?.updated || c.updated || "") || Date.now();
+  if (last && last.soc === c.socPct && last.km === km) return;
+  if (last && t <= last.t) return;
+  list.push({ t, soc: c.socPct, km });
+  try { localStorage.setItem(k, JSON.stringify({ s: list.slice(-300) })); } catch {}
+}
+export const parkSamples = () => safeJson(localStorage.getItem("myskoda.park." + settings.vin + ".soc")).s || [];
 export const chargeSessions = () => safeJson(localStorage.getItem(chgKey())).sessions || [];
 
 /** usable battery kWh: yours from Settings, else the Elroq model's (an estimate) */
@@ -264,7 +276,7 @@ export async function refresh(force = false) {
     if (d.notice && force) toast(d.notice, "bad");
     S.offline = false; S.stale = false;
     if (S.temp == null) S.temp = d.climate?.targetC ?? 21;
-    logOdometer(d); logCharge(d);
+    logOdometer(d); logCharge(d); logPark(d);
     if (d.source === "public" && !X() && S.plans) S.plans = { ...S.plans, profiles: d.profiles }; // profiles come with the car's status
     saveLast();
     loadBackground();

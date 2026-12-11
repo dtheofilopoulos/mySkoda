@@ -1,6 +1,6 @@
 // Opt-in push notifications: Web Push (RFC 8291 aes128gcm + RFC 8292 VAPID) with WebCrypto only.
-// Needs, in the Worker: a KV namespace bound as NOTIFY, a secret VAPID_JWK (private P-256 key as JWK)
-// and optionally VAPID_SUBJECT (mailto: or https: contact). Without them everything here stays off.
+// Storage: the Durable Object bound as NOTIFY_DO (created on deploy by wrangler.toml), or a KV namespace bound as NOTIFY.
+// The VAPID key is made on first use and kept there (or set your own as the secret VAPID_JWK). VAPID_SUBJECT is optional.
 
 const enc = new TextEncoder();
 export const b64u = {
@@ -9,24 +9,62 @@ export const b64u = {
 };
 const concat = (...parts) => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; };
 
-export function pushReady(env) { return !!(env && env.NOTIFY && env.VAPID_JWK); }
+/** The storage notifications use: a KV-like get/put/delete/list over the Durable Object (or a KV namespace). */
+export function withStore(env) {
+  if (!env || env.NOTIFY || !env.NOTIFY_DO) return env;
+  const stub = env.NOTIFY_DO.get(env.NOTIFY_DO.idFromName("notify"));
+  const call = async (op, args) => (await stub.fetch("https://notify/", { method: "POST", body: JSON.stringify({ op, ...args }) })).json();
+  return { ...env, NOTIFY: {
+    get: async (key) => (await call("get", { key })).value ?? null,
+    put: async (key, value) => { await call("put", { key, value }); },
+    delete: async (key) => { await call("delete", { key }); },
+    list: ({ prefix }) => call("list", { prefix }),
+  } };
+}
+/** The Durable Object behind it: one small key-value store (subscriptions and the VAPID key). */
+export class Notifier {
+  constructor(state) { this.storage = state.storage; }
+  async fetch(req) {
+    const b = await req.json(), st = this.storage;
+    let out = {};
+    if (b.op === "get") out = { value: (await st.get(b.key)) ?? null };
+    else if (b.op === "put") await st.put(b.key, String(b.value));
+    else if (b.op === "delete") await st.delete(b.key);
+    else if (b.op === "list") out = { keys: [...(await st.list({ prefix: b.prefix || "" })).keys()].map((name) => ({ name })), list_complete: true };
+    return new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json" } });
+  }
+}
 
-function vapidJwk(env) {
-  const jwk = typeof env.VAPID_JWK === "string" ? JSON.parse(env.VAPID_JWK) : env.VAPID_JWK;
-  if (jwk?.kty !== "EC" || jwk.crv !== "P-256" || !jwk.d || !jwk.x || !jwk.y) throw new Error("VAPID_JWK must be a private P-256 JWK");
-  return jwk;
+export function pushReady(env) { return !!(env && env.NOTIFY); }
+
+let vapidCache = null;
+/** The bridge's own VAPID key: VAPID_JWK if set, else made once and kept in the store. */
+async function vapidJwk(env) {
+  if (vapidCache) return vapidCache;
+  let jwk = env.VAPID_JWK ? (typeof env.VAPID_JWK === "string" ? JSON.parse(env.VAPID_JWK) : env.VAPID_JWK) : JSON.parse((await env.NOTIFY.get("vapid")) || "null");
+  if (!jwk) {
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const made = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    jwk = { kty: "EC", crv: "P-256", d: made.d, x: made.x, y: made.y };
+    // two first requests at once: keep whichever was stored first
+    const again = JSON.parse((await env.NOTIFY.get("vapid")) || "null");
+    if (again) jwk = again; else await env.NOTIFY.put("vapid", JSON.stringify(jwk));
+  }
+  if (jwk?.kty !== "EC" || jwk.crv !== "P-256" || !jwk.d || !jwk.x || !jwk.y) throw new Error("the VAPID key must be a private P-256 JWK");
+  return (vapidCache = jwk);
 }
 /** The public key the browser needs (applicationServerKey), uncompressed point, base64url. */
-export function vapidPublic(env) { const j = vapidJwk(env); return b64u.encode(concat(new Uint8Array([4]), b64u.decode(j.x), b64u.decode(j.y))); }
+export async function vapidPublic(env) { const j = await vapidJwk(env); return b64u.encode(concat(new Uint8Array([4]), b64u.decode(j.x), b64u.decode(j.y))); }
+export const _resetVapid = () => { vapidCache = null; };
 
 async function vapidAuth(env, endpoint) {
-  const jwk = vapidJwk(env);
+  const jwk = await vapidJwk(env);
   const key = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", d: jwk.d, x: jwk.x, y: jwk.y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const head = b64u.encode(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
   const body = b64u.encode(enc.encode(JSON.stringify({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600,
     sub: env.VAPID_SUBJECT || "mailto:mySkoda@users.noreply.github.com" })));
   const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(`${head}.${body}`));
-  return `vapid t=${head}.${body}.${b64u.encode(sig)}, k=${vapidPublic(env)}`;
+  return `vapid t=${head}.${body}.${b64u.encode(sig)}, k=${await vapidPublic(env)}`;
 }
 
 async function hkdf(salt, ikm, info, bytes) {

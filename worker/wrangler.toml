@@ -7,15 +7,16 @@ workers_dev = true
 # Web pages allowed to use this bridge (comma separated)
 ALLOWED_ORIGINS = "https://dtheofilopoulos.github.io"
 
-# ---- Notifications (optional, off until both blocks below are filled in) ----
-# 1. Create a KV namespace: `npx wrangler kv namespace create NOTIFY` (or dashboard › Storage › KV),
-#    then uncomment and paste its id:
-# [[kv_namespaces]]
-# binding = "NOTIFY"
-# id = "PASTE_THE_ID_HERE"
-#
-# 2. Add the secret VAPID_JWK: `node scripts/vapid.mjs`, then `npx wrangler secret put VAPID_JWK`.
-#
-# 3. Uncomment the 15-minute check:
-# [triggers]
-# crons = ["*/15 * * * *"]
+# ---- Notifications (opt-in in the app's Settings) ----
+# Subscriptions and the bridge's push key live in this Durable Object; Cloudflare creates it on deploy.
+[[durable_objects.bindings]]
+name = "NOTIFY_DO"
+class_name = "Notifier"
+
+[[migrations]]
+tag = "notify-v1"
+new_sqlite_classes = ["Notifier"]
+
+# Look at subscribed cars every 15 minutes (does nothing while nobody has notifications on)
+[triggers]
+crons = ["*/15 * * * *"]

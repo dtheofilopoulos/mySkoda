@@ -4,7 +4,7 @@ import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
-import { detect, encryptPayload, runChecks } from "../src/push.js";
+import { detect, encryptPayload, runChecks, Notifier, _resetVapid } from "../src/push.js";
 
 const ORIGIN = "https://dtheofilopoulos.github.io";
 async function call(method, path, { body, access, refresh, key, env = {} } = {}) {
@@ -303,7 +303,7 @@ await t("one-line summary (notifications)", async () => {
   assert.equal(s.text, "Elroq · 67 % · 310 km · locked · charging 11 kW (full at 13:15)");
   assert.equal(s.locked, true); assert.equal(s.charging, true);
 });
-await t("notifications stay off without KV and a VAPID key", async () => {
+await t("notifications stay off without storage", async () => {
   assert.deepEqual((await call("GET", "/api/notify")).data, { available: false });
   assert.equal((await call("POST", "/api/notify/subscribe", { key: "KEY1", body: {} })).status, 404);
 });
@@ -335,6 +335,7 @@ await t("subscribe, status, cron check, unsubscribe", async () => {
   const kv = new Map();
   const NOTIFY = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); },
     list: async ({ prefix }) => ({ keys: [...kv.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  _resetVapid();
   const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
   const env = { NOTIFY, VAPID_JWK: JSON.stringify(privateKey.export({ format: "jwk" })) };
   const info = (await call("GET", "/api/notify", { env })).data;
@@ -361,5 +362,36 @@ await t("subscribe, status, cron check, unsubscribe", async () => {
   await call("POST", "/api/notify/subscribe", { env, key: "KEY1", body: { subscription, vin: VIN, events: ["low"] } });
   await call("POST", "/api/notify/unsubscribe", { env, body: { endpoint: subscription.endpoint } });
   assert.equal(kv.size, 0);
+});
+await t("notifications with no setup: Durable Object storage, push key made on first use", async () => {
+  _resetVapid();
+  // a stand-in for Cloudflare's Durable Object namespace, running the real Notifier
+  const storage = new Map();
+  const st = { get: async (k) => storage.get(k), put: async (k, v) => { storage.set(k, v); }, delete: async (k) => { storage.delete(k); },
+    list: async ({ prefix }) => new Map([...storage].filter(([k]) => k.startsWith(prefix)).sort()) };
+  const obj = new Notifier({ storage: st });
+  const NOTIFY_DO = { idFromName: (n) => n, get: () => ({ fetch: (u, init) => obj.fetch(new Request(u, init)) }) };
+  const env = { NOTIFY_DO };
+  const a = (await call("GET", "/api/notify", { env })).data;
+  assert.equal(a.available, true); assert.equal(Buffer.from(a.publicKey, "base64url").length, 65);
+  assert.ok(storage.has("vapid"), "the key is kept");
+  _resetVapid();
+  assert.equal((await call("GET", "/api/notify", { env })).data.publicKey, a.publicKey, "and the same key is used after a restart");
+  const ua = crypto.createECDH("prime256v1"); ua.generateKeys();
+  const subscription = { endpoint: "https://push.example/do", keys: { p256dh: ua.getPublicKey().toString("base64url"), auth: crypto.randomBytes(16).toString("base64url") } };
+  assert.equal((await call("POST", "/api/notify/subscribe", { env, key: "KEY1", body: { subscription, vin: VIN, events: ["charged"] } })).status, 200);
+  assert.equal([...storage.keys()].filter((k) => k.startsWith("sub:")).length, 1);
+  // the cron, through the same storage: a push signed with the stored key
+  const { withStore } = await import("../src/push.js");
+  const pushed = [], real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith("https://push.example") ? (pushed.push(o), new Response(null, { status: 201 })) : real(u, o));
+  try {
+    const e2 = withStore(env);
+    await runChecks(e2, async () => ({ charging: true, socPct: 70, targetPct: 80, pluggedIn: true }));
+    await runChecks(e2, async () => ({ charging: false, socPct: 80, targetPct: 80, pluggedIn: true }));
+  } finally { globalThis.fetch = real; }
+  assert.equal(pushed.length, 1); assert.ok(pushed[0].headers.Authorization.endsWith("k=" + a.publicKey));
+  await call("POST", "/api/notify/unsubscribe", { env, body: { endpoint: subscription.endpoint } });
+  assert.equal([...storage.keys()].filter((k) => k.startsWith("sub:")).length, 0);
 });
 console.log(`\n${pass} checks passed`);

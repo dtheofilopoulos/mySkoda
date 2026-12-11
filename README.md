@@ -34,7 +34,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; and a **year in review** with km and consumption per month and your highlights
 - **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, savings and CO₂ in everyday terms, and achievements
 - **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
-- **Notifications** (optional, needs a little setup on your bridge): charging finished, charging stopped early, left unlocked, battery low
+- **Notifications** (opt-in in Settings): charging finished, charging stopped early, left unlocked, battery low
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
@@ -144,15 +144,11 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 - `camping_start` `{temperature}` / `camping_stop`
 - `departure_timer` `{id, enabled, time, type, days, oneOffDay, charging, climatisation, targetSoc}`
 
-## Notifications (optional)
+## Notifications
 
-Notifications are off unless you set them up on your own bridge. They need somewhere to keep the subscriptions and a key to sign them:
+Turn them on in **Settings › Notifications** and pick what you want to hear about: charging finished, charging stopped early, car left unlocked, battery low. On iPhone they need iOS 16.4 or later and mySkoda added to the Home Screen.
 
-1. In Cloudflare, create a KV namespace (`npx wrangler kv namespace create NOTIFY`, or Storage › KV) and put its id in `worker/wrangler.toml` (the commented `NOTIFY` block).
-2. Run `node worker/scripts/vapid.mjs` and save what it prints as the secret `VAPID_JWK` (`npx wrangler secret put VAPID_JWK`, or the Worker's Variables and secrets).
-3. Uncomment the `[triggers]` block in `wrangler.toml` and push.
-
-Settings then shows **Notifications**. On iPhone they need iOS 16.4 or later and mySkoda on the Home Screen. While they're on, the bridge keeps your API key and this phone's push address so it can look at the car every 15 minutes; that uses up to 4 of the 20 hourly requests, fewer when the app has just looked. Turning them off, or signing out, deletes both.
+Nothing to set up on the bridge: it keeps subscriptions and its own push key in a Durable Object that Cloudflare creates on deploy, and looks at subscribed cars every 15 minutes. While notifications are on, the bridge keeps your API key and this phone's push address; that uses up to 4 of the 20 hourly requests, fewer when the app has just looked. Turning them off, or signing out, deletes both.
 
 The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim) and road distance (OSRM) come from free services, asked directly by your phone without any personal data beyond the place.
 

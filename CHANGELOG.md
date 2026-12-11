@@ -4,6 +4,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+### Added
+- **Notifications work out of the box:** no Cloudflare setup any more. Turn them on in Settings › Notifications.
+
 ### Removed
 - The Siri & Shortcuts screen: setting up shortcuts took too many steps. Its `summary` address on the bridge is gone too.
 

@@ -1,4 +1,4 @@
-import { pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
+import { withStore, Notifier, pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
 /**
  * mySkoda bridge for Cloudflare Workers.
  *
@@ -920,12 +920,16 @@ const json = (data, status = 200, headers = {}) =>
 
 const VIN = /^[A-Z0-9]{11,17}$/i;
 
+export { Notifier };
+
 export default {
   // every 15 minutes when notifications are set up: at most 4 of Škoda's 20 hourly requests per car, fewer when the app has just looked
   async scheduled(event, env, ctx) {
+    env = withStore(env);
     ctx.waitUntil(runChecks(env, async (rec) => summarize(await overviewPublic(new PublicApi(rec.apiKey), null, rec.vin, "normal"))));
   },
   async fetch(req, env = {}) {
+    env = withStore(env);
     const cors = corsHeaders(req, env);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(req.url);
@@ -945,8 +949,8 @@ export default {
       }
       if (path === "/api/logout") return json({ ok: true }, 200, cors);
 
-      // opt-in notifications (only when the Worker has a NOTIFY KV namespace and a VAPID_JWK secret)
-      if (path === "/api/notify" && req.method === "GET") return json(pushReady(env) ? { available: true, publicKey: vapidPublic(env), events: EVENTS } : { available: false }, 200, cors);
+      // opt-in notifications (storage: the Notifier Durable Object, see wrangler.toml)
+      if (path === "/api/notify" && req.method === "GET") return json(pushReady(env) ? { available: true, publicKey: await vapidPublic(env), events: EVENTS } : { available: false }, 200, cors);
       if (path.startsWith("/api/notify/") && req.method === "POST") {
         if (!pushReady(env)) throw new HttpError(404, "Notifications aren't set up on this bridge.");
         const b = await req.json().catch(() => ({}));

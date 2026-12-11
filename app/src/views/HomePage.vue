@@ -157,11 +157,15 @@ const widgets = computed(() => {
   const win = cur?.times?.find((t) => t.enabled);
   if (ev.value && d.value?.charging) out.push({ icon: flashOutline, l: "Charging plan",
     v: prof?.nextChargingTime && !charging.value ? `From ${prof.nextChargingTime}` : `Limit ${num(cur?.targetSoc ?? c.targetPct)}%`,
-    s: cur ? `${cur.name} · ${win ? `${win.start}–${win.end}` : "any time"}` : c.mode ? MODE_LABEL[c.mode] || nice(c.mode) : "", go: () => router.push("/charging/locations") });
+    s: cur ? `${cur.name} · ${win ? `${win.start}–${win.end}` : "any time"}` : c.mode === "MANUAL" ? "Charges when plugged in" : c.mode ? MODE_LABEL[c.mode] || nice(c.mode) : "", go: () => router.push("/charging/locations") });
   if (X()) {
     const wk = S.week && !S.week.failed ? weekDistance(S.week) : null;
-    out.push({ icon: analyticsOutline, l: "This week", v: wk ? (wk.km == null ? "–" : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
-      s: S.week && !S.week.failed ? [S.week.totalMinutes ? minutes(S.week.totalMinutes) : null, S.week.avgElectric != null ? `${num(S.week.avgElectric, 1)} kWh/100 km` : null].filter(Boolean).join(" · ") : "",
+    const tw = S.week && !S.week.failed ? S.week : null;
+    // Škoda sometimes logs driving time without distance: show the time then, and say why
+    out.push({ icon: analyticsOutline, l: "This week",
+      v: wk ? (wk.km == null ? minutes(tw.totalMinutes) : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
+      s: !tw ? "" : wk.km == null ? "Driving · no distance from Škoda"
+        : [tw.totalMinutes ? minutes(tw.totalMinutes) : null, tw.avgElectric != null ? `${num(tw.avgElectric, 1)} kWh/100 km` : wk.note || null].filter(Boolean).join(" · "),
       go: () => router.push("/trips") });
   } else {
     const ow = odoWeek();

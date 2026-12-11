@@ -2,6 +2,14 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.1] – 2026-12-11
+
+### Fixed
+- The car's name in the header looked blurred on iPhone. It's now a plain title that Safari draws sharp.
+- The page can no longer be zoomed by pinching or double-tapping, and fields no longer zoom in when you tap them.
+- **This week** shows the driving time and "no distance from Škoda" instead of a lone dash when Škoda logs time without kilometres.
+- **Charging plan** says "Charges when plugged in" instead of "Now".
+
 ## [3.0.0] – 2026-12-11
 
 mySkoda is rebuilt with **Ionic 8 and Vue 3**, like Transmissionic, so it looks and behaves like a native iPhone app. Everything from 2.7 is still there, and your settings, API key and logs carry over.
@@ -460,6 +468,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[3.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.1...v3.0.0
 [2.7.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.0...v2.7.1
 [2.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.6.0...v2.7.0

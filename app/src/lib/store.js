@@ -3,7 +3,7 @@ import { reactive } from "vue";
 import { toastController, alertController } from "@ionic/vue";
 import { nice, rel, weekKm } from "./format.js";
 
-export const VERSION = "3.0.6";
+export const VERSION = "1.9.1";
 export const REPO = "https://github.com/dtheofilopoulos/mySkoda";
 const KEY = "myskoda.settings";
 const onPages = /github\.io$/.test(location.hostname);
@@ -358,18 +358,13 @@ export function keyNotice() {
 export const keyHint = (k) => (k ? "••••" + k.slice(-4) : "");
 
 // ------------------------------------------------------------------ updates (version.json ships with every release)
-const newer = (a, b) => {
-  const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
-  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
-  return false;
-};
 let lastUpdateCheck = 0;
 export async function checkForUpdate(force = false) {
   if (!force && Date.now() - lastUpdateCheck < 30 * 60000) return S.update;
   lastUpdateCheck = Date.now();
   try {
     const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
-    S.update = v.version && newer(v.version, VERSION) ? v : null;
+    S.update = v.version && v.version !== VERSION ? v : null;
   } catch { /* offline: try later */ }
   return S.update;
 }

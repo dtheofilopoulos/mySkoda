@@ -54,6 +54,13 @@
           <ion-button size="small" class="btn" @click="act('departure_timer', { id: frost.id, climatisation: true, enabled: true }, `Climate on the ${frost.time} timer`)">Warm the cabin for it</ion-button>
         </div>
 
+        <button v-if="storyDue && !ready && !frost" class="card storyb" @click="openStory">
+          <span class="big">📖</span><span class="grow"><b>Your {{ storyMonth }} story</b><span class="muted small">Kilometres, best trip, medals and more. Swipe through.</span></span><span class="muted">›</span>
+        </button>
+        <div v-if="anniv && !ready && !frost && !trip" class="card anniv">
+          <span class="big">🎉</span><div><b>{{ anniv.title }}</b><span class="muted small">{{ anniv.sub }}</span></div>
+        </div>
+
         <div v-if="ready" class="card ready">
           <h3><ion-icon :icon="alarmOutline" />Ready to leave? <small>{{ ready.label }}</small></h3>
           <div class="chips">
@@ -106,15 +113,16 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
-import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName } from "../lib/store.js";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings } from "../lib/store.js";
 import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
 import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
+import { A } from "../lib/achieveRun.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
 import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
 
@@ -213,6 +221,31 @@ function speak() {
   speechSynthesis.cancel(); speechSynthesis.speak(u); speaking.value = true;
 }
 
+// the monthly story: offered in the first week of a month until you open it
+const storyMonth = (() => { const d = new Date(); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString(undefined, { month: "long" }); })();
+const storyKey = () => `myskoda.storyseen.${settings.vin}.${new Date().getFullYear()}-${new Date().getMonth()}`;
+const storyDue = computed(() => (S.tick, new Date().getDate() <= 7 && !!A.o && !localStorage.getItem(storyKey())));
+function openStory() { localStorage.setItem(storyKey(), "1"); openModal("story", 1); }
+
+// fact of the day (changes daily), and anniversaries with the car
+const factOfDay = computed(() => {
+  const o = A.o; if (!o) return "";
+  const f = [o.money?.petrol && o.money?.energy != null && o.money.petrol > o.money.energy ? `Saved ${money(o.money.petrol - o.money.energy)} vs petrol this year` : null,
+    o.money?.trees >= 1 ? `CO₂ of ${num(o.money.trees, 0)} trees saved` : null, o.money?.earth ? `${num(o.money.earth, 1)} % of the way round the Earth` : null,
+    o.routes?.[0]?.best ? `Best ${o.routes[0].a.split(",")[0]} run: ${num(o.routes[0].best.electric, 1)} kWh/100` : null,
+    o.temp?.sweet != null ? `Most efficient at about ${Math.round(o.temp.sweet)} °C` : null, o.charging?.gap ? `You charge every ${num(o.charging.gap, 1)} days` : null].filter(Boolean);
+  return f.length ? f[Math.floor(Date.now() / 864e5) % f.length] : "";
+});
+const anniv = computed(() => {
+  const odo = JSON.parse(localStorage.getItem("myskoda.odo." + settings.vin) || "{}").log || [];
+  const firstT = Math.min(odo[0]?.t || Infinity, ...((A.o?.days || []).slice(0, 1).map((x) => Date.parse(x.date)))); if (!isFinite(firstT)) return null;
+  const start = new Date(firstT), now = new Date(), yrs = now.getFullYear() - start.getFullYear();
+  if (yrs < 1) return null;
+  const ann = new Date(start); ann.setFullYear(now.getFullYear());
+  if (Math.abs(now - ann) > 3 * 864e5) return null;
+  return { title: `${yrs} year${yrs > 1 ? "s" : ""} with ${carName()}`, sub: `${mileage.value != null ? num(mileage.value) + " km together" : ""}${A.summary ? ` · ${A.summary.count} medals` : ""}` };
+});
+
 // one-tap scenes
 const sceneList = computed(() => (S.rev, S.data ? scenes() : []));
 const sceneBusy = ref(null);
@@ -273,7 +306,8 @@ const widgets = computed(() => {
     out.push({ icon: speedometerOutline, l: "Odometer", v: mileage.value != null ? `${num(mileage.value)} km` : "–", s: ow && ow.km ? `${num(ow.km)} km this week` : "Total distance", go: () => openModal("details") });
   }
   out.push({ icon: barChartOutline, l: "Reports", v: monthName, s: "Costs, savings, efficiency", go: () => openModal("reports") });
-  out.push({ icon: sparklesOutline, l: "Insights", v: "Real range", s: "Weather, speed, habits, badges", go: () => openModal("insights") });
+  out.push({ icon: trophyOutline, l: "Achievements", v: A.summary ? `Level ${A.summary.level}` : "Medals", s: A.summary?.next || (A.summary ? `${A.summary.count} medals · ${A.summary.title}` : "Bronze, silver and gold"), go: () => openModal("medals") });
+  out.push({ icon: sparklesOutline, l: "Insights", v: A.o?.range ? `${num(A.o.range.typical)} km real range` : "Real range", s: factOfDay.value || "Weather, speed, habits", go: () => openModal("insights") });
   out.push({ icon: locationOutline, private: true, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
     v: pos?.address ? pos.address.split(",")[0] : pos?.lat != null ? "On the map" : "–",
     s: pos?.address?.includes(",") ? pos.address.split(",").slice(1).join(",").trim() : pos ? "" : "No position while driving", go: () => router.push("/location") });
@@ -305,4 +339,6 @@ const widgets = computed(() => {
 .scene small { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .frost { display: grid; gap: var(--s2); justify-items: start; }
 .speak { background: none; border: 0; color: var(--accent); font-size: 22px; display: grid; padding: 2px; margin-left: var(--s2); cursor: pointer; }
+.anniv { display: flex; gap: var(--s3); align-items: center; } .anniv .big { font-size: 32px; } .anniv div { display: grid; gap: 2px; }
+.storyb { display: flex; gap: var(--s3); align-items: center; width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; } .storyb .big { font-size: 30px; } .storyb .grow { flex: 1; display: grid; gap: 2px; }
 </style>

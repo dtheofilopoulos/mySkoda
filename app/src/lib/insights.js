@@ -10,7 +10,7 @@ const monthKey = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${
 /** Škoda's trips per month for the last 12 months, cached on the phone (past months don't change). */
 export async function loadTripMonths() {
   const key = "myskoda.tripmonth." + settings.vin, cache = safeJson(localStorage.getItem(key));
-  const todo = [...Array(12).keys()].filter((o) => o <= 1 || !cache[monthKey(o)]);
+  const todo = [...Array(13).keys()].filter((o) => o <= 1 || !cache[monthKey(o)]);
   const run = async (o) => { try { cache[monthKey(o)] = await api.trips(settings.vin, "month", o); } catch {} };
   for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(run));
   try { localStorage.setItem(key, JSON.stringify(cache)); } catch {}

@@ -23,6 +23,8 @@
       <CarsSheet v-else-if="shown === 'cars'" />
       <SyncSheet v-else-if="shown === 'sync'" />
       <SplitSheet v-else-if="shown === 'split'" />
+      <AchievementsSheet v-else-if="shown === 'medals'" />
+      <StorySheet v-else-if="shown === 'story'" />
     </ion-content>
   </ion-modal>
 </template>
@@ -47,10 +49,12 @@ import ShareSheet from "./sheets/ShareSheet.vue";
 import CarsSheet from "./sheets/CarsSheet.vue";
 import SyncSheet from "./sheets/SyncSheet.vue";
 import SplitSheet from "./sheets/SplitSheet.vue";
+import AchievementsSheet from "./sheets/AchievementsSheet.vue";
+import StorySheet from "./sheets/StorySheet.vue";
 // keep the content while the sheet slides away
 const shown = ref(null);
 watch(() => S.modal, (m) => { if (m) shown.value = m; }, { immediate: true });
-const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost",
+const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Achievements", story: "Your month",
   profile: S.plans?.profiles?.profiles?.find((p) => p.id === S.modalArg)?.name || "Charging location" }[shown.value] || ""));
 </script>
 <style scoped>

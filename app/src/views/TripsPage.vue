@@ -77,7 +77,7 @@
           <div class="h">Trips</div>
           <ion-list class="inset" lines="full">
             <ion-item v-for="(x, i) in t.tripList" :key="i">
-              <ion-label class="ion-text-wrap"><span class="trip-when">{{ tripWhen(x) }}</span><span class="sub">{{ tripRoute(x) }}</span><span class="sub">{{ tripExtra(x) }}</span></ion-label>
+              <ion-label class="ion-text-wrap"><span class="trip-when">{{ tripWhen(x) }}</span><span class="sub">{{ tripRoute(x) }}</span><span class="sub">{{ tripExtra(x) }}</span><span v-if="scoreOf(x)" class="sub tipline"><b :class="scoreOf(x).score >= 75 ? 'good' : scoreOf(x).score >= 50 ? 'mid' : 'low'">{{ scoreOf(x).score }}</b> {{ scoreOf(x).tip }}</span></ion-label>
               <span slot="end" class="end">
                 <button v-if="tripCost(x) != null" class="chip off" @click="openModal('split', { route: tripRoute(x), when: tripWhen(x), km: x.km, cost: tripCost(x) })" aria-label="Split the cost">÷ {{ money(tripCost(x)) }}</button>
                 <button class="chip" :class="markOf(x) === 'business' ? 'acc' : 'off'" @click="toggleMark(x)">{{ markOf(x) === "business" ? "Business" : "Private" }}</button>
@@ -102,6 +102,8 @@ import { computed, ref, onMounted } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, addOutline, navigateOutline } from "ionicons/icons";
 import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
+import { A } from "../lib/achieveRun.js";
+import { tripScore } from "../lib/achieve.js";
 import { markOf, toggleMark, shareFile, sessionCost, mapsUrl } from "../lib/extra.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
@@ -151,6 +153,8 @@ function printLog() {
 }
 const tripExtra = (x) => [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
   x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null, tripCost(x) != null ? `≈${money(tripCost(x))}` : null].filter(Boolean).join(" · ");
+// each trip's eco score (against what you usually use in that weather and at that speed) and one tip
+const scoreOf = (x) => (A.o ? tripScore(x, A.o) : null);
 // a trip's energy cost: its kWh at your average price per kWh (from your charging, else your AC price)
 const kwhPrice = computed(() => { const h = S.history?.data?.sessions || []; const k = h.reduce((a, x) => a + (x.kwh || 0), 0), cs = h.map(sessionCost).filter((c) => c != null);
   return cs.length && k ? cs.reduce((a, c) => a + c, 0) / k : price("AC"); });
@@ -158,6 +162,8 @@ const tripCost = (x) => (x.km && x.electric > 3 && kwhPrice.value ? (x.km * x.el
 </script>
 
 <style scoped>
+.tipline b { display: inline-block; min-width: 26px; text-align: center; border-radius: 6px; padding: 0 4px; margin-right: 4px; color: #04140f; }
+.tipline b.good { background: var(--ok); } .tipline b.mid { background: var(--warn); } .tipline b.low { background: var(--bad); color: #fff; }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 .nav { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; background: var(--surface2); color: var(--accent); font-size: 18px; }
 .chip { border: 0; }

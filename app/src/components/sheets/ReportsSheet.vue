@@ -19,6 +19,11 @@
           <div class="stat"><b>{{ num(cur.kwh) }}<small>kWh</small></b><span>charged</span></div>
           <div class="stat"><b>{{ cur.cost == null ? "–" : money(cur.cost) }}</b><span>energy cost</span></div>
         </div>
+        <div v-if="cmp.length" class="card cmp">
+          <div class="cmp-h"><span></span><span>vs {{ prevName }}</span><span>vs {{ lastYearName }}</span></div>
+          <div v-for="r in cmp" :key="r.l" class="cmp-r"><span>{{ r.l }}</span>
+            <span v-for="(d, i) in [r.d1, r.d2]" :key="i" :class="d == null ? 'muted' : (r.good(d) ? 'ok' : 'bad')">{{ d == null ? "–" : `${d > 0 ? "▲" : d < 0 ? "▼" : "="} ${Math.abs(d) < 0.05 ? "same" : r.f(Math.abs(d))}` }}</span></div>
+        </div>
         <div v-if="budget && cur.cost != null" class="card budget">
           <div class="row"><b>{{ money(cur.cost) }}</b><span class="muted">of your {{ money(budget) }} budget</span><span class="chip" :class="cur.cost > budget ? 'bad' : cur.cost > budget * 0.8 ? 'warn' : ''">{{ num((100 * cur.cost) / budget) }} %</span></div>
           <div class="track"><i :style="{ width: Math.min(100, (100 * cur.cost) / budget) + '%' }" :class="{ over: cur.cost > budget }"></i></div>
@@ -32,6 +37,7 @@
           <ion-item v-if="cur.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label class="ion-text-wrap">{{ cur.petrol >= (cur.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}<span class="sub">A petrol car would have cost {{ money(cur.petrol) }}</span></ion-label><span slot="end" class="val" :class="cur.petrol >= (cur.cost || 0) ? 'ok' : 'warn'">{{ cur.petrol >= (cur.cost || 0) ? money(cur.petrol - (cur.cost || 0)) : money((cur.cost || 0) - cur.petrol) }}</span></ion-item>
           <ion-item v-if="cur.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(cur.co2) }} kg</span></ion-item>
         </ion-list>
+        <ion-button v-if="off >= 1 && X()" class="btn soft" expand="block" @click="openModal('story', off)">📖 {{ monthName(off) }} as a story</ion-button>
         <ion-button v-if="homeSessions.length" class="btn soft" expand="block" @click="expenseReport"><ion-icon slot="start" :icon="documentTextOutline" />Home charging statement (PDF)</ion-button>
         <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Switch on Extras in Settings for Škoda's full trip and charging history.</p>
       </template>
@@ -86,7 +92,7 @@
 import { computed, ref, onMounted } from "vue";
 import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput } from "@ionic/vue";
 import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline , documentTextOutline } from "ionicons/icons";
-import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, carName, carPlate } from "../../lib/store.js";
+import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, carName, carPlate, openModal } from "../../lib/store.js";
 import { sessionCost, shareFile } from "../../lib/extra.js";
 import { num, minutes } from "../../lib/format.js";
 import { loadTripMonths } from "../../lib/insights.js";
@@ -101,8 +107,8 @@ async function loadTrips() { trips.value = await loadTripMonths(); }
 onMounted(async () => {
   try {
     if (X()) {
-      const h = S.history?.months >= 12 ? S.history.data : await api.history(settings.vin, 12);
-      if (!(S.history?.months >= 12)) S.history = { key: `${settings.vin}|12`, months: 12, data: h };
+      const h = S.history?.months >= 13 ? S.history.data : await api.history(settings.vin, 13);
+      if (!(S.history?.months >= 13)) S.history = { key: `${settings.vin}|13`, months: 13, data: h };
       hist.value = h.sessions || [];
       await loadTrips();
     } else {
@@ -155,6 +161,20 @@ function expenseReport() {
   const w = window.open("", "_blank");
   if (w) { w.document.write(html); w.document.close(); } else shareFile(`home-charging-${keyOf(off.value)}.html`, html, "text/html");
 }
+// this month against the one before and the same month last year
+const prevName = computed(() => monthStart(off.value + 1).toLocaleDateString(undefined, { month: "short" }));
+const lastYearName = computed(() => monthStart(off.value + 12).toLocaleDateString(undefined, { month: "short", year: "2-digit" }));
+const cmp = computed(() => {
+  if (!cur.value) return [];
+  const a = cur.value, b = off.value < 12 ? monthData(off.value + 1) : null, c = monthData(off.value + 12);
+  const diff = (f, x) => (x && f(a) != null && f(x) != null && f(x) !== 0 ? f(a) - f(x) : null);
+  const pct = (f, x) => { const d = diff(f, x); return d == null ? null : (100 * d) / f(x); };
+  return [
+    { l: "Distance", d1: pct((m) => m.km || null, b), d2: pct((m) => m.km || null, c), f: (v) => `${num(v)} %`, good: () => true },
+    { l: "kWh/100 km", d1: diff((m) => m.cons, b), d2: diff((m) => m.cons, c), f: (v) => num(v, 1), good: (d) => d <= 0 },
+    { l: "Cost/100 km", d1: diff((m) => m.per100, b), d2: diff((m) => m.per100, c), f: (v) => money(v), good: (d) => d <= 0 },
+  ].filter((r) => r.d1 != null || r.d2 != null);
+});
 const budget = computed(() => dec(settings.monthBudget) || null);
 const pace = computed(() => { if (!cur.value?.cost) return null; const d = new Date(), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return (cur.value.cost / d.getDate()) * days; });
 const months = computed(() => [...Array(12).keys()].reverse().map(monthData));
@@ -179,6 +199,10 @@ const year = computed(() => {
 .val.ok { color: var(--ok); font-weight: 600; }
 .bars .b i.top { background: linear-gradient(135deg, var(--ok), #3fd0ff); }
 .bars .b i.eff { background: linear-gradient(180deg, var(--warn), var(--accent)); }
+.cmp { display: grid; gap: 6px; font-size: 14px; }
+.cmp-h, .cmp-r { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: var(--s2); }
+.cmp-h { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.cmp .ok { color: var(--ok); } .cmp .bad { color: var(--warn); }
 .budget { display: grid; gap: var(--s2); }
 .budget .row { display: flex; align-items: center; gap: var(--s2); }
 .budget .row .chip { margin-left: auto; }

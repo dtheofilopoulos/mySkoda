@@ -14,7 +14,7 @@ const norm = (code) => String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""
 
 // settings worth syncing (never the key, the sign-in, the lock or this sync itself)
 const SYNC_SETTINGS = ["carName", "plate", "priceAc", "priceDc", "batteryKwh", "currency", "nightPrice", "nightStart", "nightEnd", "petrolPrice", "petrolL100", "reservePct",
-  "nightFrom", "nightTo", "plugPct", "plugAt", "limitRules", "networks", "monthBudget", "officialKm", "theme", "notifyEvents", "mapsApp"];
+  "nightFrom", "nightTo", "plugPct", "plugAt", "limitRules", "networks", "monthBudget", "officialKm", "theme", "notifyEvents", "mapsApp", "goals"];
 const skip = (k) => /^myskoda\.(settings|last\.|syncmeta|syncat)/.test(k);
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33) ^ s.charCodeAt(i); return (h >>> 0).toString(36) + s.length; };
 

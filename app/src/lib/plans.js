@@ -23,7 +23,7 @@ export function saveTrip(t) {
   const trip = { id: t.id || Math.random().toString(36).slice(2, 10), name: String(t.name || "Trip").trim().slice(0, 60), place: t.place || null,
     lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, round: !!t.round, when: t.when || null, auto: !!t.auto, back: t.back ?? null, at: Date.now() };
   const i = saved.list.findIndex((x) => x.id === trip.id);
-  if (i >= 0) saved.list.splice(i, 1, trip); else saved.list.push(trip);
+  if (i >= 0) saved.list.splice(i, 1, trip); else { saved.list.push(trip); const k = "myskoda.plannedcount." + settings.vin; localStorage.setItem(k, String((Number(localStorage.getItem(k)) || 0) + 1)); }
   store(); return trip;
 }
 export function deleteTrip(id) { load(); saved.list = saved.list.filter((t) => t.id !== id); store(); }

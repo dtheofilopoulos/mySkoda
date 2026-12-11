@@ -235,14 +235,12 @@
         </div>
       </template>
 
-      <!-- badges -->
-      <div class="h">Achievements <span class="cnt">{{ o.badges.filter((b) => b.got).length }} of {{ o.badges.length }}</span></div>
-      <div class="badges">
-        <div v-for="b in o.badges" :key="b.id" class="badge" :class="{ got: b.got }">
-          <Medal :icon="b.icon" :tone="b.tone" :got="b.got" :progress="b.progress || 0" /><b>{{ b.title }}</b><small>{{ b.got ? "Earned" : b.progress >= 0.05 ? `${Math.floor(b.progress * 100)} % · ${b.how}` : b.how }}</small>
-        </div>
-      </div>
-
+      <!-- achievements live on their own screen -->
+      <button class="card achv" @click="S.modal = 'medals'">
+        <span class="lv"><b>{{ A.m?.level ?? "–" }}</b><small>level</small></span>
+        <span class="grow"><b>Achievements</b><span class="muted small">{{ A.m ? `${A.m.count} of ${A.m.total} medals · ${A.m.title}` : "Bronze, silver, gold and platinum medals" }}</span></span>
+        <span class="muted">›</span>
+      </button>
       <p class="muted small cap" style="margin-top:var(--s4)">
         Worked out on your phone from {{ o.extras ? "Škoda's trips and charging history for the last 12 months, the app's own logs" : "the app's own charging, parking and odometer logs" }} and past weather from Open-Meteo.
         <template v-if="!o.extras"> Switch on Extras in Settings for trips, routes, speeds and temperatures.</template>
@@ -259,13 +257,13 @@ import { bulbOutline, homeOutline, swapHorizontalOutline, locationOutline, foots
   calendarOutline, flashOutline, rocketOutline, moonOutline, syncOutline, cashOutline, hourglassOutline, speedometerOutline, flagOutline, constructOutline, timeOutline, trophyOutline, repeatOutline } from "ionicons/icons";
 import { S, money, api, settings, X } from "../../lib/store.js";
 import { num, day, minutes as minutesTxt } from "../../lib/format.js";
-import Medal from "../Medal.vue";
+import { A } from "../../lib/achieveRun.js";
 import { loadAll, flatten, pastTemps, compute, headlines } from "../../lib/insights.js";
 
 const loading = ref(true), o = ref(null), score = ref(null);
 const parts = [["braking", "Braking"], ["flow", "With the flow"], ["acceleration", "Acceleration"], ["energy", "Battery use"]];
 const monthTxt = (k) => new Date(k + "-15").toLocaleDateString(undefined, { month: "long", year: "numeric" });
-if (X() && api) api.req(`/api/vehicles/${settings.vin}/driving-score`).then((r) => { score.value = r; }).catch(() => {});
+if (X() && api) api.req(`/api/vehicles/${settings.vin}/driving-score`).then((r) => { score.value = r; localStorage.setItem("myskoda.score." + settings.vin, JSON.stringify({ v: r, at: Date.now() })); }).catch(() => {});
 onMounted(async () => {
   try {
     const all = await loadAll();
@@ -339,6 +337,10 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .badge.got { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .badge.got small { color: var(--ok); font-weight: 600; }
 .u { font-size: 11px; font-weight: 500; color: var(--muted); }
+.achv { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; margin-top: var(--s4); }
+.achv .lv { width: 52px; height: 52px; border-radius: 16px; background: var(--grad); color: #fff; display: grid; place-content: center; text-align: center; flex: none; }
+.achv .lv b { font-size: 22px; line-height: 1; } .achv .lv small { font-size: 9px; text-transform: uppercase; opacity: .85; }
+.achv .grow { flex: 1; display: grid; gap: 2px; }
 .stats.two { grid-template-columns: 1fr 1fr; }
 .score { display: grid; gap: var(--s3); }
 .sc-top { display: flex; gap: var(--s4); justify-content: center; }

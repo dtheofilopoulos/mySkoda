@@ -4,6 +4,12 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+### Fixed
+- **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
+
+### Changed
+- **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
+
 ## [2.0.0] – 2026-12-12
 
 The biggest update yet. Everything new is optional.

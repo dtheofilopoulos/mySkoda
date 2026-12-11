@@ -50,15 +50,15 @@
           @click="act('charge_limit', { limit: trip.p.target }, `Charge limit ${trip.p.target}%`)">Set charge limit to {{ trip.p.target }} % for {{ trip.t.name }}</ion-button>
 
         <div v-if="frost && !ready" class="notice frost">
-          <span>❄️ {{ frost.c != null ? `${num(frost.c, 0)} °C` : "Frost" }}{{ frost.frost ? ", frost likely," : "" }} at your {{ frost.time }} departure{{ frost.tomorrow ? " tomorrow" : "" }}, and climate is off for that timer.</span>
+          <span><ion-icon :icon="snowOutline" class="inl" /> {{ frost.c != null ? `${num(frost.c, 0)} °C` : "Frost" }}{{ frost.frost ? ", frost likely," : "" }} at your {{ frost.time }} departure{{ frost.tomorrow ? " tomorrow" : "" }}, and climate is off for that timer.</span>
           <ion-button size="small" class="btn" @click="act('departure_timer', { id: frost.id, climatisation: true, enabled: true }, `Climate on the ${frost.time} timer`)">Warm the cabin for it</ion-button>
         </div>
 
         <button v-if="storyDue && !ready && !frost" class="card storyb" @click="openStory">
-          <span class="big">📖</span><span class="grow"><b>Your {{ storyMonth }} story</b><span class="muted small">Kilometres, best trip, medals and more. Swipe through.</span></span><span class="muted">›</span>
+          <span class="ic-badge"><ion-icon :icon="bookOutline" /></span><span class="grow"><b>Your {{ storyMonth }} story</b><span class="muted small">Kilometres, best trip, medals and more. Swipe through.</span></span><span class="muted">›</span>
         </button>
         <div v-if="anniv && !ready && !frost && !trip" class="card anniv">
-          <span class="big">🎉</span><div><b>{{ anniv.title }}</b><span class="muted small">{{ anniv.sub }}</span></div>
+          <span class="ic-badge"><ion-icon :icon="giftOutline" /></span><div><b>{{ anniv.title }}</b><span class="muted small">{{ anniv.sub }}</span></div>
         </div>
 
         <div v-if="ready" class="card ready">
@@ -92,7 +92,7 @@
 
         <div v-if="sceneList.length" class="scenes">
           <button v-for="sc in sceneList" :key="sc.id" class="scene" :disabled="!!sceneBusy" @click="go(sc)">
-            <span class="sc-ic">{{ sc.icon }}</span><b>{{ sceneBusy === sc.id ? "Sending…" : sc.label }}</b><small>{{ sc.sub }}</small>
+            <span class="sc-ic ic-badge"><ion-icon :icon="sc.icon" /></span><b>{{ sceneBusy === sc.id ? "Sending…" : sc.label }}</b><small>{{ sc.sub }}</small>
           </button>
         </div>
 
@@ -113,7 +113,7 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
@@ -332,6 +332,7 @@ const widgets = computed(() => {
 .scenes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .scene { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; text-align: left; padding: var(--s3); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); border: 0; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
 .scene .sc-ic { grid-row: span 2; }
+.inl { vertical-align: -2px; margin-right: 2px; }
 .scene b, .scene small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene:disabled { opacity: .6; }
 .sc-ic { font-size: 22px; line-height: 1.2; }
@@ -339,6 +340,6 @@ const widgets = computed(() => {
 .scene small { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .frost { display: grid; gap: var(--s2); justify-items: start; }
 .speak { background: none; border: 0; color: var(--accent); font-size: 22px; display: grid; padding: 2px; margin-left: var(--s2); cursor: pointer; }
-.anniv { display: flex; gap: var(--s3); align-items: center; } .anniv .big { font-size: 32px; } .anniv div { display: grid; gap: 2px; }
-.storyb { display: flex; gap: var(--s3); align-items: center; width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; } .storyb .big { font-size: 30px; } .storyb .grow { flex: 1; display: grid; gap: 2px; }
+.anniv { display: flex; gap: var(--s3); align-items: center; } .anniv div { display: grid; gap: 2px; }
+.storyb { display: flex; gap: var(--s3); align-items: center; width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; } .storyb .grow { flex: 1; display: grid; gap: 2px; }
 </style>

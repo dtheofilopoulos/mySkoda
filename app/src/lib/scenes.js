@@ -1,3 +1,4 @@
+import { snowOutline, thermometerOutline, navigateOutline, moonOutline } from "ionicons/icons";
 // One-tap scenes: a few commands in a row, each with its own toast. Every command uses one of Škoda's hourly requests.
 import { S, act, has, X, settings, dec, toast } from "./store.js";
 import { startTripMode, nextDeparture } from "./extra.js";
@@ -12,15 +13,15 @@ export function scenes() {
   const cl = S.data?.climate, t = Number(cl?.targetC) || 21;
   const list = [];
   if (has("AIR_CONDITIONING")) {
-    list.push({ id: "winter", icon: "❄️", label: "Winter start", sub: `Cabin ${Math.max(t, 22)} °C${X() && has("WINDOW_HEATING") ? ", windows clear" : ""}${X() && has("SEAT_HEATING") ? ", seats warm" : ""}`,
+    list.push({ id: "winter", icon: snowOutline, label: "Winter start", sub: `Cabin ${Math.max(t, 22)} °C${X() && has("WINDOW_HEATING") ? ", windows clear" : ""}${X() && has("SEAT_HEATING") ? ", seats warm" : ""}`,
       steps: [["ac_start", { temperature: Math.max(t, 22) }, "Climate"], ...(X() && has("SEAT_HEATING") ? [["seat_heating", { left: true, right: true }, "Seat heating"]] : []),
         ...(X() && has("WINDOW_HEATING") ? [["window_heating_start", {}, "Window heating"]] : [])] });
-    list.push({ id: "cool", icon: "🌬️", label: "Cool down", sub: `Cabin ${Math.min(t, 20)} °C`, steps: [["ac_start", { temperature: Math.min(t, 20) }, "Climate"]] });
+    list.push({ id: "cool", icon: thermometerOutline, label: "Cool down", sub: `Cabin ${Math.min(t, 20)} °C`, steps: [["ac_start", { temperature: Math.min(t, 20) }, "Climate"]] });
   }
   if (has("CHARGING")) {
-    list.push({ id: "road", icon: "🛣️", label: "Road trip", sub: "100 % for the next trip", run: () => startTripMode(nextDeparture().at) });
+    list.push({ id: "road", icon: navigateOutline, label: "Road trip", sub: "100 % for the next trip", run: () => startTripMode(nextDeparture().at) });
     const n = nightHome();
-    list.push({ id: "night", icon: "🌙", label: "Overnight", sub: `Charge to 80 %${n ? `, at home ${settings.nightStart}–${settings.nightEnd}` : ""}`,
+    list.push({ id: "night", icon: moonOutline, label: "Overnight", sub: `Charge to 80 %${n ? `, at home ${settings.nightStart}–${settings.nightEnd}` : ""}`,
       steps: [["charge_limit", { limit: 80 }, "Charge limit 80 %"], ...(n ? [["charging_profile", { id: n.p.id, times: [{ id: n.slot.id, enabled: true, start: settings.nightStart, end: settings.nightEnd }] }, "Night hours at home"]] : [])] });
   }
   return list;

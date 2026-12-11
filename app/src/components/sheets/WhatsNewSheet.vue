@@ -5,7 +5,7 @@
       <div class="h">{{ g.t }}</div>
       <ion-list class="inset" lines="full">
         <ion-item v-for="i in g.items" :key="i.t" :button="!!i.go" :detail="!!i.go" @click="i.go && go(i.go)">
-          <span slot="start" class="emo">{{ i.e }}</span><ion-label class="ion-text-wrap">{{ i.t }}<span class="sub">{{ i.s }}</span></ion-label>
+          <span slot="start" class="ic-badge emo"><ion-icon :icon="i.e" /></span><ion-label class="ion-text-wrap">{{ i.t }}<span class="sub">{{ i.s }}</span></ion-label>
         </ion-item>
       </ion-list>
     </template>
@@ -13,35 +13,36 @@
   </div>
 </template>
 <script setup>
-import { IonList, IonItem, IonLabel, IonButton } from "@ionic/vue";
+import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
+import { appsOutline, barChartOutline, batteryHalfOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline } from "ionicons/icons";
 import { useRouter } from "vue-router";
 import { S, VERSION } from "../../lib/store.js";
 const router = useRouter();
 function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } else S.modal = to; }
 const groups = [
   { t: "Plan and go", items: [
-    { e: "🧭", t: "Trip planner with charging stops", s: "Where to stop on long trips, with live availability and prices in Greece. Opens in Apple or Google Maps.", go: "/trips" },
-    { e: "📌", t: "Saved trips that charge themselves", s: "The limit goes up the evening before and back after you leave.", go: "/trips" },
-    { e: "🗺️", t: "Reach map", s: "How far you can go, and there and back, on today's battery.", go: "/location" },
-    { e: "⚡", t: "Your charging networks", s: "PPC blue, EKO Charge&Go and others: free points and €/kWh, from Greece's national registry.", go: "settings" } ] },
+    { e: navigateOutline, t: "Trip planner with charging stops", s: "Where to stop on long trips, with live availability and prices in Greece. Opens in Apple or Google Maps.", go: "/trips" },
+    { e: bookmarkOutline, t: "Saved trips that charge themselves", s: "The limit goes up the evening before and back after you leave.", go: "/trips" },
+    { e: mapOutline, t: "Reach map", s: "How far you can go, and there and back, on today's battery.", go: "/location" },
+    { e: flashOutline, t: "Your charging networks", s: "PPC blue, EKO Charge&Go and others: free points and €/kWh, from Greece's national registry.", go: "settings" } ] },
   { t: "Stay informed", items: [
-    { e: "🔔", t: "Notifications", s: "Charged, left open, moved at night, storm coming, plug in tonight and more.", go: "notify" },
-    { e: "🗓️", t: "Weekday charge limits", s: "Like 100 % on Fridays, run by your bridge.", go: "limits" },
-    { e: "🅿️", t: "Parking reminder", s: "A nudge 10 minutes before your ticket runs out.", go: "/location" } ] },
+    { e: notificationsOutline, t: "Notifications", s: "Charged, left open, moved at night, storm coming, plug in tonight and more.", go: "notify" },
+    { e: calendarOutline, t: "Weekday charge limits", s: "Like 100 % on Fridays, run by your bridge.", go: "limits" },
+    { e: carOutline, t: "Parking reminder", s: "A nudge 10 minutes before your ticket runs out.", go: "/location" } ] },
   { t: "Your car, your data", items: [
-    { e: "📊", t: "Insights and reports", s: "Real range, weather and speed effects, charging speed by %, records, next month's forecast.", go: "insights" },
-    { e: "🏅", t: "Achievements", s: "Bronze to platinum medals, levels, a weekly challenge and your own goals.", go: "medals" },
-    { e: "📁", t: "Documents and maintenance", s: "Insurance and inspection with photos and reminders, plus a service log.", go: "details" },
-    { e: "🔄", t: "Sync, family links, calendar, Home Assistant", s: "End-to-end encrypted sync between your devices, and read-only links.", go: "share" } ] },
+    { e: barChartOutline, t: "Insights and reports", s: "Real range, weather and speed effects, charging speed by %, records, next month's forecast.", go: "insights" },
+    { e: trophyOutline, t: "Achievements", s: "Bronze to platinum medals, levels, a weekly challenge and your own goals.", go: "medals" },
+    { e: documentTextOutline, t: "Documents and maintenance", s: "Insurance and inspection with photos and reminders, plus a service log.", go: "details" },
+    { e: syncOutline, t: "Sync, family links, calendar, Home Assistant", s: "End-to-end encrypted sync between your devices, and read-only links.", go: "share" } ] },
   { t: "On your iPhone", items: [
-    { e: "⚡", t: "A new app icon", s: "A charging bolt, or keep the car. Pick it in Settings, then add the app to your Home Screen again.", go: "settings" },
-    { e: "🔒", t: "Face ID lock and privacy mode", s: "Lock the app, or blur where the car is for screenshots.", go: "settings" },
-    { e: "🔋", t: "Battery % on the app icon", s: "Updated when you open the app and with notifications.", go: "settings" } ] },
+    { e: appsOutline, t: "A new app icon", s: "A charging bolt, or keep the car. Pick it in Settings, then add the app to your Home Screen again.", go: "settings" },
+    { e: lockClosedOutline, t: "Face ID lock and privacy mode", s: "Lock the app, or blur where the car is for screenshots.", go: "settings" },
+    { e: batteryHalfOutline, t: "Battery % on the app icon", s: "Updated when you open the app and with notifications.", go: "settings" } ] },
 ];
 </script>
 <style scoped>
 .hero { display: grid; gap: 6px; }
 .hero b { font-size: 24px; }
 .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-.emo { font-size: 22px; width: 28px; text-align: center; }
+.emo { margin-inline-end: var(--s3); }
 </style>

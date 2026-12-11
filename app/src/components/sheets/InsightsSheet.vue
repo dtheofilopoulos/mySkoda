@@ -9,9 +9,9 @@
         <div class="big">{{ num(o.range.typical) }}<small> km</small></div>
         <div class="muted small">on a full battery, driving the way you drive ({{ num(o.range.cons, 1) }} kWh/100 km)</div>
         <div class="chips" style="margin-top:var(--s3)">
-          <span v-if="o.range.cold" class="chip off">❄️ At 0 °C {{ num(o.range.cold) }} km</span>
-          <span v-if="o.range.mild" class="chip ok">🌤 At {{ o.temp?.sweet != null ? Math.round(o.temp.sweet) : 20 }} °C {{ num(o.range.mild) }} km</span>
-          <span v-if="o.range.hot" class="chip warn">☀️ At 32 °C {{ num(o.range.hot) }} km</span>
+          <span v-if="o.range.cold" class="chip off"><ion-icon :icon="snowOutline" class="ci" />At 0 °C {{ num(o.range.cold) }} km</span>
+          <span v-if="o.range.mild" class="chip ok"><ion-icon :icon="partlySunnyOutline" class="ci" />At {{ o.temp?.sweet != null ? Math.round(o.temp.sweet) : 20 }} °C {{ num(o.range.mild) }} km</span>
+          <span v-if="o.range.hot" class="chip warn"><ion-icon :icon="sunnyOutline" class="ci" />At 32 °C {{ num(o.range.hot) }} km</span>
           <span v-if="o.range.bestTrip" class="chip acc">Best trip pace {{ num(o.range.bestTrip.range) }} km</span>
         </div>
         <p v-if="o.official" class="muted small" style="margin:var(--s3) 0 0">That's {{ num(o.official.pct) }} % of the official {{ num(o.official.km) }} km (WLTP){{ o.official.guess ? ", Škoda's figure for your model; change it in Settings" : "" }}. Most drivers get 75–90 %.</p>
@@ -227,11 +227,11 @@
           <div class="stat"><b>{{ o.money.co2 != null ? num(o.money.co2) : "–" }}<small>kg</small></b><span>CO₂ saved</span></div>
         </div>
         <div class="fun">
-          <div><span>🌍</span><b>{{ num(o.money.earth, 1) }} %</b> of the way around the Earth</div>
-          <div v-if="o.money.litres"><span>⛽️</span><b>{{ num(o.money.litres) }} litres</b> of petrol never burned</div>
-          <div v-if="o.money.trees"><span>🌳</span>the CO₂ of <b>{{ num(o.money.trees, o.money.trees < 10 ? 1 : 0) }} trees</b> for a year</div>
-          <div v-if="o.money.phones"><span>📱</span>enough energy for <b>{{ num(Math.round(o.money.phones / 100) * 100) }} phone charges</b></div>
-          <div v-if="o.money.kettles"><span>🫖</span>or <b>{{ num(Math.round(o.money.kettles / 10) * 10) }} kettles</b> of tea</div>
+          <div><span class="ic-badge"><ion-icon :icon="earthOutline" /></span><span><b>{{ num(o.money.earth, 1) }} %</b> of the way around the Earth</span></div>
+          <div v-if="o.money.litres"><span class="ic-badge"><ion-icon :icon="waterOutline" /></span><span><b>{{ num(o.money.litres) }} litres</b> of petrol never burned</span></div>
+          <div v-if="o.money.trees"><span class="ic-badge"><ion-icon :icon="leafOutline" /></span><span>the CO₂ of <b>{{ num(o.money.trees, o.money.trees < 10 ? 1 : 0) }} trees</b> for a year</span></div>
+          <div v-if="o.money.phones"><span class="ic-badge"><ion-icon :icon="phonePortraitOutline" /></span><span>enough energy for <b>{{ num(Math.round(o.money.phones / 100) * 100) }} phone charges</b></span></div>
+          <div v-if="o.money.kettles"><span class="ic-badge"><ion-icon :icon="cafeOutline" /></span><span>or <b>{{ num(Math.round(o.money.kettles / 10) * 10) }} kettles</b> of tea</span></div>
         </div>
       </template>
 
@@ -254,7 +254,7 @@
 import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon } from "@ionic/vue";
 import { bulbOutline, homeOutline, swapHorizontalOutline, locationOutline, footstepsOutline, leafOutline, navigateOutline, batteryHalfOutline, bedOutline,
-  calendarOutline, flashOutline, rocketOutline, moonOutline, syncOutline, cashOutline, hourglassOutline, speedometerOutline, flagOutline, constructOutline, timeOutline, trophyOutline, repeatOutline } from "ionicons/icons";
+  calendarOutline, flashOutline, rocketOutline, moonOutline, syncOutline, cashOutline, hourglassOutline, speedometerOutline, flagOutline, constructOutline, timeOutline, trophyOutline, repeatOutline, snowOutline, partlySunnyOutline, sunnyOutline, earthOutline, waterOutline, phonePortraitOutline, cafeOutline } from "ionicons/icons";
 import { S, money, api, settings, X } from "../../lib/store.js";
 import { num, day, minutes as minutesTxt } from "../../lib/format.js";
 import { A } from "../../lib/achieveRun.js";
@@ -328,7 +328,8 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .bars.short { height: 90px; }
 .bars.short .b span { font-size: 10px; }
 .fun { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
-.fun span { display: inline-block; width: 26px; }
+.fun > div { display: flex; align-items: center; gap: var(--s3); }
+.ci { vertical-align: -2px; margin-right: 4px; }
 .u { font-size: 11px; font-weight: 500; color: var(--muted); }
 .achv { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; margin-top: var(--s4); }
 .achv .lv { width: 52px; height: 52px; border-radius: 16px; background: var(--grad); color: #fff; display: grid; place-content: center; text-align: center; flex: none; }

@@ -4,44 +4,21 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [3.0.6] – 2026-12-11
 
-### Changed
-- **Car details** tidied:
-  - Doors, windows, boot and bonnet each have their own icon.
-  - Tags follow one rule: green for closed, locked or fine, grey for simply off, amber for something to check. Lights off is now grey like window heating.
-  - The cable shows as tags (plugged in or unplugged, locked or released).
-  - Inspection due shows the month as well as the days, for example "Oct 2028 (680 days)".
-
-## [3.0.5] – 2026-12-11
+Fixes and polish after the 3.0 launch (3.0.1 to 3.0.6 combined).
 
 ### Added
 - **Settings › Appearance:** System, Light or Dark. System follows the phone and switches with it; the sun/moon button in the header still picks Light or Dark directly.
 
-## [3.0.4] – 2026-12-11
+### Changed
+- **Header:** the car's name is a plain centred title that Safari draws sharp; icons are iOS size (24 pt) and line up with the edges of the cards; a thin line appears under the header once content scrolls beneath it.
+- **Tab bar** is Apple's own height (49 pt plus the home-indicator area); it was counting that area twice.
+- **Car details:** each part has its own icon; tags follow one rule (green for closed, locked or fine, grey for simply off, amber for something to check); the cable shows as tags; inspection due shows the month as well as the days.
+- **Dashboard tiles:** This week shows the driving time and "no distance from Škoda" when Škoda logs time without kilometres; Charging plan says "Charges when plugged in" instead of "Now".
 
 ### Fixed
-- On iPhone, a long email on About pushed the whole sheet past the right edge of the screen. Sheets and screens now always fit the screen width, and long values shorten with "…".
-
-## [3.0.3] – 2026-12-11
-
-### Fixed
-- The car's name in the header could still look soft on iPhone. It's now laid out between the buttons with no shifting, which Safari draws sharp.
-- Sheets (About, Settings, Car details…) had a grey background in dark mode from Ionic's defaults. They now use the app's own colours.
-- A long value, like a long email on About, no longer squeezes its label into a column of letters; it shortens with "…" instead.
-
-## [3.0.2] – 2026-12-11
-
-### Fixed
-- **Tab bar** was too tall: the iPhone's home-indicator space was counted twice. It's now Apple's own height (49 pt plus the home-indicator area).
-- **Header icons** are iOS size (24 pt) and line up with the edges of the cards below instead of sitting on the screen edge.
-- A thin line appears under the header once content scrolls beneath it, like iOS, so the header edge is crisp instead of blending into the content.
-
-## [3.0.1] – 2026-12-11
-
-### Fixed
-- The car's name in the header looked blurred on iPhone. It's now a plain title that Safari draws sharp.
-- The page can no longer be zoomed by pinching or double-tapping, and fields no longer zoom in when you tap them.
-- **This week** shows the driving time and "no distance from Škoda" instead of a lone dash when Škoda logs time without kilometres.
-- **Charging plan** says "Charges when plugged in" instead of "Now".
+- The page can no longer be zoomed by pinching or double-tapping, and fields no longer zoom in when tapped.
+- Sheets (About, Settings, Car details…) use the app's colours instead of Ionic's grey in dark mode.
+- A long value, like a long email on About, no longer squeezes its label or pushes the sheet past the right edge of the screen; it shortens with "…".
 
 ## [3.0.0] – 2026-12-11
 
@@ -501,12 +478,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
-[3.0.6]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.5...v3.0.6
-[3.0.5]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.4...v3.0.5
-[3.0.4]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.3...v3.0.4
-[3.0.3]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.2...v3.0.3
-[3.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.1...v3.0.2
-[3.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.0...v3.0.1
+[3.0.6]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.0...v3.0.6
 [3.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.1...v3.0.0
 [2.7.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.0...v2.7.1
 [2.7.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.6.0...v2.7.0

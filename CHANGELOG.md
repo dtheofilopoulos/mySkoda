@@ -5,7 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
-- **New app icon:** an original, realistic alloy wheel: twin spokes, drilled brake disc, blue caliper and a glossy centre cap with a charging bolt.
+- **New app icon:** an original, realistic alloy wheel: five Y-spokes, drilled brake disc, blue caliper and a glossy centre cap with a charging bolt.
 - **Support the developer** in About and the README: a Bitcoin address for donations, with buttons to copy it or open it in a wallet, and a QR code in the README.
 
 ### Changed

@@ -164,15 +164,15 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 - Google Maps (keyless embed) for the parked position
 - [Geist](https://vercel.com/font) typeface (SIL Open Font License)
 
-## Support mySkoda
+## Support the developer
 
-If mySkoda is useful to you, donations are welcome in Bitcoin:
+If mySkoda is useful to you, you can support its developer with a Bitcoin donation:
 
 <p><img src="screenshots/bitcoin-qr.svg" width="160" alt="QR code for the Bitcoin address"></p>
 
 `bc1qykrusqhkp6dhryfcvj2xvygavrala2yufl9a2n`
 
-The address is also in the app under ⓘ › Support mySkoda, with buttons to copy it or open it in a wallet.
+The address is also in the app under ⓘ › Support the developer, with buttons to copy it or open it in a wallet.
 
 ## Licence
 

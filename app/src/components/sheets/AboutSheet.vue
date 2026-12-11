@@ -20,7 +20,7 @@
       <span class="chip off">{{ S.data?.quota?.limit ? S.data.quota.limit + " requests per hour" : "Limited requests per hour" }}</span><span class="chip off">Recent data reused</span></div>
     <div class="h">Your data</div>
     <div class="chips"><span class="chip">Key stays on this device</span><span class="chip">Password never saved</span><span class="chip">S-PIN never saved</span><span class="chip">No personal data kept</span></div>
-    <div class="h">Support mySkoda</div>
+    <div class="h">Support the developer</div>
     <ion-list class="inset" lines="full">
       <ion-item>
         <ion-icon slot="start" :icon="logoBitcoin" />

@@ -27,6 +27,9 @@
           </div>
         </div>
         <template v-if="p && p.lat != null">
+          <div class="h">How far you can go</div>
+          <ReachMap />
+
           <div class="h">Parking note</div>
           <div class="card note">
             <template v-if="note && !editing">
@@ -106,6 +109,8 @@ import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline 
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear } from "../lib/extra.js";
 import { N, syncNotify, checkNotify } from "../lib/notify.js";
 import { inGreece, registryNear } from "../lib/registry.js";
+import { defineAsyncComponent } from "vue";
+const ReachMap = defineAsyncComponent(() => import("../components/ReachMap.vue"));
 import { alarmOutline } from "ionicons/icons";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
 import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, mapOutline, shareOutline } from "ionicons/icons";

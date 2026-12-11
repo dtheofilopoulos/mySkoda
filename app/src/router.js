@@ -6,6 +6,8 @@ import { settings, bridgeUrl } from "./lib/store.js";
 const routes = [
   { path: "/", redirect: "/home" },
   { path: "/welcome", component: () => import("./views/WelcomePage.vue") },
+  // a read-only link someone shared with you: no sign-in needed
+  { path: "/shared/:token", component: () => import("./views/SharedPage.vue") },
   {
     path: "/",
     component: TabsPage,
@@ -23,6 +25,6 @@ const routes = [
 const router = createRouter({ history: createWebHashHistory(), routes });
 router.beforeEach((to) => {
   const signedIn = bridgeUrl() && (settings.refresh || (settings.apiKey && settings.vin));
-  if (!signedIn && to.path !== "/welcome") return "/welcome";
+  if (!signedIn && to.path !== "/welcome" && !to.path.startsWith("/shared/")) return "/welcome";
 });
 export default router;

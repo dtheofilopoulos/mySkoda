@@ -285,3 +285,4 @@ button.chip { cursor: pointer; }
 
 /* 16 px or more, or iOS zooms in when a field is focused */
 input, select, textarea, .slot input[type="time"] { font-size: 16px !important; }
+.h .cnt { margin-left: var(--s2); text-transform: none; letter-spacing: 0; font-weight: 600; }

@@ -30,7 +30,7 @@ import { IonHeader, IonToolbar, IonButtons, IonButton, IonIcon, IonSpinner } fro
 import { informationCircleOutline, sunnyOutline, moonOutline, refreshOutline, settingsOutline } from "ionicons/icons";
 import { S, settings, refresh, openModal, carName, carPlate, setTheme } from "../lib/store.js";
 const dark = computed(() => (S.themeNow || "dark") === "dark");
-function titleTap() { if (S.vehicles.length > 1) openModal("settings"); }
+function titleTap() { if (S.vehicles.length > 1 || (settings.cars || []).some((c) => c.vin !== settings.vin)) openModal("cars"); }
 const toggleTheme = () => setTheme(dark.value ? "light" : "dark");
 </script>
 <style scoped>

@@ -14,7 +14,7 @@ export function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return
 export const settings = reactive(Object.assign(
   { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false, notifyEvents: [],
     nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15,
-    nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], networks: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
+    nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], networks: [], shares: [], calToken: "", cars: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
   safeJson(localStorage.getItem(KEY))
 ));
 delete settings.token; delete settings.session; delete settings.demo; delete settings.tab;
@@ -278,6 +278,7 @@ export async function refresh(force = false) {
     S.offline = false; S.stale = false;
     if (S.temp == null) S.temp = d.climate?.targetC ?? 21;
     logOdometer(d); logCharge(d); logPark(d);
+    if (X() && S.software === undefined) { S.software = null; api.req(`/api/vehicles/${settings.vin}/software`).then((r) => { S.software = r; }).catch(() => {}); }
     if (d.source === "public" && !X() && S.plans) S.plans = { ...S.plans, profiles: d.profiles }; // profiles come with the car's status
     saveLast();
     loadBackground();

@@ -13,6 +13,7 @@
     "@ionic/vue": "8.8.21",
     "@ionic/vue-router": "8.8.21",
     "ionicons": "^8.0.0",
+    "leaflet": "^1.9.4",
     "vue": "^3.5.0",
     "vue-router": "^4.5.0"
   },

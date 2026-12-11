@@ -11,6 +11,10 @@
       </ion-item>
     </ion-list>
 
+    <ion-list class="inset" lines="full" style="margin-top:calc(-1 * var(--s2))">
+      <ion-item button detail @click="S.modal = 'cars'"><ion-icon slot="start" :icon="carSportOutline" /><ion-label class="ion-text-wrap">Your cars<span class="sub">{{ (settings.cars || []).length || S.vehicles.length > 1 ? "Switch, or add another" : "Add another car" }}</span></ion-label></ion-item>
+    </ion-list>
+
     <div class="h">Appearance</div>
     <ion-segment :value="settings.theme || 'system'" @ionChange="(e) => setTheme(e.detail.value === 'system' ? '' : e.detail.value)">
       <ion-segment-button value="system"><ion-label>System</ion-label></ion-segment-button>
@@ -83,6 +87,7 @@
 
     <div class="h">Your data</div>
     <ion-list class="inset" lines="full">
+      <ion-item button detail @click="S.modal = 'share'"><ion-icon slot="start" :icon="shareSocialOutline" /><ion-label class="ion-text-wrap">Share and connect<span class="sub">Calendar, links for family, Home Assistant</span></ion-label></ion-item>
       <ion-item button detail @click="backup"><ion-icon slot="start" :icon="cloudDownloadOutline" /><ion-label>Back up<span class="sub">Charging and odometer logs, prices, notes and settings</span></ion-label></ion-item>
       <ion-item button detail @click="pickFile"><ion-icon slot="start" :icon="cloudUploadOutline" /><ion-label>Restore from a backup</ion-label></ion-item>
     </ion-list>
@@ -97,9 +102,10 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline } from "ionicons/icons";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
+import { forgetAll } from "../../lib/share.js";
 import { badgeSupported, setBadge, faceSupported, enableLock, disableLock } from "../../lib/device.js";
 import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
@@ -175,7 +181,7 @@ function saveAll() {
   save(); S.modal = null;
   if (changedCar) reload(); else toast("Saved", "ok");
 }
-async function logout() { if (api?.logout) await api.logout(); signOutAll(); }
+async function logout() { await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
 </script>
 <style scoped>
 .hours { display: flex; align-items: center; gap: 6px; }

@@ -32,6 +32,40 @@
       </ion-list>
     </template>
 
+    <template v-if="S.software?.version">
+      <div class="h">Software</div>
+      <ion-list class="inset" lines="full">
+        <ion-item><ion-label>Version</ion-label><span slot="end" class="val">{{ S.software.version }}</span></ion-item>
+        <ion-item v-if="S.software.status === 'UPDATE_AVAILABLE'" :href="S.software.notes || undefined" target="_blank" :button="!!S.software.notes" :detail="false">
+          <ion-icon slot="start" :icon="cloudDownloadOutline" color="warning" /><ion-label class="ion-text-wrap">Update available<span class="sub">The car installs it when parked{{ S.software.notes ? ". Tap for what's new" : "" }}</span></ion-label></ion-item>
+      </ion-list>
+    </template>
+
+    <template v-if="equipment.length">
+      <div class="h">Equipment <span class="cnt">{{ equipment.length }}</span></div>
+      <ion-list class="inset" lines="full">
+        <ion-item v-for="e in equipment.slice(0, showEq ? 99 : 5)" :key="e.name" :href="e.video || undefined" target="_blank" :button="!!e.video" :detail="false">
+          <ion-icon slot="start" :icon="e.video ? playCircleOutline : checkmarkOutline" /><ion-label class="ion-text-wrap">{{ e.name }}<span class="sub">{{ e.description }}</span></ion-label>
+        </ion-item>
+      </ion-list>
+      <ion-button v-if="equipment.length > 5" class="btn soft" size="small" @click="showEq = !showEq">{{ showEq ? "Show less" : `Show all ${equipment.length}` }}</ion-button>
+    </template>
+    <template v-if="loyalty && loyalty.points != null">
+      <div class="h">Škoda Club</div>
+      <ion-list class="inset" lines="full">
+        <ion-item><ion-icon slot="start" :icon="ribbonOutline" /><ion-label>Points</ion-label><span slot="end" class="val">{{ num(loyalty.points) }}</span></ion-item>
+        <ion-item v-if="loyalty.badges.length"><ion-icon slot="start" :icon="medalOutline" /><ion-label class="ion-text-wrap">Badges<span class="sub">{{ loyalty.badges.filter((b) => b.collected).map((b) => b.name).join(", ") || "None collected yet" }}</span></ion-label>
+          <span slot="end" class="val">{{ loyalty.badges.filter((b) => b.collected).length }} of {{ loyalty.badges.length }}</span></ion-item>
+      </ion-list>
+      <p class="muted small" style="margin:0 var(--s1)">Collect and spend points in the MyŠkoda app.</p>
+    </template>
+
+    <div class="h">Paperwork and upkeep</div>
+    <ion-list class="inset" lines="full">
+      <ion-item button detail @click="S.modal = 'docs'"><ion-icon slot="start" :icon="documentTextOutline" /><ion-label class="ion-text-wrap">Car documents<span class="sub">{{ docsSub }}</span></ion-label></ion-item>
+      <ion-item button detail @click="S.modal = 'maint'"><ion-icon slot="start" :icon="buildOutline" /><ion-label class="ion-text-wrap">Maintenance<span class="sub">{{ maintSub }}</span></ion-label></ion-item>
+    </ion-list>
+
     <div class="h">Vehicle</div>
     <ion-list class="inset" lines="full">
       <ion-item v-if="v.title || v.model"><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
@@ -65,12 +99,13 @@
   </div>
 </template>
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { lockClosedOutline, lockOpenOutline, enterOutline, tabletLandscapeOutline, fileTrayOutline, carSportOutline, sunnyOutline, bulbOutline, thermometerOutline, batteryChargingOutline, constructOutline, waterOutline, warningOutline,
-  checkmarkCircleOutline, storefrontOutline, callOutline, navigateOutline, calendarOutline } from "ionicons/icons";
-import { S, settings, ago } from "../../lib/store.js";
+  checkmarkCircleOutline, storefrontOutline, callOutline, navigateOutline, calendarOutline, documentTextOutline, buildOutline, cloudDownloadOutline, playCircleOutline, checkmarkOutline, ribbonOutline, medalOutline } from "ionicons/icons";
+import { S, settings, ago, X, api } from "../../lib/store.js";
 import { serviceIcs, shareFile } from "../../lib/extra.js";
+import { docs, maint, dueOf, daysTo } from "../../lib/garage.js";
 import { num, nice } from "../../lib/format.js";
 const d = computed(() => S.data);
 const st = computed(() => d.value?.status || {}), m = computed(() => d.value?.maintenance || {}), h = computed(() => d.value?.health || {});
@@ -89,5 +124,13 @@ const fresh = computed(() => {
 // "680 days" is hard to picture: show the month too
 const dueDate = (days) => `${new Date(Date.now() + days * 864e5).toLocaleDateString(undefined, { month: "short", year: "numeric" })} (${num(days)} days)`;
 const toCalendar = () => shareFile("car-service.ics", serviceIcs(m.value.inspectionDays, m.value.inspectionKm, m.value.partner), "text/calendar");
+// from the Škoda ID extras, once per opening
+const equipment = ref([]), loyalty = ref(null), showEq = ref(false);
+if (X() && api) {
+  api.req(`/api/vehicles/${settings.vin}/equipment`).then((r) => { equipment.value = Array.isArray(r) ? r : []; }).catch(() => {});
+  api.req("/api/loyalty").then((r) => { loyalty.value = r; }).catch(() => {});
+}
+const docsSub = computed(() => { const d = docs(); if (!d.length) return "Insurance, registration, inspection"; const soon = d.filter((x) => daysTo(x.expires) != null && daysTo(x.expires) <= 30); return soon.length ? `${soon.map((x) => x.name).join(", ")} running out` : `${d.length} kept`; });
+const maintSub = computed(() => { const m = maint(); const due = m.reminders.filter((r) => dueOf(r).soon); return due.length ? `${due.map((r) => r.what).join(", ")} due` : m.reminders.length ? `${m.reminders.length} reminders · ${m.log.length} logged` : "Reminders and a log of visits"; });
 const missing = computed(() => Object.entries(d.value?.errors || {}).filter(([k]) => k !== "extras" && !d.value[k]));
 </script>

@@ -32,6 +32,7 @@
           <ion-item v-if="cur.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label class="ion-text-wrap">{{ cur.petrol >= (cur.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}<span class="sub">A petrol car would have cost {{ money(cur.petrol) }}</span></ion-label><span slot="end" class="val" :class="cur.petrol >= (cur.cost || 0) ? 'ok' : 'warn'">{{ cur.petrol >= (cur.cost || 0) ? money(cur.petrol - (cur.cost || 0)) : money((cur.cost || 0) - cur.petrol) }}</span></ion-item>
           <ion-item v-if="cur.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(cur.co2) }} kg</span></ion-item>
         </ion-list>
+        <ion-button v-if="homeSessions.length" class="btn soft" expand="block" @click="expenseReport"><ion-icon slot="start" :icon="documentTextOutline" />Home charging statement (PDF)</ion-button>
         <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Switch on Extras in Settings for Škoda's full trip and charging history.</p>
       </template>
     </template>
@@ -84,9 +85,9 @@
 <script setup>
 import { computed, ref, onMounted } from "vue";
 import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput } from "@ionic/vue";
-import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline } from "ionicons/icons";
-import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec } from "../../lib/store.js";
-import { sessionCost } from "../../lib/extra.js";
+import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline , documentTextOutline } from "ionicons/icons";
+import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, carName, carPlate } from "../../lib/store.js";
+import { sessionCost, shareFile } from "../../lib/extra.js";
 import { num, minutes } from "../../lib/format.js";
 import { loadTripMonths } from "../../lib/insights.js";
 
@@ -138,6 +139,22 @@ function monthData(o) {
 }
 const keyOfDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const cur = computed(() => (loading.value ? null : monthData(off.value)));
+// home charging statement: the month's AC sessions at your home price (with the night rate where it applies)
+const homeSessions = computed(() => { if (loading.value) return []; const k = keyOf(off.value); return hist.value.filter((x) => (x.type || "AC") !== "DC" && (String(x.start).slice(0, 7) === k || keyOfDate(x.start) === k) && x.kwh > 0).sort((a, b) => String(a.start).localeCompare(String(b.start))); });
+function expenseReport() {
+  const esc = (v) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const rows = homeSessions.value.map((x) => { const c = sessionCost(x); return { d: new Date(x.start), kwh: x.kwh, c, unit: c != null ? c / x.kwh : null }; });
+  const kwh = rows.reduce((a, r) => a + r.kwh, 0), eur = rows.every((r) => r.c != null) ? rows.reduce((a, r) => a + r.c, 0) : null;
+  const f2 = (v) => (v == null ? "" : v.toFixed(2)), f3 = (v) => (v == null ? "" : v.toFixed(3));
+  const tariff = [price("AC") ? `Day ${f3(price("AC"))} ${settings.currency || "EUR"}/kWh` : null, dec(settings.nightPrice) > 0 ? `night ${f3(dec(settings.nightPrice))} (${settings.nightStart}–${settings.nightEnd})` : null].filter(Boolean).join(", ");
+  const html = `<!DOCTYPE html><meta charset="utf-8"><title>Home charging ${esc(monthName(off.value))}</title><style>body{font:13px -apple-system,system-ui,sans-serif;margin:28px;color:#111}h1{font-size:19px;margin:0 0 4px}p{color:#444;margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:16px}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#666}td.n,th.n{text-align:right}tfoot td{font-weight:700;border-top:2px solid #111}.sig{margin-top:40px;display:flex;gap:60px}.sig div{border-top:1px solid #999;padding-top:4px;width:200px;color:#666}</style>
+<h1>Home charging statement · ${esc(monthName(off.value))}</h1><p>${esc(carName())}${carPlate() ? " · " + esc(carPlate()) : ""}${settings.vin ? " · VIN " + esc(settings.vin) : ""}</p><p>Tariff: ${esc(tariff || "not set")}</p>
+<table><thead><tr><th>Date</th><th>Start</th><th class="n">kWh</th><th class="n">Price/kWh</th><th class="n">Cost</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.d.toLocaleDateString()}</td><td>${r.d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td><td class="n">${r.kwh.toFixed(1)}</td><td class="n">${f3(r.unit)}</td><td class="n">${f2(r.c)}</td></tr>`).join("")}</tbody>
+<tfoot><tr><td colspan="2">Total, ${rows.length} sessions</td><td class="n">${kwh.toFixed(1)}</td><td></td><td class="n">${eur != null ? f2(eur) + " " + esc(settings.currency || "EUR") : ""}</td></tr></tfoot></table>
+<p style="margin-top:16px;color:#666">kWh per session as recorded by Škoda for AC charging. Costs use the tariff above.</p><div class="sig"><div>Date</div><div>Signature</div></div><script>onload=()=>print()<\/script>`;
+  const w = window.open("", "_blank");
+  if (w) { w.document.write(html); w.document.close(); } else shareFile(`home-charging-${keyOf(off.value)}.html`, html, "text/html");
+}
 const budget = computed(() => dec(settings.monthBudget) || null);
 const pace = computed(() => { if (!cur.value?.cost) return null; const d = new Date(), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return (cur.value.cost / d.getDate()) * days; });
 const months = computed(() => [...Array(12).keys()].reverse().map(monthData));

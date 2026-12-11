@@ -113,6 +113,7 @@ import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek } from "../lib/store.js";
 import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
 import { scenes, runScene } from "../lib/scenes.js";
+import { attention as garageAttention } from "../lib/garage.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
 import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
 
@@ -160,6 +161,8 @@ const checks = computed(() => {
   if (warnings.length) out.push({ k: "bad", t: `${warnings.length} warning light${warnings.length > 1 ? "s" : ""}` });
   if ((m.value.inspectionDays != null && m.value.inspectionDays <= 30) || (m.value.inspectionKm != null && m.value.inspectionKm <= 1000)) out.push({ k: "warn", t: "Service due " + svcDue });
   if (d.value?.connection?.softwareUpdate && /AVAILABLE|DOWNLOAD|INSTALL|READY/i.test(d.value.connection.softwareUpdate)) out.push({ k: "warn", t: "Software update" });
+  if (S.software?.status === "UPDATE_AVAILABLE" && !out.some((c) => c.t === "Software update")) out.push({ k: "warn", t: "Software update" });
+  for (const g of garageAttention()) out.push({ k: g.bad ? "bad" : "warn", t: g.t });
   if (cl.value?.outsideC != null) out.push({ k: "info", t: `${num(cl.value.outsideC, 0)} °C outside` });
   return out;
 });

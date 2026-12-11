@@ -17,6 +17,10 @@
       <InsightsSheet v-else-if="shown === 'insights'" />
       <NotificationsSheet v-else-if="shown === 'notify'" />
       <LimitsSheet v-else-if="shown === 'limits'" />
+      <DocsSheet v-else-if="shown === 'docs'" />
+      <MaintSheet v-else-if="shown === 'maint'" />
+      <ShareSheet v-else-if="shown === 'share'" />
+      <CarsSheet v-else-if="shown === 'cars'" />
     </ion-content>
   </ion-modal>
 </template>
@@ -35,10 +39,14 @@ import ReportsSheet from "./sheets/ReportsSheet.vue";
 import InsightsSheet from "./sheets/InsightsSheet.vue";
 import NotificationsSheet from "./sheets/NotificationsSheet.vue";
 import LimitsSheet from "./sheets/LimitsSheet.vue";
+import DocsSheet from "./sheets/DocsSheet.vue";
+import MaintSheet from "./sheets/MaintSheet.vue";
+import ShareSheet from "./sheets/ShareSheet.vue";
+import CarsSheet from "./sheets/CarsSheet.vue";
 // keep the content while the sheet slides away
 const shown = ref(null);
 watch(() => S.modal, (m) => { if (m) shown.value = m; }, { immediate: true });
-const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday",
+const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars",
   profile: S.plans?.profiles?.profiles?.find((p) => p.id === S.modalArg)?.name || "Charging location" }[shown.value] || ""));
 </script>
 <style scoped>

@@ -84,6 +84,15 @@ await t("trips + charging history + plans", async () => {
   r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
   assert.equal(r.data.sessions.length, 2); assert.equal(r.data.sessions[0].type, "DC");
   assert.deepEqual(r.data.months.map((m) => [m.month, m.kwh, m.dc]), [["2026-11", 30.5, 0], ["2026-12", 40, 40]]);
+  // Škoda fails on the date range: the bridge asks again without one
+  state.historyFail = "range"; state.calls.length = 0;
+  r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=12`, A());
+  assert.equal(r.status, 200); assert.equal(r.data.sessions.length, 2);
+  // Škoda fails altogether: a plain message, not "HTTP 500"
+  state.historyFail = "all";
+  r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
+  assert.equal(r.status, 502); assert.match(r.data.error, /Škoda's servers aren't answering right now \(error 500\)/);
+  state.historyFail = null;
   r = await call("GET", `/api/vehicles/${VIN}/plans`, A());
   assert.equal(r.data.departure.timers.length, 2); assert.equal(r.data.profiles.nextChargingTime, "23:00");
   assert.equal(r.data.profiles.profiles[0].minSoc, 20);

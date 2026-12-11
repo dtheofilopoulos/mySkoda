@@ -210,7 +210,9 @@ class Skoda {
     if (!r.ok) {
       let msg = `Škoda answered HTTP ${r.status}`;
       try { const j = JSON.parse(text); msg = j.message || j.title || j.detail || msg; } catch {}
-      throw new HttpError(r.status === 404 ? 404 : 502, msg);
+      // Škoda's own trouble: say so plainly
+      if (r.status >= 500) msg = `Škoda's servers aren't answering right now (error ${r.status}). Try again in a few minutes.`;
+      throw Object.assign(new HttpError(r.status === 404 ? 404 : 502, msg), { upstream: r.status });
     }
     return text ? JSON.parse(text) : null;
   }
@@ -487,7 +489,15 @@ async function history(api, vin, months) {
   let url = `/v1/charging/${vin}/history?userTimezone=UTC&limit=50&from=${encodeURIComponent(start.toISOString())}&to=${encodeURIComponent(end.toISOString())}`;
   const sessions = [];
   for (let page = 0; page < 10; page++) {
-    const h = await api.get(url);
+    let h;
+    try { h = await api.get(url); }
+    catch (e) {
+      // Škoda sometimes fails on a date range: ask once more for the latest sessions without one
+      if (page > 0 || !(e.upstream >= 500)) throw e;
+      h = await api.get(`/v1/charging/${vin}/history?userTimezone=UTC&limit=50`);
+      sessions.push(...(h.periods || []).flatMap((p) => p.sessions || []).filter((x) => !x.startAt || Date.parse(x.startAt) >= start.getTime()));
+      break;
+    }
     const got = (h.periods || []).flatMap((p) => p.sessions || []);
     sessions.push(...got);
     if (got.length < 50 || !h.nextCursor) break;

@@ -134,6 +134,9 @@ globalThis.fetch = async (input, init = {}) => {
         chargingProfiles: [{ id: 1, name: "Home", location: { latitude: 1, longitude: 2 }, timers: [], settings: { maxChargingCurrent: "MAXIMUM", targetStateOfChargeInPercent: 80, autoUnlockPlugWhenCharged: "OFF", minBatteryStateOfCharge: { minimumBatteryStateOfChargeInPercent: 20 } },
           preferredChargingTimes: [{ id: 1, enabled: true, startTime: "23:00", endTime: "07:00" }, { id: 2, enabled: false, startTime: "13:00", endTime: "15:00" }] }] },
     };
+    // Škoda having a bad night: "range" fails only with a date range, "all" fails every time
+    if (state.historyFail && p === `/v1/charging/${VIN}/history` && (state.historyFail === "all" || String(url).includes("from=")))
+      return new Response("upstream error", { status: 500 });
     if (routes[p]) return ok(routes[p]);
     return new Response("not found " + p, { status: 404 });
   }

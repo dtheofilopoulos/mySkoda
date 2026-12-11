@@ -7,7 +7,8 @@
       </ion-segment>
     </div>
     <div v-if="loading" class="skeleton" style="margin-top:var(--s4)"></div>
-    <div v-else-if="err" class="empty"><ion-icon :icon="warningOutline" /><div>{{ err }}</div></div>
+    <div v-else-if="err" class="empty"><ion-icon :icon="warningOutline" /><div>{{ err }}</div>
+      <ion-button class="btn soft" size="small" style="margin-top:var(--s3)" @click="load(true)">Try again</ion-button></div>
     <div v-else-if="!ss.length" class="empty"><ion-icon :icon="flashOutline" /><div>No charging sessions in this period.</div></div>
     <template v-else>
       <div class="stats" style="margin-top:var(--s4)">
@@ -73,9 +74,9 @@ import { sessionCost, hasNightTariff, capacityEstimates, batteryHealth, shareFil
 import { num, minutes } from "../../lib/format.js";
 
 const months = ref(S.history?.months || 6), showAll = ref(false), loading = ref(false), err = ref("");
-async function load() {
+async function load(again = false) {
   const key = `${settings.vin}|${months.value}`;
-  if (S.history?.key === key) return;
+  if (S.history?.key === key && !again) return;
   loading.value = true; err.value = "";
   try { S.history = { key, months: months.value, data: await api.history(settings.vin, months.value) }; }
   catch (e) { err.value = e.message; }

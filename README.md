@@ -34,7 +34,6 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; and a **year in review** with km and consumption per month and your highlights
 - **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, savings and CO₂ in everyday terms, and achievements
 - **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
-- **Siri & Shortcuts**: step-by-step recipes for "Hey Siri, car status", a Home Screen widget and voice commands (climate, charging, limit)
 - **Notifications** (optional, needs a little setup on your bridge): charging finished, charging stopped early, left unlocked, battery low
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
@@ -120,7 +119,7 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 | GET | `/api/vehicles/{vin}/plans` | Charging locations (public), departure timers (extras) |
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics (extras) |
 | GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (extras) |
-| GET | `/api/vehicles/{vin}/summary[?format=text&tz=Europe/Athens]` | The car in one line, for Siri and widgets (uses the same cache) |
+| GET | `/api/vehicles/{vin}/summary[?format=text&tz=Europe/Athens]` | The car in one line, as text or JSON (uses the same cache) |
 | POST | `/api/vehicles/{vin}/actions/{action}` | See below |
 | GET | `/api/notify` | Whether this bridge offers notifications, and its public VAPID key |
 | POST | `/api/notify/subscribe` | `{subscription, vin, events, name}` with `X-Api-Key` |

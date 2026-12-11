@@ -83,7 +83,6 @@
     <ion-list class="inset" lines="full">
       <ion-item button detail @click="backup"><ion-icon slot="start" :icon="cloudDownloadOutline" /><ion-label>Back up<span class="sub">Charging and odometer logs, prices, notes and settings</span></ion-label></ion-item>
       <ion-item button detail @click="pickFile"><ion-icon slot="start" :icon="cloudUploadOutline" /><ion-label>Restore from a backup</ion-label></ion-item>
-      <ion-item button detail @click="S.modal = 'shortcuts'"><ion-icon slot="start" :icon="micOutline" /><ion-label>Siri &amp; Shortcuts<span class="sub">Commands and a Home Screen widget</span></ion-label></ion-item>
     </ion-list>
     <input ref="fileIn" type="file" accept="application/json,.json" hidden @change="restore" />
 
@@ -96,7 +95,7 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, micOutline, notificationsOutline } from "ionicons/icons";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline } from "ionicons/icons";
 import { N, EVENT_LABELS, checkNotify, enableNotify, disableNotify, setEvent, eventOn, testNotify, pushBlocker } from "../../lib/notify.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
 import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow } from "../../lib/store.js";

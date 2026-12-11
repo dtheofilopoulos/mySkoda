@@ -4,6 +4,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+### Removed
+- The Siri & Shortcuts screen: setting up shortcuts took too many steps. The bridge keeps its one-line `summary` address.
+
 ### Changed
 - The car's name and number plate at the top sit midway between the iPhone status bar and the page.
 

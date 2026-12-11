@@ -2,6 +2,15 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.6] – 2026-12-11
+
+### Changed
+- **Car details** tidied:
+  - Doors, windows, boot and bonnet each have their own icon.
+  - Tags follow one rule: green for closed, locked or fine, grey for simply off, amber for something to check. Lights off is now grey like window heating.
+  - The cable shows as tags (plugged in or unplugged, locked or released).
+  - Inspection due shows the month as well as the days, for example "Oct 2028 (680 days)".
+
 ## [3.0.5] – 2026-12-11
 
 ### Added
@@ -492,6 +501,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[3.0.6]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.5...v3.0.6
 [3.0.5]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.4...v3.0.5
 [3.0.4]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.3...v3.0.4
 [3.0.3]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.2...v3.0.3

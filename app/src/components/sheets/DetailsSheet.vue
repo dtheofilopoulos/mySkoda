@@ -3,19 +3,19 @@
     <div class="h">Body</div>
     <ion-list class="inset" lines="full">
       <ion-item v-if="st.locked != null"><ion-icon slot="start" :icon="st.locked ? lockClosedOutline : lockOpenOutline" /><ion-label>Lock</ion-label><span slot="end" class="chip" :class="{ warn: !st.locked }">{{ st.locked ? "Locked" : "Unlocked" }}</span></ion-item>
-      <ion-item v-for="[k, l] in parts" :key="k"><ion-icon slot="start" :icon="carOutline" /><ion-label>{{ l }}</ion-label><span slot="end" class="chip" :class="tone(st[k], 'OPEN')">{{ nice(st[k]) }}</span></ion-item>
-      <ion-item v-if="st.lights"><ion-icon slot="start" :icon="bulbOutline" /><ion-label>Lights</ion-label><span slot="end" class="chip" :class="tone(st.lights, 'ON')">{{ nice(st.lights) }}</span></ion-item>
+      <ion-item v-for="[k, l, ic] in parts" :key="k"><ion-icon slot="start" :icon="ic" /><ion-label>{{ l }}</ion-label><span slot="end" class="chip" :class="tone(st[k], 'OPEN')">{{ nice(st[k]) }}</span></ion-item>
+      <ion-item v-if="st.lights"><ion-icon slot="start" :icon="bulbOutline" /><ion-label>Lights</ion-label><span slot="end" class="chip" :class="st.lights === 'ON' ? 'warn' : 'off'">{{ nice(st.lights) }}</span></ion-item>
       <ion-item v-if="d.climate?.windowHeatingFront && d.climate.windowHeatingFront !== 'UNSUPPORTED'"><ion-icon slot="start" :icon="thermometerOutline" /><ion-label>Window heating</ion-label>
         <span slot="end" class="chip" :class="winOn ? 'warn' : 'off'">{{ winOn ? "On" : "Off" }}</span></ion-item>
       <ion-item v-if="ch.plug"><ion-icon slot="start" :icon="batteryChargingOutline" /><ion-label>Cable</ion-label>
-        <span slot="end" class="val">{{ ch.plug === "CONNECTED" ? "Plugged in" : "Unplugged" }}{{ ch.plugLock ? (ch.plugLock === "LOCKED" ? " · locked" : " · released") : "" }}</span></ion-item>
+        <span slot="end" class="chips"><span class="chip" :class="{ off: ch.plug !== 'CONNECTED' }">{{ ch.plug === "CONNECTED" ? "Plugged in" : "Unplugged" }}</span><span v-if="ch.plugLock && ch.plug === 'CONNECTED'" class="chip off">{{ ch.plugLock === "LOCKED" ? "Locked" : "Released" }}</span></span></ion-item>
     </ion-list>
 
     <template v-if="d.maintenance || d.health">
       <div class="h">Service</div>
       <ion-list class="inset" lines="full">
         <ion-item v-if="m.inspectionDays != null || m.inspectionKm != null"><ion-icon slot="start" :icon="constructOutline" /><ion-label>Inspection due</ion-label>
-          <span slot="end" class="val">{{ [m.inspectionDays != null ? num(m.inspectionDays) + " days" : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" / ") }}</span></ion-item>
+          <span slot="end" class="val">{{ [m.inspectionDays != null ? dueDate(m.inspectionDays) : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" · ") }}</span></ion-item>
         <ion-item v-if="m.oilDays != null || m.oilKm != null"><ion-icon slot="start" :icon="waterOutline" /><ion-label>Oil service</ion-label>
           <span slot="end" class="val">{{ [m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ") }}</span></ion-item>
         <ion-item v-for="w in warnings" :key="w.category"><ion-icon slot="start" :icon="warningOutline" color="warning" /><ion-label>{{ nice(w.category) }}</ion-label><span slot="end" class="chip warn">{{ w.defects }} warning{{ w.defects > 1 ? "s" : "" }}</span></ion-item>
@@ -64,14 +64,14 @@
 <script setup>
 import { computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { lockClosedOutline, lockOpenOutline, carOutline, bulbOutline, thermometerOutline, batteryChargingOutline, constructOutline, waterOutline, warningOutline,
+import { lockClosedOutline, lockOpenOutline, enterOutline, tabletLandscapeOutline, fileTrayOutline, carSportOutline, sunnyOutline, bulbOutline, thermometerOutline, batteryChargingOutline, constructOutline, waterOutline, warningOutline,
   checkmarkCircleOutline, storefrontOutline, callOutline, navigateOutline } from "ionicons/icons";
 import { S, settings, ago } from "../../lib/store.js";
 import { num, nice } from "../../lib/format.js";
 const d = computed(() => S.data);
 const st = computed(() => d.value?.status || {}), m = computed(() => d.value?.maintenance || {}), h = computed(() => d.value?.health || {});
 const ch = computed(() => d.value?.charging || {}), v = computed(() => d.value?.vehicle || {});
-const parts = computed(() => [["doors", "Doors"], ["windows", "Windows"], ["trunk", "Boot"], ["bonnet", "Bonnet"], ["sunroof", "Sunroof"]].filter(([k]) => st.value[k] && st.value[k] !== "UNSUPPORTED"));
+const parts = computed(() => [["doors", "Doors", enterOutline], ["windows", "Windows", tabletLandscapeOutline], ["trunk", "Boot", fileTrayOutline], ["bonnet", "Bonnet", carSportOutline], ["sunroof", "Sunroof", sunnyOutline]].filter(([k]) => st.value[k] && st.value[k] !== "UNSUPPORTED"));
 const tone = (val, warnIf) => (val === warnIf ? "warn" : val === "UNSUPPORTED" || val == null ? "off" : "");
 const winOn = computed(() => [d.value?.climate?.windowHeatingFront, d.value?.climate?.windowHeatingRear].some((x) => x === "ON"));
 const warnings = computed(() => (h.value.warnings || []).filter((w) => w.defects));
@@ -82,5 +82,7 @@ const fresh = computed(() => {
   const newest = Math.max(...f.map(([, t]) => Date.parse(t)));
   return { newest: new Date(newest).toISOString(), late: f.filter(([, t]) => newest - Date.parse(t) > 30 * 60000) };
 });
+// "680 days" is hard to picture: show the month too
+const dueDate = (days) => `${new Date(Date.now() + days * 864e5).toLocaleDateString(undefined, { month: "short", year: "numeric" })} (${num(days)} days)`;
 const missing = computed(() => Object.entries(d.value?.errors || {}).filter(([k]) => k !== "extras" && !d.value[k]));
 </script>

@@ -56,6 +56,14 @@ export function capacityEstimates(historySessions) {
     const kwh = (h.kwh * 100) / (s.socEnd - s.soc0);
     if (kwh > 20 && kwh < 150) out.push({ t: s.start, kwh, from: s.soc0, to: s.socEnd, type: h.type });
   }
+  // Škoda's newer history has the battery % at both ends of each session: no need to have watched it
+  for (const h of historySessions || []) {
+    const d = (h.socEnd ?? 0) - (h.socStart ?? 0), t = Date.parse(h.start);
+    // kWh comes rounded ("~ 17 kWh"), so only bigger charges give a fair estimate
+    if (h.socStart == null || h.socEnd == null || d < 30 || !(h.kwh >= 15) || out.some((e) => Math.abs(e.t - t) < 45 * 60000)) continue;
+    const kwh = (h.kwh * 100) / d;
+    if (kwh > 20 && kwh < 150) out.push({ t, kwh, from: h.socStart, to: h.socEnd, type: h.type });
+  }
   // the app keeps its own history of estimates, so it survives Škoda's 12-month window
   const key = "myskoda.cap." + settings.vin, kept = safeJson(localStorage.getItem(key)).list || [];
   for (const e of out) if (!kept.some((k) => Math.abs(k.t - e.t) < 60000)) kept.push(e);

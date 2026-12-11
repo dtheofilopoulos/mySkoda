@@ -216,6 +216,15 @@ class Skoda {
     }
     return text ? JSON.parse(text) : null;
   }
+  /** Škoda's charging service (same sign-in, its own host). */
+  async chargingPost(path, body) {
+    const r = await fetch(CHARGING + path, { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${await this.token()}`, "Content-Type": "application/json",
+      Accept: "application/json", "Accept-Language": "en-US", "X-Brand": "skoda", "X-Device-Timezone": "GMT", "X-Api-Version": "1" } });
+    const text = await r.text();
+    if (r.status === 401) throw signIn("Your sign-in has expired. Please sign in again.");
+    if (!r.ok) throw Object.assign(new HttpError(502, r.status >= 500 ? `Škoda's servers aren't answering right now (error ${r.status}). Try again in a few minutes.` : `Škoda's charging service answered ${r.status}`), { upstream: r.status });
+    return text ? JSON.parse(text) : {};
+  }
   get(p) { return this.req("GET", p); }
   post(p, b) { return this.req("POST", p, b); }
   put(p, b) { return this.req("PUT", p, b); }
@@ -340,8 +349,35 @@ export function normConnection(c) {
 }
 
 export function normHistory(sessions) {
-  const out = sessions.map((x) => ({ start: x.startAt, kwh: x.chargedInKWh ?? null, minutes: x.durationInMinutes ?? null, type: x.currentType ?? null }))
-    .sort((a, b) => String(b.start).localeCompare(String(a.start)));
+  return historyFromRows(sessions.map((x) => ({ start: x.startAt, kwh: x.chargedInKWh ?? null, minutes: x.durationInMinutes ?? null, type: x.currentType ?? null })));
+}
+/** Škoda's newer charging statistics (the service the MyŠkoda app uses): display text plus a CSV with the exact times. */
+export function normChargingStats(j) {
+  const csv = {};
+  if (j?.csvFile) {
+    try {
+      const text = new TextDecoder().decode(Uint8Array.from(atob(j.csvFile), (c) => c.charCodeAt(0))).replace(/^\uFEFF/, "");
+      const rows = text.split(/\r?\n/).filter(Boolean).map((l) => [...l.matchAll(/"((?:[^"]|"")*)"|([^,]+)/g)].map((m) => (m[1] ?? m[2] ?? "").replace(/""/g, '"')));
+      const head = rows.shift() || [], i = (n) => head.indexOf(n);
+      for (const r of rows) if (r[i("Session ID")]) csv[r[i("Session ID")]] = { start: r[i("Started on")] || null, end: r[i("Ended on")] || null };
+    } catch { /* the display times are enough */ }
+  }
+  const num = (v) => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? "")); return m ? Number(m[1].replace(",", ".")) : null; };
+  const mins = (v) => { const t = String(v ?? ""); const h = /(\d+)\s*h/.exec(t), m = /(\d+)\s*min/.exec(t); return h || m ? (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0) : null; };
+  // "10/06/2026, 05:14" in GMT (we ask for X-Device-Timezone: GMT)
+  const when = (v) => { const m = /(\d{2})\/(\d{2})\/(\d{4}),\s*(\d{1,2}):(\d{2})/.exec(String(v ?? "")); return m ? `${m[3]}-${m[2]}-${m[1]}T${m[4].padStart(2, "0")}:${m[5]}:00Z` : null; };
+  const rows = [];
+  for (const sec of j?.monthSections || []) for (const e of sec.entries || []) {
+    const d = e.details || {}, c = csv[d.sessionId] || {};
+    if (d.isActiveSession) continue; // still charging: the dashboard shows it
+    rows.push({ start: c.start || when(d.formattedChargingStartTime), end: c.end || when(d.formattedChargingEndTime), kwh: num(d.formattedTotalEnergy ?? e.primaryValue),
+      minutes: mins(d.formattedTotalChargingTime ?? e.secondaryValue), activeMinutes: mins(d.formattedActiveChargingTime), type: d.chargingPowerType === "DC" ? "DC" : "AC",
+      socStart: num(d.formattedStartSoc), socEnd: num(d.formattedEndSoc) });
+  }
+  return historyFromRows(rows.filter((r) => r.start));
+}
+function historyFromRows(rows) {
+  const out = rows.sort((a, b) => String(b.start).localeCompare(String(a.start)));
   const months = {};
   for (const r of out) {
     const k = String(r.start || "").slice(0, 7);
@@ -484,8 +520,24 @@ async function trips(api, vin, period, offset) {
   return mergeSingleTrips(normTrips(summary), single);
 }
 
+const CHARGING = "https://prod.emea.mobile.charging.cariad.digital";
 async function history(api, vin, months) {
   const end = new Date(), start = new Date(Date.now() - months * 31 * 86400_000);
+  // the service the MyŠkoda app uses now; the older address stopped returning sessions
+  let first;
+  try {
+    const day = (d) => d.toISOString().slice(0, 10);
+    const j = await api.chargingPost("/charging_statistics", { startedAfter: day(start), startedBefore: day(new Date(end.getTime() + 864e5)),
+      selectedFilterOptions: [{ filterType: "VEHICLE", vin }], capabilities: [], fetchFilterOptions: true, isExportEnabled: true });
+    const h = normChargingStats(j);
+    if (j?.missingElliConsent && !h.sessions.length)
+      throw new HttpError(409, "Škoda needs your OK to share charging history: open the charging history in the MyŠkoda app once and accept the terms there.");
+    return h;
+  } catch (e) { if (e.status === 409) throw e; first = e; }
+  try { return await historyOld(api, vin, start, end); }
+  catch { throw first; }
+}
+async function historyOld(api, vin, start, end) {
   let url = `/v1/charging/${vin}/history?userTimezone=UTC&limit=50&from=${encodeURIComponent(start.toISOString())}&to=${encodeURIComponent(end.toISOString())}`;
   const sessions = [];
   for (let page = 0; page < 10; page++) {

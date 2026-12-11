@@ -6,6 +6,7 @@ export const VIN = "TMBJB9NY0RF000001";
 export const b64u = (s) => Buffer.from(s).toString("base64url");
 export const jwt = (exp) => `${b64u('{"alg":"none"}')}.${b64u(JSON.stringify({ exp, sub: "user-1" }))}.sig`;
 export const now = () => Math.floor(Date.now() / 1000);
+const STATS = {"applicableFilterOptions": [{"filterType": "VEHICLE", "id": "TMBTEST000000001", "label": "TMBTEST000000001"}], "monthSections": [{"title": "June 2026", "entries": [{"id": "ruqGssoVwARYaaNHPawhrhAPMOKzzbO-YDHBL6ObgKo", "title": "Wed 10/06/2026, 05:14", "primaryValue": "~ 17 kWh", "secondaryValue": "8h 16min", "details": {"sessionId": "a354fad4-d52d-44a6-badd-76ac76c9926a", "chargingPowerType": "AC", "formattedTotalEnergy": "~ 17 kWh", "formattedChargingStartTime": "10/06/2026, 05:14", "formattedChargingEndTime": "10/06/2026, 13:31", "formattedTotalChargingTime": "8h 16min", "formattedActiveChargingTime": "1h 48min", "formattedStartSoc": "56%", "formattedEndSoc": "80%", "isActiveSession": false, "isCurveAvailable": true}}, {"id": "owGdHzSxhxwfPerQIAaDCawlrZwYmktzZ3ndGa3j8h8", "title": "Fri 29/05/2026, 04:57", "primaryValue": "~ 22 kWh", "secondaryValue": "5h 44min", "details": {"sessionId": "e3d6b8a4-a2f7-409d-a972-f1a9457a0b0f", "chargingPowerType": "AC", "formattedTotalEnergy": "~ 22 kWh", "formattedChargingStartTime": "29/05/2026, 04:57", "formattedChargingEndTime": "29/05/2026, 10:42", "formattedTotalChargingTime": "5h 44min", "formattedActiveChargingTime": "2h 2min", "formattedStartSoc": "72%", "formattedEndSoc": "100%", "isActiveSession": false, "isCurveAvailable": true}}]}], "missingElliConsent": false, "csvFile": "IlNlc3Npb24gSUQiLCJTdGFydGVkIG9uIiwiRW5kZWQgb24iDQoiYTM1NGZhZDQtZDUyZC00NGE2LWJhZGQtNzZhYzc2Yzk5MjZhIiwiMjAyNi0wNi0xMFQwNToxNDo1NVoiLCIyMDI2LTA2LTEwVDEzOjMxOjUxWiINCiJlM2Q2YjhhNC1hMmY3LTQwOWQtYTk3Mi1mMWE5NDU3YTBiMGYiLCIyMDI2LTA1LTI5VDA0OjU3OjM1WiIsIjIwMjYtMDUtMjlUMTA6NDI6MDVaIg0K"};
 export const state = { refreshCount: 0, lastBody: {}, calls: [] };
 let challenge = null;
 
@@ -22,6 +23,12 @@ globalThis.fetch = async (input, init = {}) => {
   const body = init.body ? String(init.body) : "";
   state.calls.push(`${method} ${url.host}${url.pathname}`);
   const cookie = headers.get("cookie") || "";
+  // Škoda's charging service: its real sample answer (from skodaconnect/myskoda's tests)
+  if (url.host === "prod.emea.mobile.charging.cariad.digital") {
+    state.lastStats = JSON.parse(body || "{}");
+    if (state.statsFail) return new Response("nope", { status: state.statsFail });
+    return ok(state.statsConsent ? { monthSections: [], missingElliConsent: true } : STATS);
+  }
   if (url.host === "identity.vwgroup.io") {
     const p = url.pathname;
     if (p === "/oidc/v1/authorize") {

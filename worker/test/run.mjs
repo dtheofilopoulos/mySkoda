@@ -81,6 +81,18 @@ await t("trips + charging history + plans", async () => {
   assert.equal(r.data.tripList.length, 2);
   assert.equal(r.data.tripList[1].km, 35, "km from the odometer when Škoda's trip distance says 0");
   assert.equal(r.data.totalKm, 35 + 40, "Dec 8 from single trips (35) + Dec 9 from the summary (40, more than 25)");
+  // the charging service the MyŠkoda app uses: sessions with exact times and the battery % at each end
+  r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.data.sessions[0], { start: "2026-06-10T05:14:55Z", end: "2026-06-10T13:31:51Z", kwh: 17, minutes: 496, activeMinutes: 108, type: "AC", socStart: 56, socEnd: 80 });
+  assert.equal(r.data.sessions[1].socEnd, 100); assert.deepEqual(r.data.months.map((m) => [m.month, m.kwh]), [["2026-05", 22], ["2026-06", 17]]);
+  assert.equal(state.lastStats.selectedFilterOptions[0].vin, VIN); assert.match(state.lastStats.startedAfter, /^\d{4}-\d{2}-\d{2}$/);
+  // no consent in the MyŠkoda app yet: say what to do
+  state.statsConsent = true;
+  r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
+  assert.equal(r.status, 409); assert.match(r.data.error, /accept the terms/); state.statsConsent = false;
+  // the charging service fails: the older address still answers
+  state.statsFail = 503;
   r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
   assert.equal(r.data.sessions.length, 2); assert.equal(r.data.sessions[0].type, "DC");
   assert.deepEqual(r.data.months.map((m) => [m.month, m.kwh, m.dc]), [["2026-11", 30.5, 0], ["2026-12", 40, 40]]);
@@ -91,8 +103,8 @@ await t("trips + charging history + plans", async () => {
   // Škoda fails altogether: a plain message, not "HTTP 500"
   state.historyFail = "all";
   r = await call("GET", `/api/vehicles/${VIN}/charging-history?months=6`, A());
-  assert.equal(r.status, 502); assert.match(r.data.error, /Škoda's servers aren't answering right now \(error 500\)/);
-  state.historyFail = null;
+  assert.equal(r.status, 502); assert.match(r.data.error, /Škoda's servers aren't answering right now \(error 503\)/, "the charging service's error is the one shown");
+  state.historyFail = null; state.statsFail = 0;
   r = await call("GET", `/api/vehicles/${VIN}/plans`, A());
   assert.equal(r.data.departure.timers.length, 2); assert.equal(r.data.profiles.nextChargingTime, "23:00");
   assert.equal(r.data.profiles.profiles[0].minSoc, 20);

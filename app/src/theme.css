@@ -60,8 +60,8 @@ ion-header { transition: box-shadow .2s; }
 ion-header.scrolled { box-shadow: 0 .5px 0 var(--line); }
 /* iOS softens a strip just below the status bar; keep the header's contents out of it.
    Only on phones with a notch or Dynamic Island (safe area > 0), so landscape and desktop are unchanged. */
-/* the title row sits midway between the status bar and the page: a little below the notch area, with the same space underneath (no change without a notch) */
-ion-header ion-toolbar:first-of-type { padding-top: calc(var(--ion-safe-area-top, 0px) + min(var(--ion-safe-area-top, 0px), 10px)) !important; padding-bottom: min(var(--ion-safe-area-top, 0px), 9px) !important; }
+/* the title row: a little below the notch area, with the page close underneath */
+ion-header ion-toolbar:first-of-type { --min-height: 46px; padding-top: calc(var(--ion-safe-area-top, 0px) + min(var(--ion-safe-area-top, 0px), 10px)) !important; }
 ion-title { font-weight: 650; letter-spacing: -.01em; }
 ion-content { --padding-bottom: var(--s6); }
 /* Apple's size: 49 pt plus the home-indicator area (Ionic adds that as padding) */
@@ -106,7 +106,7 @@ ion-alert.pin-alert input { text-align: center; letter-spacing: .5em; font-size:
 :root:not(.ion-palette-dark) .ion-color-success { --ion-color-contrast: #fff !important; }
 
 /* layout */
-.wrap { max-width: 720px; margin: 0 auto; padding: var(--s4); display: grid; gap: var(--s4); }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s2) var(--s4) var(--s4); display: grid; gap: var(--s4); }
 /* grids never grow past the screen because of a long word (Safari sizes tracks by content) */
 .wrap, .sheet { grid-template-columns: minmax(0, 1fr); }
 .wrap > *, .sheet > * { min-width: 0; max-width: 100%; }

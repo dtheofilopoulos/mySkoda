@@ -12,11 +12,12 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - The Siri & Shortcuts screen: setting up shortcuts took too many steps. Its `summary` address on the bridge is gone too.
 
 ### Fixed
+- **Charging history works again:** it comes from the charging service the MyŠkoda app uses now, because Škoda's older address stopped returning sessions (that was the "HTTP 500"). Each session shows the battery % it went from and to, average power counts only the time it was really charging, and Battery health learns from your history straight away. The CSV export has the new columns. If Škoda still needs your OK to share charging data, the app says where to give it.
 - **Charging history when Škoda's servers have trouble:** a plain message instead of "HTTP 500", with a Try again button, and if Škoda only fails on the date range, the bridge asks again without one.
 
 ### Changed
 - The test notification is titled "Test notification" (iPhone already shows the app's name).
-- The car's name and number plate at the top sit midway between the iPhone status bar and the page.
+- The car's name and number plate at the top sit a little below the status bar, with the page close underneath.
 
 ## [1.9.2] – 2026-12-11
 

@@ -39,7 +39,7 @@
     <div class="h">Sessions</div>
     <ion-list class="inset" lines="full">
       <ion-item v-for="x in list" :key="x.start">
-        <ion-label>{{ fmt(x.start) }}<span class="sub">{{ [minutes(x.minutes), kwOf(x) ? `avg ${num(kwOf(x), 1)} kW` : null, costOf(x) ? `≈${money(costOf(x))}` : null].filter(Boolean).join(" · ") }}</span></ion-label>
+        <ion-label>{{ fmt(x.start) }}<span class="sub">{{ [x.socStart != null && x.socEnd != null ? `${num(x.socStart)} → ${num(x.socEnd)} %` : null, minutes(x.minutes), kwOf(x) ? `avg ${num(kwOf(x), 1)} kW` : null, costOf(x) ? `≈${money(costOf(x))}` : null].filter(Boolean).join(" · ") }}</span></ion-label>
         <span slot="end" class="end"><span class="chip" :class="x.type === 'DC' ? 'warn' : ''">{{ x.type || "?" }}</span><b>{{ num(x.kwh, 1) }} kWh</b></span>
       </ion-item>
     </ion-list>
@@ -61,7 +61,7 @@
       <p class="muted small" style="margin:var(--s2) 0 0">An estimate from charges of 20 % or more. It settles as more charges are measured; small swings are normal.</p>
     </template>
     <div v-else class="empty" style="padding:var(--s4)"><ion-icon :icon="pulseOutline" /><div>Not enough data yet.</div>
-      <div class="small">Open the app when a charge starts and after it ends. Charges of 20 % or more are compared with Škoda's kWh to estimate your battery's real capacity.</div></div>
+      <div class="small">Charges of 30 % or more in your history, or that the app sees start and end, are compared with Škoda's kWh to estimate your battery's real capacity.</div></div>
   </div>
 </template>
 
@@ -93,8 +93,10 @@ const hist = computed(() => S.history?.data || { sessions: [], months: [] });
 const ss = computed(() => hist.value.sessions || []);
 const tot = computed(() => ss.value.reduce((a, x) => a + (x.kwh || 0), 0));
 const dc = computed(() => ss.value.filter((x) => x.type === "DC").reduce((a, x) => a + (x.kwh || 0), 0));
-const kwOf = (x) => (x.kwh && x.minutes ? x.kwh / (x.minutes / 60) : null);
-function avgKw(t) { const xs = ss.value.filter((x) => x.type === t && kwOf(x)); const k = xs.reduce((a, x) => a + x.kwh, 0), h = xs.reduce((a, x) => a + x.minutes / 60, 0); return h ? k / h : null; }
+// average power over the time it was really charging (Škoda's newer data has it), else over the whole session
+const chargeMin = (x) => x.activeMinutes || x.minutes;
+const kwOf = (x) => (x.kwh && chargeMin(x) ? x.kwh / (chargeMin(x) / 60) : null);
+function avgKw(t) { const xs = ss.value.filter((x) => x.type === t && kwOf(x)); const k = xs.reduce((a, x) => a + x.kwh, 0), h = xs.reduce((a, x) => a + chargeMin(x) / 60, 0); return h ? k / h : null; }
 const costOf = (x) => sessionCost(x);
 const cost = computed(() => ss.value.reduce((a, x) => a + (costOf(x) || 0), 0));
 const biggest = computed(() => ss.value.reduce((a, x) => ((x.kwh || 0) > (a?.kwh || 0) ? x : a), null));
@@ -103,7 +105,8 @@ const maxM = computed(() => Math.max(1, ...(hist.value.months || []).map((m) => 
 const list = computed(() => (showAll.value ? ss.value : ss.value.slice(0, 8)));
 const fmt = (iso) => `${new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 function csv() {
-  const rows = [["start", "kwh", "minutes", "type", "avg_kw", "cost"], ...ss.value.map((x) => [x.start, x.kwh, x.minutes, x.type, kwOf(x)?.toFixed(1) ?? "", costOf(x)?.toFixed(2) ?? ""])];
+  const rows = [["start", "end", "kwh", "minutes", "charging_minutes", "type", "battery_start_pct", "battery_end_pct", "avg_kw", "cost"],
+    ...ss.value.map((x) => [x.start, x.end ?? "", x.kwh, x.minutes, x.activeMinutes ?? "", x.type, x.socStart ?? "", x.socEnd ?? "", kwOf(x)?.toFixed(1) ?? "", costOf(x)?.toFixed(2) ?? ""])];
   shareFile(`charging-sessions-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r) => r.join(",")).join("\n"), "text/csv");
 }
 </script>

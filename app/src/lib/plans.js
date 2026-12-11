@@ -1,0 +1,54 @@
+// Saved trips: favourites (no date) and upcoming trips (with a date), kept on the phone per car.
+import { reactive } from "vue";
+import { settings, safeJson } from "./store.js";
+import { planTrip } from "./extra.js";
+
+const key = () => "myskoda.saved." + settings.vin;
+export const saved = reactive({ list: [], vin: null });
+function load() { if (saved.vin !== settings.vin) { saved.list = safeJson(localStorage.getItem(key())).list || []; saved.vin = settings.vin; } }
+function store() { try { localStorage.setItem(key(), JSON.stringify({ list: saved.list })); } catch {} }
+
+/** All saved trips: upcoming ones by date first, then favourites by name. Dated trips go away a week after. */
+export function savedTrips() {
+  load();
+  const now = Date.now(), keep = saved.list.filter((t) => !t.when || Date.parse(t.when) > now - 7 * 864e5);
+  if (keep.length !== saved.list.length) { saved.list = keep; store(); }
+  const dated = keep.filter((t) => t.when && Date.parse(t.when) > now - 6 * 36e5).sort((a, b) => Date.parse(a.when) - Date.parse(b.when));
+  const fav = keep.filter((t) => !t.when).sort((a, b) => a.name.localeCompare(b.name));
+  return { upcoming: dated, favourites: fav };
+}
+export function getTrip(id) { load(); return saved.list.find((t) => t.id === id) || null; }
+export function saveTrip(t) {
+  load();
+  const trip = { id: t.id || Math.random().toString(36).slice(2, 10), name: String(t.name || "Trip").trim().slice(0, 60), place: t.place || null,
+    lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, round: !!t.round, when: t.when || null, at: Date.now() };
+  const i = saved.list.findIndex((x) => x.id === trip.id);
+  if (i >= 0) saved.list.splice(i, 1, trip); else saved.list.push(trip);
+  store(); return trip;
+}
+export function deleteTrip(id) { load(); saved.list = saved.list.filter((t) => t.id !== id); store(); }
+
+/** The plan for a saved trip, with today's battery and consumption. */
+export function planFor(t) {
+  return planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, departAt: t.when ? new Date(t.when) : null });
+}
+/** One short status for a list: ready, charge to X %, or needs a stop. */
+export function statusOf(p) {
+  if (!p) return { text: "–", cls: "off" };
+  if (p.tooFar) return { text: "Needs a stop", cls: "bad" };
+  if (p.enough) return { text: "Ready", cls: "" };
+  return { text: `Charge to ${p.target} %`, cls: "warn" };
+}
+/** The next dated trip within the coming day and a half, for the dashboard. */
+export function soonTrip() {
+  const { upcoming } = savedTrips(), now = Date.now();
+  return upcoming.find((t) => Date.parse(t.when) > now && Date.parse(t.when) - now < 36 * 36e5) || null;
+}
+export const whenText = (iso) => {
+  const d = new Date(iso), today = new Date(), tom = new Date(Date.now() + 864e5);
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (same(d, today)) return `Today ${time}`;
+  if (same(d, tom)) return `Tomorrow ${time}`;
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + time;
+};

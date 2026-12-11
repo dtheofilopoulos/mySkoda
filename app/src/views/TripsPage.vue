@@ -4,6 +4,17 @@
     <ion-content :scroll-events="true">
       <Refresher @refresh="S.trips = null" />
       <div class="wrap">
+        <div class="h">Planned</div>
+        <ion-list v-if="planned.upcoming.length || planned.favourites.length" class="inset" lines="full">
+          <ion-item v-for="p in [...planned.upcoming, ...planned.favourites]" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
+            <ion-icon slot="start" :icon="p.when ? calendarOutline : bookmarkOutline" :color="p.when ? 'primary' : undefined" />
+            <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ [p.when ? whenText(p.when) : null, `${num(p.km * (p.round ? 2 : 1))} km${p.round ? " return" : ""}`].filter(Boolean).join(" · ") }}</span></ion-label>
+            <span slot="end" class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+          </ion-item>
+        </ion-list>
+        <ion-button class="btn soft" expand="block" @click="openModal('plan')"><ion-icon slot="start" :icon="addOutline" />Plan a trip</ion-button>
+
+        <div class="h">Driven</div>
         <div class="card">
           <div class="pager">
             <ion-button fill="clear" @click="move(1)" aria-label="Earlier"><ion-icon slot="icon-only" :icon="chevronBack" /></ion-button>
@@ -61,11 +72,12 @@
 <script setup>
 import { computed, ref, onMounted } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline } from "ionicons/icons";
+import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, addOutline } from "ionicons/icons";
+import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
 import { markOf, toggleMark, shareFile } from "../lib/extra.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, api, settings, weekDistance, carName, carPlate } from "../lib/store.js";
+import { S, api, settings, weekDistance, carName, carPlate, openModal } from "../lib/store.js";
 import { num, minutes, weekKm, parseWhen } from "../lib/format.js";
 const period = ref("week"), offset = ref(0), loading = ref(false), err = ref("");
 async function load() {
@@ -79,6 +91,8 @@ async function load() {
 const move = (n) => { offset.value = Math.max(0, offset.value + n); load(); };
 onMounted(load);
 const t = computed(() => S.trips?.data);
+// saved trips, rechecked whenever the car's data or the sheet changes
+const planned = computed(() => (S.rev, S.modal, savedTrips()));
 const maxD = computed(() => Math.max(1, ...(t.value?.days || []).map((d) => d.km || 0)));
 const dist = computed(() => (offset.value === 0 && period.value === "week" ? weekDistance(t.value) : { km: weekKm(t.value) || (t.value?.totalMinutes ? null : 0) }));
 const tripCount = computed(() => (t.value?.days || []).reduce((a, d) => a + (d.trips || 0), 0));

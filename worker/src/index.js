@@ -970,7 +970,7 @@ export default {
         if (path === "/api/notify/status") return json(rec ? { subscribed: true, events: rec.events, checked: rec.checked || null, error: rec.error || null } : { subscribed: false }, 200, cors);
         if (path === "/api/notify/test") {
           if (!rec) throw new HttpError(404, "This phone isn't subscribed.");
-          const st = await sendPush(env, rec.sub, { title: "mySkoda", body: "Notifications work. You'll hear from your car here.", tag: "test" });
+          const st = await sendPush(env, rec.sub, { title: "Test notification", body: "It works. You'll hear from your car here.", tag: "test" });
           if (st === 404 || st === 410) { await unsubscribe(env, endpoint); throw new HttpError(410, "This phone's subscription has expired. Turn notifications on again."); }
           if (st >= 300) throw new HttpError(502, `The push service answered ${st}.`);
           return json({ ok: true }, 200, cors);

@@ -12,7 +12,8 @@
         <ion-input v-model="km" type="text" inputmode="decimal" label="Distance one way (km)" label-placement="stacked" placeholder="Or type the km" />
       </ion-item>
       <ion-item><ion-icon slot="start" :icon="repeatOutline" /><ion-label>Return trip</ion-label><ion-toggle slot="end" v-model="round" aria-label="Return trip" /></ion-item>
-      <ion-item>
+      <ion-item><ion-icon slot="start" :icon="calendarOutline" /><ion-label>On a date</ion-label><ion-toggle slot="end" v-model="dated" aria-label="On a date" /></ion-item>
+      <ion-item v-if="dated">
         <ion-icon slot="start" :icon="timeOutline" /><ion-label class="lbl">Leave</ion-label>
         <input slot="end" class="dt" type="datetime-local" v-model="leave" />
       </ion-item>
@@ -38,6 +39,18 @@
       <p v-if="plan.tooFar" class="notice">More than a full battery. Plan a fast-charging stop on the way: the Location tab lists chargers near the car.</p>
     </template>
     <p v-else class="muted small center" style="margin:0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
+    <template v-if="dec(km) > 0">
+      <div class="field-label">{{ editing ? "Saved trip" : "Save it for later" }}</div>
+      <ion-list class="inset" lines="full">
+        <ion-item><ion-input v-model="name" label="Name" label-placement="stacked" :placeholder="q.trim() || 'Like Weekend in Nafplio'" maxlength="60" /></ion-item>
+      </ion-list>
+      <div class="btnrow">
+        <ion-button class="btn" @click="saveIt"><ion-icon slot="start" :icon="bookmarkOutline" />{{ editing ? "Save changes" : "Save trip" }}</ion-button>
+        <ion-button v-if="editing" class="btn soft-danger" @click="remove">Delete</ion-button>
+      </div>
+      <p class="muted small" style="margin:0 var(--s1)">{{ dated ? "It shows in Trips › Planned, and on the dashboard the day before." : "Without a date it's a favourite: check it before any trip in Trips › Planned." }}</p>
+    </template>
+
     <ion-list class="inset" lines="full">
       <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
         <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
@@ -50,15 +63,23 @@
 <script setup>
 import { computed, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline } from "ionicons/icons";
-import { S, settings, save, act, batteryKwh, dec } from "../../lib/store.js";
+import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline } from "ionicons/icons";
+import { S, settings, save, act, batteryKwh, dec, toast } from "../../lib/store.js";
+import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { planTrip, nextDeparture } from "../../lib/extra.js";
 import { num, distanceM } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const leave = ref(local(nextDeparture().at));
+const leave = ref(local(nextDeparture().at)), dated = ref(true), name = ref(""), dest = ref(null);
+// opened from Trips › Planned: fill in the saved trip
+const editing = S.modal === "plan" && S.modalArg ? getTrip(S.modalArg) : null;
+if (editing) {
+  q.value = editing.place || ""; km.value = String(editing.km); round.value = editing.round; name.value = editing.name;
+  dated.value = !!editing.when; if (editing.when) leave.value = local(new Date(editing.when));
+  dest.value = editing.lat != null ? { lat: editing.lat, lon: editing.lon } : null;
+}
 const fmt = (d) => d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 // places from OpenStreetMap (Nominatim), the road distance from OSRM; both free and keyless
@@ -71,6 +92,7 @@ async function search() {
 async function pick(r) {
   results.value = []; q.value = r.name || r.display_name.split(",")[0];
   const p = S.data?.position, to = { lat: Number(r.lat), lon: Number(r.lon) };
+  dest.value = to;
   if (!p?.lat) { routeNote.value = "The car's position isn't known, so type the distance."; return; }
   try {
     const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`)).json();
@@ -80,7 +102,13 @@ async function pick(r) {
     km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
 }
-const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: leave.value ? new Date(leave.value) : null }));
+const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null }));
+function saveIt() {
+  const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
+    km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null });
+  toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
+}
+function remove() { deleteTrip(editing.id); toast("Trip deleted", "ok"); S.modal = null; }
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target}%`); }
 </script>
 <style scoped>

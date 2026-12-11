@@ -27,6 +27,16 @@
 
         <p v-if="notice" class="notice">{{ notice.text }}<template v-if="notice.settings"> <button class="linkish" @click="openModal('settings')">Settings</button>.</template></p>
 
+        <button v-if="trip && !ready" class="card nexttrip" @click="openModal('plan', trip.t.id)">
+          <span class="nt-head"><ion-icon :icon="calendarOutline" /><b>{{ trip.t.name }}</b><small>{{ whenText(trip.t.when) }}</small></span>
+          <span class="nt-line">
+            <span class="muted">{{ num(trip.t.km * (trip.t.round ? 2 : 1)) }} km{{ trip.t.round ? " return" : "" }}{{ trip.p ? ` · needs ${trip.p.tooFar ? "more than a full battery" : trip.p.needPct + " %"} · now ${num(trip.p.soc)} %` : "" }}</span>
+            <span class="chip" :class="trip.s.cls">{{ trip.s.text }}</span>
+          </span>
+        </button>
+        <ion-button v-if="trip && !ready && trip.p && !trip.p.enough && !trip.p.tooFar && S.data?.charging?.targetPct < trip.p.target" class="btn" expand="block" size="small"
+          @click="act('charge_limit', { limit: trip.p.target }, `Charge limit ${trip.p.target}%`)">Set charge limit to {{ trip.p.target }} % for {{ trip.t.name }}</ion-button>
+
         <div v-if="ready" class="card ready">
           <h3><ion-icon :icon="alarmOutline" />Ready to leave? <small>{{ ready.label }}</small></h3>
           <div class="chips">
@@ -84,12 +94,13 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek } from "../lib/store.js";
+import { soonTrip, planFor, statusOf, whenText } from "../lib/plans.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
 import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
 
@@ -162,17 +173,21 @@ const extraBtns = computed(() => has("HONK_AND_FLASH") || X());
 // widgets: equal tiles that open their section; an odd one out ("Parked") spans the row
 const monthName = new Date().toLocaleDateString(undefined, { month: "long" });
 
-// "Ready to leave?": shown in the 3 hours before a departure timer, or before a full-charge trip
+// the next saved trip (Trips › Planned) within a day and a half
+const trip = computed(() => { S.tick; S.rev; S.modal; const t = soonTrip(); if (!t) return null; const p = planFor(t); return { t, p, s: statusOf(p) }; });
+
+// "Ready to leave?": shown in the 3 hours before a departure timer, a saved trip, or a full-charge trip
 const hourly = ref(null);
 watch(() => S.data?.position?.lat, async () => { hourly.value = await weather(); }, { immediate: true });
 const ready = computed(() => {
   S.tick;
   const nd = S.plans ? nextDeparture() : null;
-  const at = tripMode.v.until ? new Date(tripMode.v.until) : nd && !nd.assumed ? nd.at : null;
+  const sv = trip.value && Date.parse(trip.value.t.when) - Date.now() < 3 * 36e5 ? trip.value : null;
+  const at = tripMode.v.until ? new Date(tripMode.v.until) : sv ? new Date(sv.t.when) : nd && !nd.assumed ? nd.at : null;
   if (!at) return null;
   const mins = (at - Date.now()) / 60000;
   if (mins < 0 || mins > 180) return null;
-  const t = nd?.timer, want = tripMode.v.until ? 100 : t?.targetSoc ?? null, soc = pct.value;
+  const t = sv ? null : nd?.timer, want = tripMode.v.until ? 100 : sv?.p ? Math.min(100, sv.p.needPct) : t?.targetSoc ?? null, soc = pct.value;
   const checks = [];
   if (st.value.locked != null) checks.push({ t: st.value.locked ? "Locked" : "Unlocked", k: st.value.locked ? "" : "warn" });
   if (soc != null) checks.push({ t: want ? `${num(soc)} % of ${want} %` : `${num(soc)} % charged`, k: want && soc < want ? "warn" : "" });
@@ -181,7 +196,7 @@ const ready = computed(() => {
   if (t?.climatisation) checks.push({ t: climateOn.value ? "Cabin warming up" : "Climate starts before you leave", k: climateOn.value ? "" : "off" });
   const open = ["doors", "windows", "trunk", "bonnet", "sunroof"].filter((k) => st.value[k] === "OPEN");
   if (open.length) checks.push({ t: `${open.join(", ")} open`, k: "warn" });
-  return { label: at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (mins < 60 ? ` · in ${Math.round(mins)} min` : ` · in ${Math.round(mins / 60 * 10) / 10} h`),
+  return { label: (sv ? sv.t.name + " · " : "") + at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (mins < 60 ? ` · in ${Math.round(mins)} min` : ` · in ${Math.round(mins / 60 * 10) / 10} h`),
     checks, wx: forecastAt(hourly.value, at) };
 });
 
@@ -226,4 +241,10 @@ const widgets = computed(() => {
 .ready h3 ion-icon { color: var(--accent); font-size: 18px; }
 .wx { display: flex; align-items: center; gap: 6px; margin: var(--s3) 0 var(--s2); color: var(--muted); font-size: 14px; }
 .wx ion-icon { font-size: 18px; color: var(--accent); }
+.nexttrip { display: grid; gap: var(--s2); text-align: left; width: 100%; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.nt-head { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.nt-head ion-icon { color: var(--accent); font-size: 20px; flex: none; }
+.nt-head b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-head small { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.nt-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: 14px; }
 </style>

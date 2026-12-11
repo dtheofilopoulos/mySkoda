@@ -5,12 +5,14 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
+- **Saved trips:** save a trip from Plan a trip, with a date or as a favourite. **Trips › Planned** lists them with whether the car is ready ("Ready", "Charge to 90 %", "Needs a stop"), worked out again with today's battery. A saved trip in the next day and a half shows on the dashboard with a one-tap charge limit, and joins Ready to leave? in its last 3 hours.
 - **Notifications work out of the box:** no Cloudflare setup any more. Turn them on in Settings › Notifications.
 
 ### Removed
 - The Siri & Shortcuts screen: setting up shortcuts took too many steps. Its `summary` address on the bridge is gone too.
 
 ### Changed
+- The test notification is titled "Test notification" (iPhone already shows the app's name).
 - The car's name and number plate at the top sit midway between the iPhone status bar and the page.
 
 ## [1.9.2] – 2026-12-11

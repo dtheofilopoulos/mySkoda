@@ -4,6 +4,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+## [1.9.2] – 2026-12-11
+
 ### Added
 - **New app icon:** an original compact electric SUV, seen from the front: a frosted glass body with a full-width light bar and a glowing charging-bolt emblem at its centre, and the battery cells, motor and seats glowing through it, over a light grid.
 - **Insights:** what your own data says about your car, worked out on your phone:
@@ -73,4 +75,5 @@ The first consolidated release of mySkoda: a web companion app for the Škoda El
 ### Privacy
 - The API key stays on your device; your password and S-PIN are never saved; the bridge keeps no personal data.
 
+[1.9.2]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v1.9.2
 [1.9.1]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v1.9.1

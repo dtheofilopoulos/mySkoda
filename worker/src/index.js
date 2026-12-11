@@ -11,7 +11,7 @@ import { pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendP
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "1.9.1";
+export const VERSION = "1.9.2";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";

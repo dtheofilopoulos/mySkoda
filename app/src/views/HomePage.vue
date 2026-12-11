@@ -1,7 +1,7 @@
 <template>
   <ion-page>
     <AppHeader />
-    <ion-content>
+    <ion-content :scroll-events="true">
       <Refresher />
       <div class="wrap" v-if="d">
         <InstallHint />

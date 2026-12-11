@@ -7,7 +7,7 @@
         </ion-buttons>
       </ion-toolbar>
     </ion-header>
-    <ion-content>
+    <ion-content :scroll-events="true">
       <form class="welcome" @submit.prevent="connect" autocomplete="on">
         <img class="logo" :src="'icon.svg'" alt="" />
         <h1>Connect your car</h1>

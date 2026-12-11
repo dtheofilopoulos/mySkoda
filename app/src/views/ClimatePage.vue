@@ -1,7 +1,7 @@
 <template>
   <ion-page>
     <AppHeader />
-    <ion-content>
+    <ion-content :scroll-events="true">
       <Refresher />
       <div class="wrap" v-if="S.data">
         <div v-if="!c" class="card empty"><ion-icon :icon="snowOutline" /><div>Climate data isn't available for this car.</div><div class="small">{{ S.data.errors?.climate }}</div></div>

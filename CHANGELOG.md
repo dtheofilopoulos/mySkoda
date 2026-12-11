@@ -2,6 +2,13 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.2] – 2026-12-11
+
+### Fixed
+- **Tab bar** was too tall: the iPhone's home-indicator space was counted twice. It's now Apple's own height (49 pt plus the home-indicator area).
+- **Header icons** are iOS size (24 pt) and line up with the edges of the cards below instead of sitting on the screen edge.
+- A thin line appears under the header once content scrolls beneath it, like iOS, so the header edge is crisp instead of blending into the content.
+
 ## [3.0.1] – 2026-12-11
 
 ### Fixed
@@ -468,6 +475,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[3.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.1...v3.0.0
 [2.7.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v2.7.0...v2.7.1

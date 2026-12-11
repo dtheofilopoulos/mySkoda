@@ -15,6 +15,11 @@ import "./theme.css";
 import { applyTheme, setRouter } from "./lib/store.js";
 
 applyTheme();
+// hairline under a page's header while its content is scrolled
+document.addEventListener("ionScroll", (e) => {
+  const h = e.target.closest?.(".ion-page")?.querySelector(":scope > ion-header");
+  h?.classList.toggle("scrolled", e.detail.scrollTop > 2);
+});
 // no zooming: Safari ignores user-scalable=no in the browser, so stop pinch and double-tap zoom here too
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

@@ -1,7 +1,7 @@
 <template>
   <ion-page>
     <AppHeader />
-    <ion-content>
+    <ion-content :scroll-events="true">
       <Refresher />
       <div class="wrap" v-if="S.data">
         <div v-if="!p || p.lat == null" class="card empty"><ion-icon :icon="locationOutline" />

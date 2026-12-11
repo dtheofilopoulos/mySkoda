@@ -51,12 +51,21 @@
   --ion-placeholder-color: var(--muted);
 }
 html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1; }
-ion-toolbar { --min-height: 56px; --padding-start: var(--s2); --padding-end: var(--s2); }
+ion-toolbar { --min-height: 52px; --padding-start: 6px; --padding-end: 6px; }
+/* header icons: iOS size, their edges line up with the cards below */
+ion-header ion-toolbar ion-button { --padding-start: 10px; --padding-end: 10px; height: 44px; }
+ion-header ion-toolbar ion-button ion-icon[slot="icon-only"] { font-size: 24px !important; }
+/* a hairline under the header once content scrolls beneath it, like iOS */
+ion-header { transition: box-shadow .2s; }
+ion-header.scrolled { box-shadow: 0 .5px 0 var(--line); }
 ion-title { font-weight: 650; letter-spacing: -.01em; }
 ion-content { --padding-bottom: var(--s6); }
-ion-tab-bar { --border: 0; border-top: 1px solid var(--line); height: calc(56px + var(--ion-safe-area-bottom, 0px)); }
+/* Apple's size: 49 pt plus the home-indicator area (Ionic adds that as padding) */
+ion-tab-bar { --border: 0; border-top: .5px solid var(--line); height: 49px; padding-top: 0; }
+ion-tab-button { --padding-top: 4px; --padding-bottom: 0; font-size: 10.5px; }
+ion-tab-button ion-label { margin-top: 2px; }
 ion-tab-button { font-weight: 550; --ripple-color: transparent; }
-ion-tab-button ion-icon { font-size: 24px; }
+ion-tab-button ion-icon { font-size: 25px; }
 ion-segment { --background: var(--surface2); border-radius: var(--r-sm); }
 ion-segment { width: 100%; }
 ion-segment-button { --indicator-color: var(--surface); --color: var(--muted); --color-checked: var(--text); --padding-start: 2px; --padding-end: 2px; font-weight: 600; font-size: 14px; min-height: 34px; min-width: 0; flex: 1 1 0; letter-spacing: 0; text-transform: none; }

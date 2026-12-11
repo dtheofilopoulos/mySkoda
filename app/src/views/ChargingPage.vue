@@ -7,7 +7,7 @@
         </ion-segment>
       </ion-toolbar>
     </AppHeader>
-    <ion-content>
+    <ion-content :scroll-events="true">
       <Refresher />
       <div class="wrap" v-if="S.data">
         <ChargeNow v-if="view === 'now'" />

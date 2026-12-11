@@ -1,7 +1,7 @@
 <template>
   <ion-page>
     <AppHeader />
-    <ion-content>
+    <ion-content :scroll-events="true">
       <Refresher @refresh="S.trips = null" />
       <div class="wrap">
         <div class="card">

@@ -992,13 +992,6 @@ export default {
       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") {
         const force = url.searchParams.get("refresh") === "1";
         result = pub ? await overviewPublic(pub, api, check(m[1]), force ? "force" : "normal") : await overview(needOld(), check(m[1]), force);
-      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/summary$/)) && req.method === "GET") {
-        // one short line for Siri, Shortcuts and Home Screen widgets; uses the same cache as the app
-        const d = pub ? await overviewPublic(pub, api, check(m[1]), "normal") : await overview(needOld(), check(m[1]), false);
-        const tz = /^[A-Za-z_]+(\/[A-Za-z_+-]+){0,2}$/.test(url.searchParams.get("tz") || "") ? url.searchParams.get("tz") : "UTC";
-        const s = summarize(d, tz);
-        if (url.searchParams.get("format") === "text") return new Response(s.text, { status: 200, headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-        result = s;
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/trips$/))) {
         const period = url.searchParams.get("period") === "month" ? "month" : "week";
         const offset = Math.max(0, Math.min(52, parseInt(url.searchParams.get("offset") || "0", 10) || 0));
@@ -1027,7 +1020,7 @@ export default {
   },
 };
 
-/** The car in one line: "Elroq · 67 % · 310 km · locked · charging 11 kW (full at 13:15)". */
+/** The car in one line, for notifications: "Elroq · 67 % · 310 km · locked · charging 11 kW (full at 13:15)". */
 export function summarize(d, tz = "UTC") {
   const c = d?.charging || {}, st = d?.status || {}, cl = d?.climate || {};
   const soc = c.socPct ?? d?.range?.primary?.socPct ?? null, km = d?.range?.totalKm ?? c.rangeKm ?? null;

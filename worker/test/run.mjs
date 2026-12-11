@@ -297,13 +297,11 @@ await t("public API: last requests of the hour are kept for commands", async () 
     assert.equal(state.pubCalls, n + 1, "the check after a command may use the reserve");
   } finally { delete globalThis.caches; state.pubCalls = 0; }
 });
-await t("summary for Siri and widgets", async () => {
-  const r = await worker.fetch(new Request(`https://b.example/api/vehicles/${VIN}/summary?format=text&tz=Europe/Athens`, { headers: { "X-Api-Key": "KEY1" } }), {});
-  const text = await r.text();
-  assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /text\/plain/);
-  assert.match(text, /\d+ %/); assert.match(text, /locked|unlocked/);
-  const j = await call("GET", `/api/vehicles/${VIN}/summary?tz=../../etc`, { key: "KEY1" });
-  assert.equal(typeof j.data.text, "string"); assert.ok("socPct" in j.data && "locked" in j.data);
+await t("one-line summary (notifications)", async () => {
+  const { summarize } = await import("../src/index.js");
+  const s = summarize({ vehicle: { name: "Elroq" }, charging: { socPct: 67, state: "CHARGING", powerKw: 11, fullAt: "2026-12-11T11:15:00Z" }, range: { totalKm: 310 }, status: { locked: true } }, "Europe/Athens");
+  assert.equal(s.text, "Elroq · 67 % · 310 km · locked · charging 11 kW (full at 13:15)");
+  assert.equal(s.locked, true); assert.equal(s.charging, true);
 });
 await t("notifications stay off without KV and a VAPID key", async () => {
   assert.deepEqual((await call("GET", "/api/notify")).data, { available: false });

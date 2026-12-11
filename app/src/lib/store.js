@@ -43,7 +43,7 @@ export async function toast(message, kind = "") {
 }
 
 /** The S-PIN, asked for each time and never kept. */
-export async function askPin(label) {
+async function askPin(label) {
   const a = await alertController.create({
     header: label, message: "Your 4-digit S-PIN. Never stored.", cssClass: "pin-alert",
     inputs: [{ name: "pin", type: "password", placeholder: "••••", attributes: { inputmode: "numeric", maxlength: 4, autocomplete: "off", pattern: "[0-9]*" } }],
@@ -118,7 +118,7 @@ export const newApi = () => new BridgeApi(bridgeUrl());
 // ------------------------------------------------------------------ sign-in state
 function clearCarCaches() { S.trips = null; S.week = null; S.history = null; S.plans = null; }
 /** The Škoda ID (extras) sign-in ended; with an API key the app carries on without the extras. */
-export function extrasOff(msg) {
+function extrasOff(msg) {
   if (!settings.refresh && !settings.access) return;
   settings.access = ""; settings.refresh = ""; save();
   clearCarCaches();
@@ -328,7 +328,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && ap
 const PUBLIC_CMDS = ["charge_current", "charge_mode", "charge_start", "charge_stop", "charge_limit", "reduced_current", "ac_start", "ac_stop",
   "aux_heating_start", "aux_heating_stop", "ventilation_start", "ventilation_stop", "charging_profile"];
 /** Commands that share a control: a switch is busy while either of its commands runs. */
-export const GROUPS = { lock: "lock", unlock: "lock", ac_start: "climate", ac_stop: "climate", charge_start: "charging", charge_stop: "charging",
+const GROUPS = { lock: "lock", unlock: "lock", ac_start: "climate", ac_stop: "climate", charge_start: "charging", charge_stop: "charging",
   window_heating_start: "window_heating", window_heating_stop: "window_heating", camping_start: "camping", camping_stop: "camping",
   ventilation_start: "ventilation", ventilation_stop: "ventilation", aux_heating_start: "aux", aux_heating_stop: "aux" };
 export const busy = (key) => S.pending[key];

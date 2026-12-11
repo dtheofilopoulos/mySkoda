@@ -20,7 +20,7 @@ export async function shareFile(name, text, type) {
 // ------------------------------------------------------------------ time-of-use tariff
 const hm = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 /** Share of a charge (start, minutes) that fell inside the cheaper hours. */
-export function cheapShare(startIso, mins) {
+function cheapShare(startIso, mins) {
   const a = hm(settings.nightStart), b = hm(settings.nightEnd);
   if (a == null || b == null || !mins) return 0;
   const start = new Date(startIso); let inside = 0;
@@ -91,7 +91,7 @@ export function planTrip({ km, roundTrip, reservePct = 15, departAt }) {
   return { dist, needKwh, needPct, target, enough, soc, kw, hours, startBy, cons, cap, tooFar: needPct > 100 };
 }
 /** The car's usual AC charging power from the app's own log (11 kW if unknown). */
-export function typicalAcKw() {
+function typicalAcKw() {
   const kws = chargeSessions().filter((s) => (s.type || "AC") !== "DC").flatMap((s) => s.samples.map((x) => x.kw)).filter((k) => k > 1 && k < 23);
   if (!kws.length) return 11;
   kws.sort((a, b) => a - b);
@@ -227,7 +227,7 @@ export function serviceIcs(days, km, partner) {
 // ------------------------------------------------------------------ trip logbook marks (business / private)
 const markKey = () => "myskoda.tripmarks." + settings.vin;
 export const marks = reactive({ v: safeJson(localStorage.getItem(markKey())) });
-export const tripId = (x) => `${x.date || ""}|${x.start || ""}|${x.km ?? ""}`;
+const tripId = (x) => `${x.date || ""}|${x.start || ""}|${x.km ?? ""}`;
 export function toggleMark(x) {
   const id = tripId(x), cur = marks.v[id] || "private";
   marks.v = { ...marks.v, [id]: cur === "private" ? "business" : "private" };

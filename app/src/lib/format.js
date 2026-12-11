@@ -2,7 +2,6 @@
 
 export const num = (v, d = 0) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d }));
 export const nice = (s) => (s == null ? "–" : String(s).replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()));
-export const cap1 = (s) => String(s || "").replace(/^\w/, (c) => c.toUpperCase());
 
 export function rel(iso) {
   if (!iso) return "";

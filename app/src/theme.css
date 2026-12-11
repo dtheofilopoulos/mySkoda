@@ -118,7 +118,6 @@ ion-alert.pin-alert input { text-align: center; letter-spacing: .5em; font-size:
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .center { text-align: center; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 .btnrow { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .btnrow > * { flex: 1 1 0; }
 .notice { margin: 0; padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: var(--warn-bg); color: var(--text); font-size: 14px; line-height: 1.45; }

@@ -5,7 +5,7 @@ import { sessionCost } from "./extra.js";
 
 // ------------------------------------------------------------------ data
 const monthStart = (o) => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - o); return d; };
-export const monthKey = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const monthKey = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
 /** Škoda's trips per month for the last 12 months, cached on the phone (past months don't change). */
 export async function loadTripMonths() {
@@ -16,7 +16,7 @@ export async function loadTripMonths() {
   try { localStorage.setItem(key, JSON.stringify(cache)); } catch {}
   return cache;
 }
-export async function loadHistory12() {
+async function loadHistory12() {
   if (S.history?.months >= 12) return S.history.data;
   const h = await api.history(settings.vin, 12);
   S.history = { key: `${settings.vin}|12`, months: 12, data: h };

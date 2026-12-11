@@ -119,7 +119,6 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 | GET | `/api/vehicles/{vin}/plans` | Charging locations (public), departure timers (extras) |
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics (extras) |
 | GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (extras) |
-| GET | `/api/vehicles/{vin}/summary[?format=text&tz=Europe/Athens]` | The car in one line, as text or JSON (uses the same cache) |
 | POST | `/api/vehicles/{vin}/actions/{action}` | See below |
 | GET | `/api/notify` | Whether this bridge offers notifications, and its public VAPID key |
 | POST | `/api/notify/subscribe` | `{subscription, vin, events, name}` with `X-Api-Key` |

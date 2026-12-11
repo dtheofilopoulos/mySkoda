@@ -5,7 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
-- **New app icon:** an original see-through front view of a modern electric SUV in glowing blue and green lines, with the battery and motor lit up in orange.
+- **New app icon:** an original see-through front view of a compact electric SUV in glowing blue and green lines, with the battery and motor lit up in orange, over a light grid.
 - **Support the developer** in About and the README: a Bitcoin address for donations, with buttons to copy it or open it in a wallet, and a QR code in the README.
 
 ### Changed

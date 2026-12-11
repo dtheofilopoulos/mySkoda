@@ -27,7 +27,7 @@
       <a class="chip off" href="https://ionicframework.com" target="_blank" rel="noopener">Ionic</a>
       <span class="chip off">Google Maps</span><span class="chip off">Geist font</span>
     </div>
-    <div class="btnrow">
+    <div class="btnrow links">
       <ion-button class="btn soft" :href="REPO" target="_blank">GitHub</ion-button>
       <ion-button class="btn soft" :href="REPO + '/blob/main/CHANGELOG.md'" target="_blank">What's new</ion-button>
       <ion-button class="btn soft" :href="REPO + '/issues/new'" target="_blank">Report issue</ion-button>
@@ -42,3 +42,6 @@ import { S, settings, VERSION, REPO, keyHint, carName, checkForUpdate, applyUpda
 const updating = ref(false);
 onMounted(() => checkForUpdate(true));
 </script>
+<style scoped>
+.links ion-button { font-size: 14px; min-height: 38px; height: 38px; --padding-start: 6px; --padding-end: 6px; }
+</style>

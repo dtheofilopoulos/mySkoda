@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+- About: the GitHub, What's new and Report issue buttons are smaller, and each fits on one line.
+
 ## [1.9.1] – 2026-12-11
 
 The first consolidated release of mySkoda: a web companion app for the Škoda Elroq and other connected Škodas, with its own small bridge.

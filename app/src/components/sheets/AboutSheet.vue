@@ -20,6 +20,17 @@
       <span class="chip off">{{ S.data?.quota?.limit ? S.data.quota.limit + " requests per hour" : "Limited requests per hour" }}</span><span class="chip off">Recent data reused</span></div>
     <div class="h">Your data</div>
     <div class="chips"><span class="chip">Key stays on this device</span><span class="chip">Password never saved</span><span class="chip">S-PIN never saved</span><span class="chip">No personal data kept</span></div>
+    <div class="h">Support mySkoda</div>
+    <ion-list class="inset" lines="full">
+      <ion-item>
+        <ion-icon slot="start" :icon="logoBitcoin" />
+        <ion-label class="ion-text-wrap">Bitcoin<span class="sub btc">{{ BTC }}</span></ion-label>
+      </ion-item>
+      <div class="btc-actions">
+        <ion-button class="btn soft" @click="copyBtc"><ion-icon slot="start" :icon="copied ? checkmark : copyOutline" />{{ copied ? "Copied" : "Copy address" }}</ion-button>
+        <ion-button class="btn soft" :href="'bitcoin:' + BTC">Open in wallet</ion-button>
+      </div>
+    </ion-list>
     <div class="h">Credits</div>
     <div class="chips">
       <a class="chip off" href="https://public.api.connect.skoda-auto.cz/docs" target="_blank" rel="noopener">MyŠkoda Public API</a>
@@ -37,11 +48,23 @@
 </template>
 <script setup>
 import { ref, onMounted } from "vue";
-import { IonList, IonItem, IonLabel, IonButton } from "@ionic/vue";
-import { S, settings, VERSION, REPO, keyHint, carName, checkForUpdate, applyUpdate } from "../../lib/store.js";
+import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
+import { logoBitcoin, copyOutline, checkmark } from "ionicons/icons";
+import { S, settings, VERSION, REPO, keyHint, carName, checkForUpdate, applyUpdate, toast } from "../../lib/store.js";
 const updating = ref(false);
+// donations, thank you
+const BTC = "bc1qykrusqhkp6dhryfcvj2xvygavrala2yufl9a2n";
+const copied = ref(false);
+async function copyBtc() {
+  try { await navigator.clipboard.writeText(BTC); copied.value = true; setTimeout(() => (copied.value = false), 2500); }
+  catch { toast("Couldn't copy. Press and hold the address to copy it.", "bad"); }
+}
 onMounted(() => checkForUpdate(true));
 </script>
 <style scoped>
+.btc { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.btc-actions { display: flex; gap: var(--s2); padding: var(--s3) var(--s4) var(--s4); background: var(--surface); }
+.btc-actions ion-button { flex: 1; font-size: 14px; min-height: 38px; height: 38px; }
+.btc-actions ion-icon { font-size: 17px; margin-inline-end: 6px; }
 .links ion-button { font-size: 14px; min-height: 38px; height: 38px; --padding-start: 6px; --padding-end: 6px; }
 </style>

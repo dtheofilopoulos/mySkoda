@@ -20,18 +20,15 @@
 
     <div class="h">Škoda's official API</div>
     <ion-list class="inset" lines="full">
+      <!-- a saved key shows as dots plus its last four characters; typing replaces it -->
       <ion-item>
-        <ion-icon slot="start" :icon="keyOutline" />
-        <ion-label>{{ settings.apiKey ? `API key ${keyHint(settings.apiKey)}` : "No API key yet" }}</ion-label>
-        <ion-button slot="end" class="soft" size="small" @click="keyBox = !keyBox">{{ settings.apiKey ? (keyBox ? "Cancel" : "Change") : "Add" }}</ion-button>
+        <ion-input v-model="f.key" label="API key" label-placement="stacked" :placeholder="settings.apiKey ? keyHint(settings.apiKey) : 'Paste the key from the MyŠkoda app'"
+          autocomplete="off" autocapitalize="off" spellcheck="false" />
       </ion-item>
+      <ion-item v-if="S.vehicles.length <= 1"><ion-input v-model="f.vinTxt" label="VIN" label-placement="stacked" :maxlength="17" autocapitalize="characters" spellcheck="false" /></ion-item>
       <ion-item v-if="chips.length" lines="full"><div class="chips pad">
         <span v-for="c in chips" :key="c.t" class="chip" :class="c.k">{{ c.t }}</span></div></ion-item>
-      <template v-if="keyBox">
-        <ion-item><ion-input v-model="f.key" label="New API key" label-placement="stacked" placeholder="Paste the key from the MyŠkoda app" autocomplete="off" autocapitalize="off" spellcheck="false" /></ion-item>
-        <ion-item v-if="S.vehicles.length <= 1"><ion-input v-model="f.vinTxt" label="VIN" label-placement="stacked" :maxlength="17" autocapitalize="characters" spellcheck="false" /></ion-item>
-        <ion-item button detail href="https://go.skoda.eu/api-keys" target="_blank"><ion-label color="primary">Create a key in the MyŠkoda app</ion-label></ion-item>
-      </template>
+      <ion-item button detail href="https://go.skoda.eu/api-keys" target="_blank"><ion-icon slot="start" :icon="keyOutline" /><ion-label color="primary">Create a key in the MyŠkoda app</ion-label></ion-item>
     </ion-list>
 
     <div class="h">Charging</div>
@@ -72,7 +69,7 @@ import { day } from "../../lib/format.js";
 
 const f = reactive({ name: settings.carName, plate: settings.plate, vin: settings.vin, vinTxt: settings.vin, key: "", priceAc: settings.priceAc, priceDc: settings.priceDc,
   batt: settings.batteryKwh, email: settings.email, pw: "" });
-const keyBox = ref(!settings.apiKey), extrasForm = ref(false), signing = ref(false);
+const extrasForm = ref(false), signing = ref(false);
 const extrasOn = computed(() => !!settings.refresh);
 const battPh = computed(() => { const b = batteryKwh(); return b?.est ? `${b.kwh} (estimate for your model)` : "77"; });
 const chips = computed(() => {
@@ -83,7 +80,6 @@ const chips = computed(() => {
     out.push({ t: `${q.remaining}/${q.limit ?? "?"} requests left`, k: q.remaining <= 5 ? "warn" : "off" });
     if (q.minutes) out.push({ t: `Resets in ${q.minutes} min`, k: "off" });
   }
-  if (settings.vin) out.push({ t: settings.vin, k: "off" });
   return out;
 });
 // "0,52" and "0.52" both work, whatever keyboard the phone shows

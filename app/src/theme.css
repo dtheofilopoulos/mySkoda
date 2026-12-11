@@ -86,7 +86,10 @@ ion-item .val { color: var(--muted); font-size: 15px; text-align: right; max-wid
 ion-item ion-label { min-width: 64px; }
 ion-note { color: var(--muted); }
 ion-button { --border-radius: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; margin: 0; }
-ion-button.btn { --padding-start: var(--s4); --padding-end: var(--s4); min-height: 44px; }
+ion-button.btn { --padding-start: var(--s4); --padding-end: var(--s4); min-height: 46px; height: 46px; font-size: 16px; }
+ion-button.btn ion-icon[slot="start"] { font-size: 19px; margin-inline-end: 8px; }
+ion-button.btn[size="small"] { min-height: 38px; height: 38px; font-size: 14px; --padding-start: 10px; --padding-end: 10px; }
+ion-button.btn[size="small"] ion-icon[slot="start"] { font-size: 17px; margin-inline-end: 6px; }
 ion-button.soft { --background: var(--surface2); --color: var(--text); --background-activated: var(--line); --box-shadow: none; }
 ion-button.soft-danger { --background: var(--bad-bg); --color: var(--bad); --box-shadow: none; }
 ion-input, ion-select { --highlight-color-focused: var(--accent); font-size: 16px; }
@@ -245,7 +248,7 @@ button.chip { cursor: pointer; }
 .slot input[type="time"] { flex: 1; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; padding: 0 var(--s2); }
 .sheet { padding: var(--s2) var(--s4) calc(var(--s8) + var(--ion-safe-area-bottom, 0px)); display: grid; gap: var(--s4); max-width: 640px; margin: 0 auto; }
 .sheet .h { margin-bottom: calc(-1 * var(--s2)); }
-.field-label { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 var(--s1) calc(-1 * var(--s2)); }
+.field-label { font-size: 13px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 var(--s1) calc(-1 * var(--s2)); }
 .time-input { width: 100%; height: 48px; border-radius: 12px; border: 0; background: var(--surface); color: var(--text); font: inherit; font-size: 20px; font-weight: 650; padding: 0 var(--s4); box-shadow: var(--shadow); }
 .update-card { margin: var(--s3) var(--s4); padding: var(--s3); border-radius: var(--r-sm); background: var(--acc-bg); display: grid; gap: var(--s2); }
 .update-card ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }

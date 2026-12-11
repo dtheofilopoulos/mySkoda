@@ -4,7 +4,7 @@
     <ion-segment :value="String(target)" @ionChange="(e) => (target = Number(e.detail.value))">
       <ion-segment-button v-for="v in [50, 60, 70, 80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
     </ion-segment>
-    <div class="field-label">Charge right away (ignoring the hours below) up to</div>
+    <div class="field-label">Charge right away up to</div>
     <ion-segment :value="String(min)" @ionChange="(e) => (min = Number(e.detail.value))">
       <ion-segment-button v-for="v in [0, 10, 20, 30, 40, 50]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
     </ion-segment>

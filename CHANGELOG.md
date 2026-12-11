@@ -9,6 +9,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Support the developer** in About and the README: a Bitcoin address for donations, with buttons to copy it or open it in a wallet, and a QR code in the README.
 
 ### Changed
+- **Visual consistency:** all full-size buttons are the same height and text size, compact buttons share one smaller size, and the editing sheets use the same section labels as the rest of the app.
+- **Settings › API key:** a saved key shows as dots plus its last four characters; typing a new one replaces it (no Change button).
 - About: the GitHub, What's new and Report issue buttons are smaller, and each fits on one line.
 
 ## [1.9.1] – 2026-12-11

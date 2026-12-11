@@ -4,6 +4,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+### Changed
+- The car's name and number plate at the top sit midway between the iPhone status bar and the page.
+
 ## [1.9.2] – 2026-12-11
 
 ### Added

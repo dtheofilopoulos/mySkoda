@@ -60,7 +60,8 @@ ion-header { transition: box-shadow .2s; }
 ion-header.scrolled { box-shadow: 0 .5px 0 var(--line); }
 /* iOS softens a strip just below the status bar; keep the header's contents out of it.
    Only on phones with a notch or Dynamic Island (safe area > 0), so landscape and desktop are unchanged. */
-ion-header ion-toolbar:first-of-type { padding-top: calc(var(--ion-safe-area-top, 0px) + min(var(--ion-safe-area-top, 0px), 14px)) !important; }
+/* the title row sits midway between the status bar and the page: a little below the notch area, with the same space underneath (no change without a notch) */
+ion-header ion-toolbar:first-of-type { padding-top: calc(var(--ion-safe-area-top, 0px) + min(var(--ion-safe-area-top, 0px), 10px)) !important; padding-bottom: min(var(--ion-safe-area-top, 0px), 9px) !important; }
 ion-title { font-weight: 650; letter-spacing: -.01em; }
 ion-content { --padding-bottom: var(--s6); }
 /* Apple's size: 49 pt plus the home-indicator area (Ionic adds that as padding) */

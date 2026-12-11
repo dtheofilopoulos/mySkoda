@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- On iPhone the header sat in the strip just below the status bar, which iOS softens, so the car's name and buttons looked blurred. The header's contents now sit lower, clear of it.
+
 ## [3.0.6] – 2026-12-11
 
 Fixes and polish after the 3.0 launch (3.0.1 to 3.0.6 combined).

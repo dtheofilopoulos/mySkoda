@@ -4,17 +4,41 @@
     <ion-content :scroll-events="true">
       <Refresher @refresh="S.trips = null" />
       <div class="wrap">
-        <div class="h">Planned</div>
-        <ion-list v-if="planned.upcoming.length || planned.favourites.length" class="inset" lines="full">
-          <ion-item v-for="p in [...planned.upcoming, ...planned.favourites]" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
-            <ion-icon slot="start" :icon="p.when ? calendarOutline : bookmarkOutline" :color="p.when ? 'primary' : undefined" />
-            <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ [p.when ? whenText(p.when) : null, `${num(p.km * (p.round ? 2 : 1))} km${p.round ? " return" : ""}`].filter(Boolean).join(" · ") }}</span></ion-label>
-            <span slot="end" class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
-          </ion-item>
-        </ion-list>
-        <ion-button class="btn soft" expand="block" @click="openModal('plan')"><ion-icon slot="start" :icon="addOutline" />Plan a trip</ion-button>
+        <ion-segment :value="tab" @ionChange="(e) => (tab = e.detail.value)">
+          <ion-segment-button value="planned"><ion-label>Planned</ion-label></ion-segment-button>
+          <ion-segment-button value="driven"><ion-label>Driven</ion-label></ion-segment-button>
+        </ion-segment>
 
-        <div class="h">Driven</div>
+        <template v-if="tab === 'planned'">
+          <button class="card where" @click="openModal('plan')">
+            <span class="w-ic"><ion-icon :icon="navigateOutline" /></span>
+            <span class="grow"><b>Where to?</b><span class="muted small">How much charge you need, where to stop, when to plug in</span></span>
+            <ion-icon :icon="chevronForward" class="muted" />
+          </button>
+          <template v-if="planned.upcoming.length">
+            <div class="h">Coming up</div>
+            <ion-list class="inset" lines="full">
+              <ion-item v-for="p in planned.upcoming" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
+                <ion-icon slot="start" :icon="calendarOutline" color="primary" />
+                <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ whenText(p.when) }} · {{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}{{ p.auto ? " · charges automatically" : "" }}</span></ion-label>
+                <span slot="end" class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+              </ion-item>
+            </ion-list>
+          </template>
+          <template v-if="planned.favourites.length">
+            <div class="h">Favourites</div>
+            <ion-list class="inset" lines="full">
+              <ion-item v-for="p in planned.favourites" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
+                <ion-icon slot="start" :icon="bookmarkOutline" />
+                <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}</span></ion-label>
+                <span slot="end" class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+              </ion-item>
+            </ion-list>
+          </template>
+          <p v-if="!planned.upcoming.length && !planned.favourites.length" class="muted small center" style="margin:0">Plan a trip and save it, with a date or as a favourite. It shows here with whether the car is ready.</p>
+        </template>
+
+        <template v-else>
         <div class="card">
           <div class="pager">
             <ion-button fill="clear" @click="move(1)" aria-label="Earlier"><ion-icon slot="icon-only" :icon="chevronBack" /></ion-button>
@@ -65,6 +89,7 @@
             <ion-button class="btn soft" @click="printLog"><ion-icon slot="start" :icon="printOutline" />Print or PDF</ion-button>
           </div>
         </template>
+        </template>
       </div>
     </ion-content>
   </ion-page>
@@ -72,12 +97,12 @@
 <script setup>
 import { computed, ref, onMounted } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, addOutline } from "ionicons/icons";
+import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, addOutline, navigateOutline } from "ionicons/icons";
 import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
-import { markOf, toggleMark, shareFile } from "../lib/extra.js";
+import { markOf, toggleMark, shareFile, sessionCost } from "../lib/extra.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, api, settings, weekDistance, carName, carPlate, openModal } from "../lib/store.js";
+import { S, api, settings, weekDistance, carName, carPlate, openModal, money, price } from "../lib/store.js";
 import { num, minutes, weekKm, parseWhen } from "../lib/format.js";
 const period = ref("week"), offset = ref(0), loading = ref(false), err = ref("");
 async function load() {
@@ -93,6 +118,7 @@ onMounted(load);
 const t = computed(() => S.trips?.data);
 // saved trips, rechecked whenever the car's data or the sheet changes
 const planned = computed(() => (S.rev, S.modal, savedTrips()));
+const tab = ref("planned");
 const maxD = computed(() => Math.max(1, ...(t.value?.days || []).map((d) => d.km || 0)));
 const dist = computed(() => (offset.value === 0 && period.value === "week" ? weekDistance(t.value) : { km: weekKm(t.value) || (t.value?.totalMinutes ? null : 0) }));
 const tripCount = computed(() => (t.value?.days || []).reduce((a, d) => a + (d.trips || 0), 0));
@@ -104,10 +130,10 @@ const tripRoute = (x) => (x.from && x.to ? `${x.from} → ${x.to}` : x.to ? `To 
 const totalListKm = computed(() => (t.value?.tripList || []).reduce((a, x) => a + (x.km || 0), 0));
 const bizKm = computed(() => (t.value?.tripList || []).filter((x) => markOf(x) === "business").reduce((a, x) => a + (x.km || 0), 0));
 const rows = () => (t.value?.tripList || []).map((x) => { const w = parseWhen(x.start, x.date);
-  return [w ? w.d.toISOString().slice(0, 10) : x.date || "", w?.hasTime ? w.d.toTimeString().slice(0, 5) : "", x.from || "", x.to || "", x.km ?? "", x.minutes ?? "", x.electric ?? "", markOf(x)]; });
+  return [w ? w.d.toISOString().slice(0, 10) : x.date || "", w?.hasTime ? w.d.toTimeString().slice(0, 5) : "", x.from || "", x.to || "", x.km ?? "", x.minutes ?? "", x.electric ?? "", markOf(x), tripCost(x) != null ? tripCost(x).toFixed(2) : ""]; });
 const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 function exportCsv() {
-  const head = ["date", "time", "from", "to", "km", "minutes", "kwh_per_100km", "purpose"];
+  const head = ["date", "time", "from", "to", "km", "minutes", "kwh_per_100km", "purpose", "cost"];
   shareFile(`trip-logbook-${rangeTxt.value.replace(/[^\w]+/g, "-")}.csv`, [head, ...rows()].map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
 }
 function printLog() {
@@ -115,11 +141,22 @@ function printLog() {
   const body = rows().map((r) => `<tr>${r.map((c, i) => `<td${i === 4 ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("");
   const html = `<!DOCTYPE html><meta charset="utf-8"><title>Trip logbook</title><style>body{font:13px -apple-system,system-ui,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{color:#555;margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#666}td.n{text-align:right}tfoot td{font-weight:700}</style>
 <h1>Trip logbook · ${esc(carName())}${carPlate() ? " · " + esc(carPlate()) : ""}</h1><p>${esc(rangeTxt.value)} · business ${Math.round(bizKm.value)} km · private ${Math.round(totalListKm.value - bizKm.value)} km</p>
-<table><thead><tr><th>Date</th><th>Time</th><th>From</th><th>To</th><th>km</th><th>Min</th><th>kWh/100</th><th>Purpose</th></tr></thead><tbody>${body}</tbody>
-<tfoot><tr><td colspan="4">Total</td><td class="n">${Math.round(totalListKm.value)}</td><td colspan="3"></td></tr></tfoot></table><script>onload=()=>print()<\/script>`;
+<table><thead><tr><th>Date</th><th>Time</th><th>From</th><th>To</th><th>km</th><th>Min</th><th>kWh/100</th><th>Purpose</th><th>Cost</th></tr></thead><tbody>${body}</tbody>
+<tfoot><tr><td colspan="4">Total</td><td class="n">${Math.round(totalListKm.value)}</td><td colspan="4"></td></tr></tfoot></table><script>onload=()=>print()<\/script>`;
   const w = window.open("", "_blank");
   if (w) { w.document.write(html); w.document.close(); } else shareFile("trip-logbook.html", html, "text/html");
 }
 const tripExtra = (x) => [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
-  x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null].filter(Boolean).join(" · ");
+  x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null, tripCost(x) != null ? `≈${money(tripCost(x))}` : null].filter(Boolean).join(" · ");
+// a trip's energy cost: its kWh at your average price per kWh (from your charging, else your AC price)
+const kwhPrice = computed(() => { const h = S.history?.data?.sessions || []; const k = h.reduce((a, x) => a + (x.kwh || 0), 0), cs = h.map(sessionCost).filter((c) => c != null);
+  return cs.length && k ? cs.reduce((a, c) => a + c, 0) / k : price("AC"); });
+const tripCost = (x) => (x.km && x.electric > 3 && kwhPrice.value ? (x.km * x.electric * kwhPrice.value) / 100 : null);
 </script>
+
+<style scoped>
+.where { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; padding: var(--s4); }
+.where .w-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--grad); color: #fff; font-size: 22px; flex: none; }
+.where .grow { flex: 1; display: grid; gap: 2px; }
+.where b { font-size: 18px; }
+</style>

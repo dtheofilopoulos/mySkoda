@@ -19,6 +19,11 @@
           <div class="stat"><b>{{ num(cur.kwh) }}<small>kWh</small></b><span>charged</span></div>
           <div class="stat"><b>{{ cur.cost == null ? "–" : money(cur.cost) }}</b><span>energy cost</span></div>
         </div>
+        <div v-if="budget && cur.cost != null" class="card budget">
+          <div class="row"><b>{{ money(cur.cost) }}</b><span class="muted">of your {{ money(budget) }} budget</span><span class="chip" :class="cur.cost > budget ? 'bad' : cur.cost > budget * 0.8 ? 'warn' : ''">{{ num((100 * cur.cost) / budget) }} %</span></div>
+          <div class="track"><i :style="{ width: Math.min(100, (100 * cur.cost) / budget) + '%' }" :class="{ over: cur.cost > budget }"></i></div>
+          <p v-if="off === 0 && pace" class="muted small" style="margin:0">At this pace, about {{ money(pace) }} by the end of the month.</p>
+        </div>
         <ion-list class="inset" lines="full">
           <ion-item v-if="cur.cons"><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Consumption</ion-label><span slot="end" class="val">{{ num(cur.cons, 1) }} kWh/100 km</span></ion-item>
           <ion-item v-if="cur.per100 != null"><ion-icon slot="start" :icon="cashOutline" /><ion-label>Cost per 100 km</ion-label><span slot="end" class="val">{{ money(cur.per100) }}</span></ion-item>
@@ -133,6 +138,8 @@ function monthData(o) {
 }
 const keyOfDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 const cur = computed(() => (loading.value ? null : monthData(off.value)));
+const budget = computed(() => dec(settings.monthBudget) || null);
+const pace = computed(() => { if (!cur.value?.cost) return null; const d = new Date(), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return (cur.value.cost / d.getDate()) * days; });
 const months = computed(() => [...Array(12).keys()].reverse().map(monthData));
 const maxKm = computed(() => Math.max(1, ...months.value.map((m) => m.km || 0)));
 const maxCons = computed(() => Math.max(1, ...months.value.map((m) => m.cons || 0)));
@@ -155,4 +162,10 @@ const year = computed(() => {
 .val.ok { color: var(--ok); font-weight: 600; }
 .bars .b i.top { background: linear-gradient(135deg, var(--ok), #3fd0ff); }
 .bars .b i.eff { background: linear-gradient(180deg, var(--warn), var(--accent)); }
+.budget { display: grid; gap: var(--s2); }
+.budget .row { display: flex; align-items: center; gap: var(--s2); }
+.budget .row .chip { margin-left: auto; }
+.track { height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--grad); border-radius: 5px; }
+.track i.over { background: var(--bad); }
 </style>

@@ -21,7 +21,7 @@ export function getTrip(id) { load(); return saved.list.find((t) => t.id === id)
 export function saveTrip(t) {
   load();
   const trip = { id: t.id || Math.random().toString(36).slice(2, 10), name: String(t.name || "Trip").trim().slice(0, 60), place: t.place || null,
-    lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, round: !!t.round, when: t.when || null, at: Date.now() };
+    lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, round: !!t.round, when: t.when || null, auto: !!t.auto, back: t.back ?? null, at: Date.now() };
   const i = saved.list.findIndex((x) => x.id === trip.id);
   if (i >= 0) saved.list.splice(i, 1, trip); else saved.list.push(trip);
   store(); return trip;
@@ -52,3 +52,19 @@ export const whenText = (iso) => {
   if (same(d, tom)) return `Tomorrow ${time}`;
   return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + time;
 };
+
+/** Saved trips set to "charge for it automatically": the limit goes up the evening before and back 3 hours after leaving. */
+export function tripRules() {
+  load();
+  const out = [], now = Date.now();
+  for (const t of saved.list) {
+    if (!t.auto || !t.when) continue;
+    const leave = Date.parse(t.when); if (leave < now) continue;
+    const p = planFor(t); if (!p || p.tooFar && p.target < 100) continue;
+    const eve = new Date(leave - 864e5); eve.setHours(20, 0, 0, 0);
+    const up = Math.max(eve.getTime(), now + 2 * 60e3);
+    if (up < leave) out.push({ id: `trip-${t.id}`, at: new Date(up).toISOString(), limit: Math.min(100, p.target), label: `For ${t.name}` });
+    if (t.back) out.push({ id: `trip-${t.id}-back`, at: new Date(leave + 3 * 36e5).toISOString(), limit: t.back, label: `Back to ${t.back} % after ${t.name}` });
+  }
+  return out;
+}

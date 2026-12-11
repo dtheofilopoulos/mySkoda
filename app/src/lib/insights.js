@@ -1,6 +1,6 @@
 // Insights: everything here is worked out on the phone from data the app already has
 // (Škoda's trips and charging history, the app's own logs) plus past weather from Open-Meteo.
-import { S, settings, api, safeJson, dec, chargeSessions, batteryKwh, parkSamples, X } from "./store.js";
+import { S, settings, api, safeJson, dec, chargeSessions, batteryKwh, parkSamples, X, price } from "./store.js";
 import { sessionCost } from "./extra.js";
 
 // ------------------------------------------------------------------ data
@@ -231,8 +231,107 @@ export function compute({ months, history, temps = {}, now = new Date() }) {
       phones: kwh ? kwh / 0.015 : null, kettles: kwh ? kwh / 0.1 : null };
   }
 
+  // --- money per charger type (AC is mostly home or destination, DC is fast charging)
+  if (hist.length >= 2) {
+    const by = (t) => { const xs = hist.filter((x) => (x.type || "AC") === t); const k = xs.reduce((a, x) => a + (x.kwh || 0), 0);
+      const cs = xs.map(sessionCost).filter((c) => c != null); const eur = cs.length ? cs.reduce((a, c) => a + c, 0) : null; return { n: xs.length, kwh: k, eur, perKwh: eur != null && k ? eur / k : null }; };
+    out.byType = { ac: by("AC"), dc: by("DC") };
+  }
+
+  // --- charging speed by battery %: the app's own samples while charging, plus Škoda's sessions (average power at the middle %)
+  const pts2 = [];
+  for (const s of chargeSessions()) for (const x of s.samples || []) if (x.kw > 0.5 && x.soc != null) pts2.push({ soc: x.soc, kw: x.kw, dc: (s.type || "AC") === "DC" || x.kw > 23 });
+  for (const h of hist) if (h.socStart != null && h.socEnd > h.socStart && h.kwh > 0 && (h.activeMinutes || h.minutes) > 4)
+    pts2.push({ soc: (h.socStart + h.socEnd) / 2, kw: h.kwh / ((h.activeMinutes || h.minutes) / 60), dc: h.type === "DC" });
+  const band = (rows) => [0, 20, 40, 60, 80].map((lo) => { const k = rows.filter((p) => p.soc >= lo && p.soc < lo + 20).map((p) => p.kw); return { lo, kw: median(k), n: k.length }; });
+  const dcPts = pts2.filter((p) => p.dc), acPts = pts2.filter((p) => !p.dc);
+  if (dcPts.length >= 3 || acPts.length >= 3) {
+    const dcb = band(dcPts), peak = Math.max(0, ...dcb.map((b) => b.kw || 0));
+    const slow = dcb.find((b) => b.lo >= 40 && b.kw && peak && b.kw < peak * 0.6);
+    out.speed2 = { dc: dcb, ac: band(acPts), peak, slowFrom: slow ? slow.lo : null, slowKw: slow?.kw ?? null, n: pts2.length };
+  }
+
+  // --- charging losses: energy into the battery against what Škoda counted (only when it looks like grid-side kWh)
+  if (cap) {
+    const eff = (t) => median(hist.filter((h) => h.type === t && h.socStart != null && h.socEnd - h.socStart >= 25 && h.kwh >= 10).map((h) => ((h.socEnd - h.socStart) * cap) / 100 / h.kwh));
+    const a = eff("AC"), d = eff("DC");
+    if ((a && a > 0.7 && a < 0.985) || (d && d > 0.7 && d < 0.985)) out.losses = { ac: a && a < 0.985 ? a : null, dc: d && d < 0.985 ? d : null };
+  }
+
+  // --- the official (WLTP) range against yours
+  const official = dec(settings.officialKm) || officialGuess();
+  if (official && out.range) out.official = { km: official, pct: (100 * out.range.typical) / official, guess: !dec(settings.officialKm) };
+
+  // --- best run on each regular route
+  for (const r of out.routes || []) {
+    const runs = trips.filter((t) => t.from && t.to && [t.from, t.to].sort().join("\u0000") === [r.a, r.b].sort().join("\u0000") && t.electric > 5);
+    const best = runs.sort((x, y) => x.electric - y.electric)[0];
+    if (best && runs.length >= 3) r.best = best;
+  }
+
+  // --- rush hour: average speed by time of day, and the minutes it costs a week
+  const sp2 = trips.filter((t) => t.start && t.speed > 0 && t.km > 2);
+  if (sp2.length >= 12) {
+    const rushH = (h) => (h >= 7 && h < 10) || (h >= 16 && h < 20);
+    const rush = sp2.filter((t) => rushH(new Date(t.start).getHours())), calm = sp2.filter((t) => !rushH(new Date(t.start).getHours()));
+    const kmSpeed = (xs) => { const km = xs.reduce((a, t) => a + t.km, 0), h = xs.reduce((a, t) => a + t.km / t.speed, 0); return h ? km / h : null; };
+    const vr = kmSpeed(rush), vc = kmSpeed(calm);
+    if (vr && vc && rush.length >= 5 && calm.length >= 5 && vc > vr) {
+      const weeks = Math.max(1, (Date.parse(sp2[sp2.length - 1].start) - Date.parse(sp2[0].start)) / (7 * 864e5));
+      const lost = rush.reduce((a, t) => a + (t.km / vr - t.km / vc) * 60, 0) / weeks;
+      out.rush = { vr, vc, lostPerWeek: lost, share: (100 * rush.length) / sp2.length };
+    }
+  }
+
+  // --- personal records
+  if (days.length) {
+    const bestDay = days.reduce((a, d) => ((d.km || 0) > (a?.km || 0) ? d : a), null);
+    const mostTrips = days.reduce((a, d) => ((d.trips || 0) > (a?.trips || 0) ? d : a), null);
+    const longestDay = days.filter((d) => d.minutes).reduce((a, d) => (d.minutes > (a?.minutes || 0) ? d : a), null);
+    const months = Object.entries(months_(days)).filter(([, m]) => m.km >= 100 && m.cons).sort((a, b) => a[1].cons - b[1].cons);
+    out.records = { bestDay, mostTrips: mostTrips?.trips >= 3 ? mostTrips : null, longestDay, bestMonth: months[0] ? { key: months[0][0], ...months[0][1] } : null };
+  }
+
+  // --- what standing still costs, and next month's forecast
+  const kwhPrice = (() => { const k = hist.reduce((a, x) => a + (x.kwh || 0), 0), cs = hist.map(sessionCost).filter((c) => c != null); return cs.length && k ? cs.reduce((a, c) => a + c, 0) / k : price("AC"); })();
+  if (out.drain && cap && kwhPrice) out.drain.eurMonth = (out.drain.perDay / 100) * cap * 30 * kwhPrice;
+  if (days.length >= 30 && cons) {
+    const recent = days.filter((d) => Date.parse(d.date) > Date.now() - 91 * 864e5);
+    const kmMonth = recent.reduce((a, d) => a + (d.km || 0), 0) / 3;
+    const nm = new Date(now.getFullYear(), now.getMonth() + 1, 1), key = `${nm.getFullYear() - 1}-${String(nm.getMonth() + 1).padStart(2, "0")}`;
+    const lastYear = Object.entries(temps).filter(([d]) => d.startsWith(key)).map(([, v]) => v);
+    const tAvg = lastYear.length >= 10 ? lastYear.reduce((a, v) => a + v, 0) / lastYear.length : null;
+    const c2 = tAvg != null && out.temp ? consAt(tAvg) : cons;
+    const kwh = (kmMonth * c2) / 100;
+    out.forecast = { month: nm.toLocaleDateString(undefined, { month: "long" }), km: kmMonth, cons: c2, kwh, eur: kwhPrice ? kwh * kwhPrice : null, temp: tAvg };
+  }
+
+  // --- since new (odometer)
+  const odoAll = S.data?.odometer?.km ?? null;
+  if (odoAll && cons) {
+    const kwh = (odoAll * cons) / 100, eur = kwhPrice ? kwh * kwhPrice : null;
+    const pp2 = dec(settings.petrolPrice), pl2 = dec(settings.petrolL100);
+    out.lifetime = { km: odoAll, kwh, eur, petrol: pp2 > 0 && pl2 > 0 ? (odoAll * pl2 * pp2) / 100 : null, co2: pl2 > 0 ? Math.max(0, (odoAll * pl2 * 2.31) / 100 - kwh * 0.3) : null };
+  }
+  out.kwhPrice = kwhPrice;
+
   out.badges = badges(out, trips, days, temps);
   return out;
+}
+
+function months_(days) {
+  const m = {};
+  for (const d of days) { const k = d.date.slice(0, 7), x = (m[k] ||= { km: 0, e: 0 }); x.km += d.km || 0; if (d.electric > 3) x.e += d.electric * (d.km || 0); }
+  for (const x of Object.values(m)) x.cons = x.km && x.e ? x.e / x.km : null;
+  return m;
+}
+/** Škoda's official WLTP range for the model, when the name says which (technical data, June 2025). */
+export function officialGuess() {
+  const v = S.data?.vehicle || {}, t = `${v.title || ""} ${v.model || ""} ${v.name || ""}`;
+  if (/\bRS\b/.test(t)) return 549;
+  if (/\b85x\b/i.test(t)) return null;
+  const m = /\b(85|60|50)\b/.exec(t);
+  return m ? { 85: 574, 60: 430, 50: 377 }[m[1]] : null;
 }
 
 function badges(o, trips, days, temps) {

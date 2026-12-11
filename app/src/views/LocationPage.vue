@@ -51,6 +51,21 @@
             </template>
           </div>
 
+          <div class="h">Parking ticket</div>
+          <div class="card park">
+            <template v-if="ticket">
+              <div class="row"><ion-icon :icon="alarmOutline" /><b>Ends {{ new Date(ticket.endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }}</b>
+                <span class="muted small">{{ minsLeft > 0 ? `in ${minsLeft < 60 ? minsLeft + " min" : Math.floor(minsLeft / 60) + " h " + (minsLeft % 60) + " min"}` : "ended" }}</span></div>
+              <p class="muted small" style="margin:0">{{ N.on ? "A notification comes 10 minutes before." : "Turn on Notifications in Settings to get a reminder 10 minutes before." }}</p>
+              <ion-button size="small" class="soft-danger" @click="clearTicket">Clear</ion-button>
+            </template>
+            <template v-else>
+              <div class="row"><span class="muted">Ticket runs out at</span><input type="time" v-model="ticketAt" aria-label="Ticket ends" /></div>
+              <div class="chips"><button v-for="m in [30, 60, 120, 180]" :key="m" class="chip off" @click="quickTicket(m)">{{ m < 60 ? m + " min" : m / 60 + " h" }}</button></div>
+              <ion-button size="small" class="btn" :disabled="!ticketAt" @click="setTicket">Remind me 10 minutes before</ion-button>
+            </template>
+          </div>
+
           <div class="h">Chargers nearby</div>
           <ion-list v-if="chargers.length" class="inset" lines="full">
             <ion-item v-for="c in chargers.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`" target="_blank">
@@ -73,11 +88,13 @@ import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline } from "ionicons/icons";
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear } from "../lib/extra.js";
+import { N, syncNotify, checkNotify } from "../lib/notify.js";
+import { alarmOutline } from "ionicons/icons";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
 import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, mapOutline, shareOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, act, has, ago, carName, toast } from "../lib/store.js";
+import { S, act, has, ago, carName, toast, settings, safeJson } from "../lib/store.js";
 import { num, distanceM } from "../lib/format.js";
 const p = computed(() => S.data?.position);
 const ll = computed(() => `${p.value?.lat},${p.value?.lon}`);
@@ -90,6 +107,18 @@ const editing = ref(false), draft = ref(""), draftPhoto = ref(""), photoIn = ref
 function edit() { draft.value = note.value?.text || ""; draftPhoto.value = note.value?.photo || ""; editing.value = true; }
 async function onPhoto(e) { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { draftPhoto.value = await shrinkPhoto(f); } catch (err) { toast(err.message, "bad"); } }
 function saveNote() { saveParking({ text: draft.value.trim(), photo: draftPhoto.value }); editing.value = false; draft.value = ""; draftPhoto.value = ""; toast("Parking note saved", "ok"); }
+// parking ticket: the bridge sends a reminder 10 minutes before (needs Notifications on)
+const tkey = () => "myskoda.parkend." + settings.vin;
+const ticket = ref(safeJson(localStorage.getItem(tkey())).endsAt ? safeJson(localStorage.getItem(tkey())) : null);
+if (ticket.value && Date.parse(ticket.value.endsAt) < Date.now() - 36e5) { localStorage.removeItem(tkey()); ticket.value = null; }
+const ticketAt = ref("");
+const minsLeft = computed(() => (S.tick, ticket.value ? Math.round((Date.parse(ticket.value.endsAt) - Date.now()) / 60000) : 0));
+if (!N.checked) checkNotify();
+function storeTicket(d) { ticket.value = { endsAt: d.toISOString(), note: note.value?.text ? `Parked: ${note.value.text}` : "" }; localStorage.setItem(tkey(), JSON.stringify(ticket.value)); syncNotify(); toast(N.on ? "Reminder set" : "Saved. Turn on Notifications for the reminder.", "ok"); }
+function setTicket() { const [h, m] = ticketAt.value.split(":").map(Number); const d = new Date(); d.setHours(h, m, 0, 0); if (d < Date.now()) d.setDate(d.getDate() + 1); storeTicket(d); }
+function quickTicket(min) { storeTicket(new Date(Date.now() + min * 60e3)); }
+function clearTicket() { localStorage.removeItem(tkey()); ticket.value = null; syncNotify(); }
+
 // public chargers near the car (OpenStreetMap)
 const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false);
 async function findChargers() {
@@ -112,5 +141,10 @@ async function share() {
 .ta { width: 100%; border: 0; border-radius: 12px; background: var(--surface2); color: var(--text); padding: var(--s3); font: inherit; resize: none; }
 .note-text { margin: 0 0 var(--s2); font-size: 16px; line-height: 1.4; }
 .note-photo { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin: var(--s2) 0; }
+.park { display: grid; gap: var(--s2); justify-items: start; }
+.park .row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
+.park .row ion-icon { color: var(--accent); font-size: 20px; }
+.park input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
+.park .chip { border: 0; cursor: pointer; }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 </style>

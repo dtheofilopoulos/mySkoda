@@ -11,6 +11,10 @@
         <ion-item><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Current</ion-label>
           <span slot="end" class="chips"><span class="chip off">{{ x.maxCurrent === "REDUCED" ? "Reduced" : "Maximum" }}</span><span v-if="x.autoUnlock && x.autoUnlock !== 'OFF'" class="chip off">Cable released</span></span></ion-item>
         <ion-item><ion-icon slot="start" :icon="moonOutline" /><ion-label>Cheaper-rate hours</ion-label><span slot="end" class="val">{{ (x.times || []).filter((t) => t.enabled).map((t) => `${t.start}–${t.end}`).join(", ") || "Any time" }}</span></ion-item>
+        <ion-item v-if="night && (x.times || []).length && !(x.times[0].enabled && x.times[0].start === settings.nightStart && x.times[0].end === settings.nightEnd)" button :detail="false"
+          @click="act('charging_profile', { id: x.id, times: [{ id: x.times[0].id, enabled: true, start: settings.nightStart, end: settings.nightEnd }] }, `Night hours at ${x.name}`)">
+          <ion-icon slot="start" :icon="moonOutline" color="primary" /><ion-label color="primary" class="ion-text-wrap">Use my night hours here ({{ settings.nightStart }}–{{ settings.nightEnd }})<span class="sub">From your night price in Settings</span></ion-label>
+        </ion-item>
         <ion-item v-for="t in x.timers || []" :key="t.id + ':' + S.rev">
           <ion-icon slot="start" :icon="timeOutline" />
           <ion-label>{{ t.time || "–" }}<span class="sub">{{ t.type === "ONE_OFF" ? nice(t.oneOffDay || "Once") : daysText({ days: t.days, type: "RECURRING" }) }}</span></ion-label>
@@ -27,9 +31,10 @@ import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon } from "@ionic/vue";
 import { warningOutline, locationOutline, flashOutline, leafOutline, speedometerOutline, moonOutline, timeOutline, alarmOutline } from "ionicons/icons";
 import Toggle from "../Toggle.vue";
-import { S, act, openModal, loadPlans } from "../../lib/store.js";
+import { S, act, openModal, loadPlans, settings, dec } from "../../lib/store.js";
 import { num, nice, daysText } from "../../lib/format.js";
 const loading = ref(!S.plans), err = ref("");
 const pr = computed(() => S.plans?.profiles || S.data?.profiles);
+const night = computed(() => dec(settings.nightPrice) > 0 && settings.nightStart && settings.nightEnd);
 onMounted(() => loadPlans().catch((e) => (err.value = e.message)).finally(() => (loading.value = false)));
 </script>

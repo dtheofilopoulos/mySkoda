@@ -25,17 +25,33 @@
           <div class="hero-sub">{{ heroSub }}</div>
         </section>
 
+        <button class="checks" :class="{ attn: attention }" @click="openModal('details')" aria-label="Car details">
+          <span class="checks-h">
+            <ion-icon :icon="attention ? warningOutline : checkmarkCircle" />
+            {{ attention ? `${attention} thing${attention > 1 ? "s" : ""} to check` : "All good" }}
+            <span class="more">Details<ion-icon :icon="chevronForward" /></span>
+          </span>
+          <span class="chips">
+            <span v-for="c in checks.filter((c) => !c.quiet || attention)" :key="c.t" class="chip" :class="c.k === 'ok' ? '' : c.k === 'info' ? 'off' : c.k">{{ c.t }}</span>
+          </span>
+        </button>
+
         <p v-if="notice" class="notice">{{ notice.text }}<template v-if="notice.settings"> <button class="linkish" @click="openModal('settings')">Settings</button>.</template></p>
 
-        <button v-if="trip && !ready" class="card nexttrip" @click="openModal('plan', trip.t.id)">
+        <button v-if="trip && !ready && !frost" class="card nexttrip" @click="openModal('plan', trip.t.id)">
           <span class="nt-head"><ion-icon :icon="calendarOutline" /><b>{{ trip.t.name }}</b><small>{{ whenText(trip.t.when) }}</small></span>
           <span class="nt-line">
             <span class="muted">{{ num(trip.t.km * (trip.t.round ? 2 : 1)) }} km{{ trip.t.round ? " return" : "" }}{{ trip.p ? ` · needs ${trip.p.tooFar ? "more than a full battery" : trip.p.needPct + " %"} · now ${num(trip.p.soc)} %` : "" }}</span>
             <span class="chip" :class="trip.s.cls">{{ trip.s.text }}</span>
           </span>
         </button>
-        <ion-button v-if="trip && !ready && trip.p && !trip.p.enough && !trip.p.tooFar && S.data?.charging?.targetPct < trip.p.target" class="btn" expand="block" size="small"
+        <ion-button v-if="trip && !ready && !frost && trip.p && !trip.p.enough && !trip.p.tooFar && S.data?.charging?.targetPct < trip.p.target" class="btn" expand="block" size="small"
           @click="act('charge_limit', { limit: trip.p.target }, `Charge limit ${trip.p.target}%`)">Set charge limit to {{ trip.p.target }} % for {{ trip.t.name }}</ion-button>
+
+        <div v-if="frost && !ready" class="notice frost">
+          <span>❄️ {{ frost.c != null ? `${num(frost.c, 0)} °C` : "Frost" }}{{ frost.frost ? ", frost likely," : "" }} at your {{ frost.time }} departure{{ frost.tomorrow ? " tomorrow" : "" }}, and climate is off for that timer.</span>
+          <ion-button size="small" class="btn" @click="act('departure_timer', { id: frost.id, climatisation: true, enabled: true }, `Climate on the ${frost.time} timer`)">Warm the cabin for it</ion-button>
+        </div>
 
         <div v-if="ready" class="card ready">
           <h3><ion-icon :icon="alarmOutline" />Ready to leave? <small>{{ ready.label }}</small></h3>
@@ -48,17 +64,6 @@
             {{ ready.wx.advice === "warm" ? "Warm" : "Cool" }} the cabin now
           </ion-button>
         </div>
-
-        <button class="checks" :class="{ attn: attention }" @click="openModal('details')" aria-label="Car details">
-          <span class="checks-h">
-            <ion-icon :icon="attention ? warningOutline : checkmarkCircle" />
-            {{ attention ? `${attention} thing${attention > 1 ? "s" : ""} to check` : "All good" }}
-            <span class="more">Details<ion-icon :icon="chevronForward" /></span>
-          </span>
-          <span class="chips">
-            <span v-for="c in checks.filter((c) => !c.quiet || attention)" :key="c.t" class="chip" :class="c.k === 'ok' ? '' : c.k === 'info' ? 'off' : c.k">{{ c.t }}</span>
-          </span>
-        </button>
 
         <div v-if="ctls.length || extraBtns" class="ctl">
           <ion-list class="inset" lines="full">
@@ -75,6 +80,12 @@
             </template>
             <ion-button v-if="X()" class="btn soft" @click="act('wakeup', {}, 'Wake car')" :disabled="!!busy('wakeup')"><ion-icon slot="start" :icon="alarmOutline" />Wake</ion-button>
           </div>
+        </div>
+
+        <div v-if="sceneList.length" class="scenes">
+          <button v-for="sc in sceneList" :key="sc.id" class="scene" :disabled="!!sceneBusy" @click="go(sc)">
+            <span class="sc-ic">{{ sc.icon }}</span><b>{{ sceneBusy === sc.id ? "Sending…" : sc.label }}</b><small>{{ sc.sub }}</small>
+          </button>
         </div>
 
         <div class="widgets">
@@ -94,13 +105,14 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek } from "../lib/store.js";
-import { soonTrip, planFor, statusOf, whenText } from "../lib/plans.js";
+import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
+import { scenes, runScene } from "../lib/scenes.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
 import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
 
@@ -173,6 +185,20 @@ const extraBtns = computed(() => has("HONK_AND_FLASH") || X());
 // widgets: equal tiles that open their section; an odd one out ("Parked") spans the row
 const monthName = new Date().toLocaleDateString(undefined, { month: "long" });
 
+// frost-ready: the next departure timer is cold and doesn't warm the cabin
+const frost = computed(() => {
+  S.tick; if (!X() || !S.plans) return null;
+  const nd = nextDeparture(); if (nd.assumed || !nd.timer || nd.timer.climatisation) return null;
+  const h = (nd.at - Date.now()) / 36e5; if (h < 0.5 || h > 24) return null;
+  const f = forecastAt(hourly.value, nd.at); if (!f || f.advice !== "warm") return null;
+  return { id: nd.timer.id, time: nd.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), tomorrow: nd.at.toDateString() !== new Date().toDateString(), c: f.c, frost: f.frost };
+});
+
+// one-tap scenes
+const sceneList = computed(() => (S.rev, S.data ? scenes() : []));
+const sceneBusy = ref(null);
+async function go(sc) { sceneBusy.value = sc.id; try { await runScene(sc); } finally { sceneBusy.value = null; } }
+
 // the next saved trip (Trips › Planned) within a day and a half
 const trip = computed(() => { S.tick; S.rev; S.modal; const t = soonTrip(); if (!t) return null; const p = planFor(t); return { t, p, s: statusOf(p) }; });
 
@@ -202,6 +228,9 @@ const ready = computed(() => {
 
 const widgets = computed(() => {
   const out = [], c = ch.value, pos = d.value?.position;
+  const nextSaved = savedTrips().upcoming.find((t) => Date.parse(t.when) > Date.now()) || savedTrips().favourites[0];
+  out.push({ icon: mapOutline, l: "Plan a trip", v: nextSaved ? nextSaved.name : "Where to?", s: nextSaved ? (nextSaved.when ? whenText(nextSaved.when) : "Saved trip") + ` · ${statusOf(planFor(nextSaved)).text}` : "How much charge you need",
+    go: () => router.push("/trips") });
   const dep = S.plans?.departure;
   const next = dep?.timers?.find((t) => t.id === dep.firstTimerId && t.enabled) || dep?.timers?.find((t) => t.enabled);
   if (next) out.push({ icon: timeOutline, l: "Next departure", v: next.time, s: daysText(next) + (next.targetSoc ? ` · ${next.targetSoc}%` : ""), go: () => router.push("/charging/timers") });
@@ -247,4 +276,13 @@ const widgets = computed(() => {
 .nt-head b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nt-head small { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .nt-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: 14px; }
+.scenes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.scene { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; text-align: left; padding: var(--s3); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); border: 0; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.scene .sc-ic { grid-row: span 2; }
+.scene b, .scene small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene:disabled { opacity: .6; }
+.sc-ic { font-size: 22px; line-height: 1.2; }
+.scene b { font-size: 15px; }
+.scene small { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.frost { display: grid; gap: var(--s2); justify-items: start; }
 </style>

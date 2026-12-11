@@ -36,6 +36,8 @@
       <ion-item><ion-input v-model="f.priceAc" type="text" inputmode="decimal" label="Price per kWh, AC" label-placement="stacked" placeholder="0.20" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.priceDc" type="text" inputmode="decimal" label="Price per kWh, DC" label-placement="stacked" placeholder="0.55" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.batt" type="text" inputmode="decimal" label="Usable battery (kWh)" label-placement="stacked" :placeholder="battPh" autocomplete="off" /></ion-item>
+      <ion-item><ion-input v-model="f.official" type="text" inputmode="numeric" label="Official range, WLTP (km)" label-placement="stacked" :placeholder="officialGuess() ? `${officialGuess()} (Škoda's figure for your model)` : 'From your registration papers, like 574'" autocomplete="off" /></ion-item>
+      <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.night" type="text" inputmode="decimal" label="Night price per kWh (optional)" label-placement="stacked" placeholder="Cheaper home rate, e.g. 0.12" autocomplete="off" /></ion-item>
       <ion-item v-if="f.night">
         <ion-label>Night hours</ion-label>
@@ -60,23 +62,13 @@
     <p v-if="extrasForm && !extrasOn" class="muted small" style="margin:0 var(--s1)">Password goes only to Škoda, never saved.</p>
 
     <template v-if="N.available">
-      <div class="h">Notifications</div>
+      <div class="h">Notifications and automations</div>
       <ion-list class="inset" lines="full">
-        <ion-item>
-          <ion-icon slot="start" :icon="notificationsOutline" />
-          <ion-label class="ion-text-wrap">Notifications<span class="sub">{{ N.on ? (N.lastCheck ? `Last check ${ago(new Date(N.lastCheck).toISOString())}` : "On · the first check runs within 15 minutes") : "Off" }}</span></ion-label>
-          <ion-toggle slot="end" :key="'n' + nRev" :checked="N.on" :disabled="N.busy || !!blocker" @ionChange="toggleNotify($event.detail.checked)" aria-label="Notifications" />
-        </ion-item>
-        <template v-if="N.on">
-          <ion-item v-for="e in EVENT_LABELS" :key="e.id">
-            <ion-label class="ion-text-wrap">{{ e.label }}<span class="sub">{{ e.sub }}</span></ion-label>
-            <ion-toggle slot="end" :key="e.id + nRev" :checked="eventOn(e.id)" @ionChange="pickEvent(e.id, $event.detail.checked)" :aria-label="e.label" />
-          </ion-item>
-          <ion-item button :detail="false" @click="sendTest"><ion-label color="primary">Send a test notification</ion-label></ion-item>
-        </template>
+        <ion-item button detail @click="S.modal = 'notify'"><ion-icon slot="start" :icon="notificationsOutline" />
+          <ion-label class="ion-text-wrap">Notifications<span class="sub">{{ N.on ? `On · ${(settings.notifyEvents || []).length} kinds` : "Off" }}</span></ion-label></ion-item>
+        <ion-item button detail @click="S.modal = 'limits'"><ion-icon slot="start" :icon="calendarOutline" />
+          <ion-label class="ion-text-wrap">Charge limit by weekday<span class="sub">{{ (settings.limitRules || []).length ? `${settings.limitRules.length} rule${settings.limitRules.length === 1 ? "" : "s"}` : "Like 100 % on Fridays" }}</span></ion-label></ion-item>
       </ion-list>
-      <p class="muted small note">{{ blocker || "While this is on, the bridge keeps your API key so it can look at the car every 15 minutes, using up to 4 of Škoda's 20 hourly requests (fewer when the app has just looked). Turn it off and the bridge deletes the key." }}</p>
-      <p v-if="N.error && N.on" class="notice">Last check failed: {{ N.error }}</p>
     </template>
 
     <div class="h">Your data</div>
@@ -95,15 +87,16 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline } from "ionicons/icons";
-import { N, EVENT_LABELS, checkNotify, enableNotify, disableNotify, setEvent, eventOn, testNotify, pushBlocker } from "../../lib/notify.js";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline } from "ionicons/icons";
+import { N, checkNotify } from "../../lib/notify.js";
+import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
 import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow } from "../../lib/store.js";
 import { day } from "../../lib/format.js";
 import { ago } from "../../lib/store.js";
 
 const f = reactive({ name: settings.carName, plate: settings.plate, vin: settings.vin, vinTxt: settings.vin, key: "", priceAc: settings.priceAc, priceDc: settings.priceDc, night: settings.nightPrice, nightStart: settings.nightStart || "00:00", nightEnd: settings.nightEnd || "07:00",
-  batt: settings.batteryKwh, email: settings.email, pw: "" });
+  batt: settings.batteryKwh, official: settings.officialKm, budget: settings.monthBudget, email: settings.email, pw: "" });
 const extrasForm = ref(false), signing = ref(false);
 const extrasOn = computed(() => !!settings.refresh);
 const battPh = computed(() => { const b = batteryKwh(); return b?.est ? `${b.kwh} (estimate for your model)` : "77"; });
@@ -137,15 +130,7 @@ async function signIn() {
   } catch (e) { if (!e.handled) toast(e.message, "bad"); }
   finally { signing.value = false; }
 }
-// notifications: only shown when the bridge offers them
-const nRev = ref(0), blocker = ref("");
-checkNotify().then(() => { blocker.value = N.available ? pushBlocker() : ""; });
-async function toggleNotify(on) {
-  try { on ? await enableNotify() : await disableNotify(); toast(on ? "Notifications on" : "Notifications off. The bridge no longer keeps your key.", "ok"); }
-  catch (e) { if (!e.handled) toast(e.message, "bad"); nRev.value++; }
-}
-async function pickEvent(id, on) { try { await setEvent(id, on); } catch (e) { if (!e.handled) toast(e.message, "bad"); nRev.value++; } }
-async function sendTest() { try { await testNotify(); toast("Sent. It should arrive in a few seconds.", "ok"); } catch (e) { if (!e.handled) toast(e.message, "bad"); } }
+checkNotify();
 const fileIn = ref(null);
 const backup = () => shareFile(`mySkoda-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson(), "application/json");
 const pickFile = () => fileIn.value?.click();
@@ -159,11 +144,14 @@ function saveAll() {
   if (np === null) return toast("The night price is a number, like 0.12 or 0,12.", "bad");
   if (pa === null || pd === null) return toast("Prices are numbers, like 0.25 or 0,25.", "bad");
   if (b === null || (b && (Number(b) < 10 || Number(b) > 150))) return toast("Battery size is between 10 and 150 kWh.", "bad");
+  const ok = decStr(f.official), bud = decStr(f.budget);
+  if (ok === null || (ok && (Number(ok) < 100 || Number(ok) > 1000))) return toast("The official range is in km, between 100 and 1000.", "bad");
+  if (bud === null) return toast("The budget is a number, like 40.", "bad");
   const vin = (S.vehicles.length > 1 ? f.vin : f.vinTxt || "").trim().toUpperCase();
   if (vin && !/^[A-Z0-9]{17}$/.test(vin)) return toast("A VIN has 17 letters and numbers.", "bad");
   const changedCar = (f.key || "").trim() || (vin && vin !== settings.vin);
   Object.assign(settings, { carName: (f.name || "").trim(), plate: (f.plate || "").trim().toUpperCase(), priceAc: pa, priceDc: pd, batteryKwh: b,
-    nightPrice: np, nightStart: np ? f.nightStart : "", nightEnd: np ? f.nightEnd : "" });
+    nightPrice: np, nightStart: np ? f.nightStart : "", nightEnd: np ? f.nightEnd : "", officialKm: ok, monthBudget: bud });
   if ((f.key || "").trim()) settings.apiKey = f.key.trim();
   if (vin) settings.vin = vin;
   save(); S.modal = null;

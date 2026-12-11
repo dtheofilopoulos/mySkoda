@@ -43,6 +43,11 @@
       <div class="field-label">{{ editing ? "Saved trip" : "Save it for later" }}</div>
       <ion-list class="inset" lines="full">
         <ion-item><ion-input v-model="name" label="Name" label-placement="stacked" :placeholder="q.trim() || 'Like Weekend in Nafplio'" maxlength="60" /></ion-item>
+        <ion-item v-if="dated">
+          <ion-icon slot="start" :icon="flashOutline" />
+          <ion-label class="ion-text-wrap">Charge for it automatically<span class="sub">{{ N.on ? "Raises the limit the evening before, and puts it back 3 hours after you leave" : "Needs Notifications on in Settings" }}</span></ion-label>
+          <ion-toggle slot="end" v-model="auto" :disabled="!N.on" aria-label="Charge for it automatically" />
+        </ion-item>
       </ion-list>
       <div class="btnrow">
         <ion-button class="btn" @click="saveIt"><ion-icon slot="start" :icon="bookmarkOutline" />{{ editing ? "Save changes" : "Save trip" }}</ion-button>
@@ -63,21 +68,23 @@
 <script setup>
 import { computed, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline } from "ionicons/icons";
+import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
+import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, nextDeparture } from "../../lib/extra.js";
 import { num, distanceM } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const leave = ref(local(nextDeparture().at)), dated = ref(true), name = ref(""), dest = ref(null);
+const leave = ref(local(nextDeparture().at)), dated = ref(true), name = ref(""), dest = ref(null), auto = ref(false);
 // opened from Trips › Planned: fill in the saved trip
+if (!N.checked) checkNotify();
 const editing = S.modal === "plan" && S.modalArg ? getTrip(S.modalArg) : null;
 if (editing) {
   q.value = editing.place || ""; km.value = String(editing.km); round.value = editing.round; name.value = editing.name;
-  dated.value = !!editing.when; if (editing.when) leave.value = local(new Date(editing.when));
+  dated.value = !!editing.when; if (editing.when) leave.value = local(new Date(editing.when)); auto.value = !!editing.auto;
   dest.value = editing.lat != null ? { lat: editing.lat, lon: editing.lon } : null;
 }
 const fmt = (d) => d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -105,10 +112,12 @@ async function pick(r) {
 const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null }));
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
-    km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null });
+    km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
+    auto: dated.value && auto.value && N.on, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
+  syncNotify();
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }
-function remove() { deleteTrip(editing.id); toast("Trip deleted", "ok"); S.modal = null; }
+function remove() { deleteTrip(editing.id); syncNotify(); toast("Trip deleted", "ok"); S.modal = null; }
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target}%`); }
 </script>
 <style scoped>

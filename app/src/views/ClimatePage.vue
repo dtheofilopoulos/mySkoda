@@ -87,13 +87,26 @@
           <template v-if="X()">
             <div class="h">Climate timers</div>
             <ion-list class="inset" lines="full" v-if="(c.timers || []).length">
-              <ion-item v-for="t in c.timers" :key="t.id">
-                <ion-icon slot="start" :icon="timeOutline" />
-                <ion-label><b>{{ String(t.time || "").slice(0, 5) }}</b><span class="sub">{{ t.type === "ONE_OFF" ? "Once" : daysText({ days: t.days, type: "RECURRING" }) }}</span></ion-label>
-                <span slot="end" class="chip" :class="{ off: !t.enabled }">{{ t.enabled ? "On" : "Off" }}</span>
-              </ion-item>
+              <template v-for="t in c.timers" :key="t.id">
+                <ion-item button :detail="false" @click="editT = editT?.id === t.id ? null : { id: t.id, time: String(t.time || '').slice(0, 5), days: [...(t.days || [])] }">
+                  <ion-icon slot="start" :icon="timeOutline" />
+                  <ion-label><b>{{ String(t.time || "").slice(0, 5) }}</b><span class="sub">{{ t.type === "ONE_OFF" ? "Once" : daysText({ days: t.days, type: "RECURRING" }) }}</span></ion-label>
+                  <Toggle slot="end" :on="!!t.enabled" group="climate_timer" :label="`Climate timer ${String(t.time || '').slice(0, 5)}`"
+                    @change="(v) => act('climate_timer', { id: t.id, enabled: v }, `Climate timer ${v ? 'on' : 'off'}`)" @click.stop />
+                </ion-item>
+                <ion-item v-if="editT?.id === t.id" class="edit">
+                  <div class="tedit">
+                    <div class="row"><span class="muted">Cabin ready at</span><input type="time" v-model="editT.time" aria-label="Time" /></div>
+                    <div class="days"><button v-for="d in DAYS" :key="d" class="chip" :class="editT.days.includes(d) ? 'acc' : 'off'" @click="editT.days = editT.days.includes(d) ? editT.days.filter((x) => x !== d) : [...editT.days, d]">{{ dayShort(d) }}</button></div>
+                    <ion-button size="small" class="btn" :disabled="!editT.days.length" @click="saveTimer">Save</ion-button>
+                  </div>
+                </ion-item>
+              </template>
             </ion-list>
-            <div v-else class="chips"><span class="chip off">None set</span><span class="chip off">Set them in the car</span></div>
+            <div v-else class="card tipcard">
+              <span class="muted">Your car warms or cools the cabin with its departure timers. Switch on climate for a timer and the cabin is ready when you leave.</span>
+              <ion-button size="small" class="btn soft" router-link="/charging/timers">Departure timers</ion-button>
+            </div>
           </template>
         </template>
       </div>
@@ -110,9 +123,12 @@ import Refresher from "../components/Refresher.vue";
 import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, caps, X, ago } from "../lib/store.js";
 import { weather, forecastAt, nextDeparture } from "../lib/extra.js";
-import { num, nice, hhmmOf, daysText } from "../lib/format.js";
+import { num, nice, hhmmOf, daysText, DAYS, dayShort } from "../lib/format.js";
 
 const c = computed(() => S.data?.climate);
+// editing a climate timer (Škoda ID extras)
+const editT = ref(null);
+async function saveTimer() { const e = editT.value; if (await act("climate_timer", { id: e.id, time: e.time, days: e.days, enabled: true }, `Climate timer ${e.time}`)) editT.value = null; }
 // the forecast at the car for the next departure (Open-Meteo, no Škoda requests)
 const hourly = ref(null);
 watch(() => S.data?.position?.lat, async () => { hourly.value = await weather(); }, { immediate: true });
@@ -145,4 +161,9 @@ function seat(side, v) {
 .wxcard.warm > ion-icon { color: #7fd0ff; } .wxcard.cool > ion-icon { color: var(--warn); }
 .wxcard .grow { flex: 1; display: grid; gap: 2px; }
 .wxcard b { font-size: 15px; }
+.tedit { display: grid; gap: var(--s3); padding: var(--s3) 0; width: 100%; }
+.tedit .row { display: flex; align-items: center; gap: var(--s2); }
+.tedit input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
+.tedit .days { display: flex; flex-wrap: wrap; gap: 6px; } .tedit .chip { border: 0; cursor: pointer; }
+.tipcard { display: grid; gap: var(--s3); justify-items: start; }
 </style>

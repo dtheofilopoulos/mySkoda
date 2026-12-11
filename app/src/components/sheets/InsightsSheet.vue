@@ -14,12 +14,31 @@
           <span v-if="o.range.hot" class="chip warn">☀️ At 32 °C {{ num(o.range.hot) }} km</span>
           <span v-if="o.range.bestTrip" class="chip acc">Best trip pace {{ num(o.range.bestTrip.range) }} km</span>
         </div>
+        <p v-if="o.official" class="muted small" style="margin:var(--s3) 0 0">That's {{ num(o.official.pct) }} % of the official {{ num(o.official.km) }} km (WLTP){{ o.official.guess ? ", Škoda's figure for your model; change it in Settings" : "" }}. Most drivers get 75–90 %.</p>
       </div>
 
       <!-- headlines -->
       <ion-list v-if="lines.length" class="inset" lines="full">
         <ion-item v-for="(l, i) in lines" :key="i"><ion-icon slot="start" :icon="bulbOutline" color="warning" /><ion-label class="ion-text-wrap">{{ l }}</ion-label></ion-item>
       </ion-list>
+
+      <!-- Škoda's driving score -->
+      <template v-if="score && (score.week || score.month)">
+        <div class="h">Driving score <span class="cnt">from Škoda</span></div>
+        <div class="card score">
+          <div class="sc-top">
+            <div v-for="[k, l] in [['week', 'This week'], ['month', 'This month'], ['quarter', 'Quarter']]" :key="k" v-show="score[k]?.main != null" class="sc-big">
+              <b>{{ score[k]?.main }}</b><span>{{ l }}</span>
+            </div>
+          </div>
+          <div class="hbars" v-if="score.week || score.month">
+            <div v-for="[k, l] in parts" :key="k" v-show="(score.week || score.month)[k] != null" class="hb">
+              <span class="k">{{ l }}</span><span class="bar"><i :style="{ width: (score.week || score.month)[k] + '%' }" class="best"></i></span><span class="v">{{ (score.week || score.month)[k] }}</span>
+            </div>
+          </div>
+          <p class="muted small cap">Out of {{ score.max || 100 }}. Škoda scores smooth braking, keeping with the flow, gentle acceleration and battery use{{ score.date ? `; last worked out ${day(score.date)}` : "" }}.</p>
+        </div>
+      </template>
 
       <!-- temperature -->
       <template v-if="o.temp">
@@ -84,7 +103,7 @@
         <ion-list class="inset" lines="full">
           <ion-item v-for="(r, i) in o.routes" :key="'r' + i">
             <ion-icon slot="start" :icon="i === 0 ? homeOutline : swapHorizontalOutline" />
-            <ion-label class="ion-text-wrap">{{ r.a }} ↔ {{ r.b }}<span class="sub">{{ r.n }} trips · {{ num(r.avgKm, 1) }} km{{ r.minutes ? ` · ${num(r.minutes)} min` : "" }}{{ r.cons ? ` · ${num(r.cons, 1)} kWh/100` : "" }}</span></ion-label>
+            <ion-label class="ion-text-wrap">{{ r.a }} ↔ {{ r.b }}<span class="sub">{{ r.n }} trips · {{ num(r.avgKm, 1) }} km{{ r.minutes ? ` · ${num(r.minutes)} min` : "" }}{{ r.cons ? ` · ${num(r.cons, 1)} kWh/100` : "" }}</span><span v-if="r.best" class="sub ok">Best run {{ num(r.best.electric, 1) }} kWh/100 on {{ day(r.best.start || r.best.date) }}</span></ion-label>
             <span v-if="i === 0" slot="end" class="chip acc">Most driven</span>
           </ion-item>
           <ion-item v-for="p in o.places.filter((p) => !o.routes?.some((r) => r.a === p.name || r.b === p.name)).slice(0, 3)" :key="'p' + p.name">
@@ -106,7 +125,43 @@
           <ion-item v-if="o.shape?.bestTrip"><ion-icon slot="start" :icon="leafOutline" /><ion-label class="ion-text-wrap">Most efficient trip<span class="sub">{{ tripLine(o.shape.bestTrip) }}</span></ion-label><span slot="end" class="val ok">{{ num(o.shape.bestTrip.electric, 1) }}<small class="u"> kWh/100</small></span></ion-item>
           <ion-item v-if="o.shape?.longest"><ion-icon slot="start" :icon="navigateOutline" /><ion-label class="ion-text-wrap">Longest trip<span class="sub">{{ tripLine(o.shape.longest) }}</span></ion-label><span slot="end" class="val">{{ num(o.shape.longest.km) }} km</span></ion-item>
           <ion-item v-if="o.shape?.batteryUsed"><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label>Battery per 100 km</ion-label><span slot="end" class="val">{{ num(o.shape.batteryUsed) }} %</span></ion-item>
+          <ion-item v-if="o.rush"><ion-icon slot="start" :icon="timeOutline" /><ion-label class="ion-text-wrap">Rush hour<span class="sub">{{ num(o.rush.vr) }} km/h at 7–10 and 16–20, {{ num(o.rush.vc) }} km/h other times</span></ion-label><span slot="end" class="val warn">{{ num(o.rush.lostPerWeek) }} min/week</span></ion-item>
           <ion-item v-if="o.streak?.bestRest >= 2"><ion-icon slot="start" :icon="bedOutline" /><ion-label>Longest the car stayed parked</ion-label><span slot="end" class="val">{{ o.streak.bestRest }} days</span></ion-item>
+        </ion-list>
+      </template>
+
+      <!-- charging speed by battery % -->
+      <template v-if="o.speed2">
+        <div class="h">Charging speed by battery %</div>
+        <div class="card">
+          <div v-for="[k, l] in [['dc', 'Fast (DC)'], ['ac', 'Home and AC']]" :key="k" v-show="o.speed2[k].some((b) => b.kw)">
+            <h3>{{ l }}</h3>
+            <div class="bars short">
+              <div v-for="b in o.speed2[k]" :key="b.lo" class="b"><i :class="{ eff: k === 'dc' }" :style="{ height: b.kw ? (100 * b.kw) / Math.max(...o.speed2[k].map((x) => x.kw || 0)) + '%' : '0' }"></i><span>{{ b.kw ? num(b.kw, b.kw < 20 ? 1 : 0) + " kW" : "–" }}<br />{{ b.lo }}–{{ b.lo + 20 }}</span></div>
+            </div>
+          </div>
+          <p class="muted small cap">{{ o.speed2.slowFrom != null ? `Fast charging slows down above about ${o.speed2.slowFrom} % (to ${num(o.speed2.slowKw)} kW). On a trip, it's usually quicker to stop there and charge again later.` : "Average power at each battery level, from your charges." }}</p>
+        </div>
+      </template>
+
+      <template v-if="o.byType && (o.byType.ac.n || o.byType.dc.n)">
+        <div class="h">Home and fast charging</div>
+        <div class="stats two">
+          <div class="stat"><b>{{ o.byType.ac.perKwh != null ? money(o.byType.ac.perKwh) : "–" }}</b><span>per kWh · AC, {{ num(o.byType.ac.kwh) }} kWh</span></div>
+          <div class="stat"><b>{{ o.byType.dc.perKwh != null ? money(o.byType.dc.perKwh) : "–" }}</b><span>per kWh · DC, {{ num(o.byType.dc.kwh) }} kWh</span></div>
+        </div>
+        <p class="muted small cap">AC is mostly home or destination charging. {{ o.byType.ac.eur != null && o.byType.dc.eur != null ? `You spent ${money(o.byType.ac.eur)} on AC and ${money(o.byType.dc.eur)} on fast charging this year.` : "" }}
+          <template v-if="o.losses"> About {{ o.losses.ac ? num(100 - o.losses.ac * 100) + " % of AC" : "" }}{{ o.losses.ac && o.losses.dc ? " and " : "" }}{{ o.losses.dc ? num(100 - o.losses.dc * 100) + " % of DC" : "" }} energy is lost on the way into the battery.</template></p>
+      </template>
+
+      <!-- personal records -->
+      <template v-if="o.records">
+        <div class="h">Personal records</div>
+        <ion-list class="inset" lines="full">
+          <ion-item v-if="o.records.bestDay?.km"><ion-icon slot="start" :icon="trophyOutline" /><ion-label>Most km in a day<span class="sub">{{ day(o.records.bestDay.date) }}</span></ion-label><span slot="end" class="val">{{ num(o.records.bestDay.km) }} km</span></ion-item>
+          <ion-item v-if="o.records.longestDay"><ion-icon slot="start" :icon="timeOutline" /><ion-label>Longest day at the wheel<span class="sub">{{ day(o.records.longestDay.date) }}</span></ion-label><span slot="end" class="val">{{ minutesTxt(o.records.longestDay.minutes) }}</span></ion-item>
+          <ion-item v-if="o.records.mostTrips"><ion-icon slot="start" :icon="repeatOutline" /><ion-label>Most trips in a day<span class="sub">{{ day(o.records.mostTrips.date) }}</span></ion-label><span slot="end" class="val">{{ o.records.mostTrips.trips }}</span></ion-item>
+          <ion-item v-if="o.records.bestMonth"><ion-icon slot="start" :icon="leafOutline" /><ion-label>Most efficient month<span class="sub">{{ monthTxt(o.records.bestMonth.key) }} · {{ num(o.records.bestMonth.km) }} km</span></ion-label><span slot="end" class="val ok">{{ num(o.records.bestMonth.cons, 1) }} kWh/100</span></ion-item>
         </ion-list>
       </template>
 
@@ -128,7 +183,7 @@
           <ion-item v-if="o.charging.cycles"><ion-icon slot="start" :icon="syncOutline" /><ion-label class="ion-text-wrap">Full battery cycles<span class="sub">kWh charged ÷ battery size, this year. Batteries like this are built for well over 1,000</span></ion-label><span slot="end" class="val">{{ num(o.charging.cycles, 1) }}</span></ion-item>
           <ion-item v-if="o.charging.cheapest && o.charging.dearest && o.charging.cheapest !== o.charging.dearest"><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap">Cheapest and dearest kWh<span class="sub">{{ day(o.charging.cheapest.x.start) }} and {{ day(o.charging.dearest.x.start) }}</span></ion-label>
             <span slot="end" class="val">{{ money(o.charging.cheapest.c / o.charging.cheapest.x.kwh) }} – {{ money(o.charging.dearest.c / o.charging.dearest.x.kwh) }}</span></ion-item>
-          <ion-item v-if="o.drain"><ion-icon slot="start" :icon="hourglassOutline" /><ion-label class="ion-text-wrap">Parked drain<span class="sub">Measured {{ o.drain.n }} times while the car stood still</span></ion-label><span slot="end" class="val">{{ o.drain.perDay < 0.1 ? "under 0.1" : num(o.drain.perDay, 1) }} %/day</span></ion-item>
+          <ion-item v-if="o.drain"><ion-icon slot="start" :icon="hourglassOutline" /><ion-label class="ion-text-wrap">Parked drain<span class="sub">Measured {{ o.drain.n }} times while the car stood still</span></ion-label><span slot="end" class="val">{{ o.drain.perDay < 0.1 ? "under 0.1" : num(o.drain.perDay, 1) }} %/day{{ o.drain.eurMonth >= 0.05 ? ` · ${money(o.drain.eurMonth)}/month` : "" }}</span></ion-item>
         </ion-list>
       </template>
 
@@ -141,6 +196,26 @@
           <ion-item v-if="o.pace.service"><ion-icon slot="start" :icon="constructOutline" /><ion-label class="ion-text-wrap">Next service<span class="sub">{{ o.pace.service.first === "km" ? `The ${num(o.pace.service.km)} km come first` : "The date comes first" }}</span></ion-label>
             <span slot="end" class="val">{{ inDays(o.pace.service.first === "km" ? o.pace.service.viaKm : o.pace.service.days) }}</span></ion-item>
         </ion-list>
+      </template>
+
+      <!-- next month -->
+      <template v-if="o.forecast">
+        <div class="h">{{ o.forecast.month }}, expected</div>
+        <div class="stats">
+          <div class="stat"><b>{{ num(o.forecast.km) }}<small>km</small></b><span>like recent months</span></div>
+          <div class="stat"><b>{{ num(o.forecast.cons, 1) }}</b><span>kWh/100 km{{ o.forecast.temp != null ? ` at ~${num(o.forecast.temp)} °C` : "" }}</span></div>
+          <div class="stat"><b>{{ o.forecast.eur != null ? money(o.forecast.eur) : num(o.forecast.kwh) + " kWh" }}</b><span>{{ o.forecast.eur != null ? `${num(o.forecast.kwh)} kWh` : "energy" }}</span></div>
+        </div>
+      </template>
+
+      <!-- since new -->
+      <template v-if="o.lifetime">
+        <div class="h">Since new</div>
+        <div class="stats">
+          <div class="stat"><b>{{ num(o.lifetime.km) }}<small>km</small></b><span>on the odometer</span></div>
+          <div class="stat"><b>{{ o.lifetime.eur != null ? money(o.lifetime.eur) : num(o.lifetime.kwh) + " kWh" }}</b><span>energy, about</span></div>
+          <div class="stat"><b>{{ o.lifetime.petrol != null && o.lifetime.eur != null ? money(Math.max(0, o.lifetime.petrol - o.lifetime.eur)) : o.lifetime.co2 != null ? num(o.lifetime.co2) + " kg" : "–" }}</b><span>{{ o.lifetime.petrol != null && o.lifetime.eur != null ? "saved vs petrol" : "CO₂ saved" }}</span></div>
+        </div>
       </template>
 
       <!-- money and planet -->
@@ -181,12 +256,15 @@
 import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon } from "@ionic/vue";
 import { bulbOutline, homeOutline, swapHorizontalOutline, locationOutline, footstepsOutline, leafOutline, navigateOutline, batteryHalfOutline, bedOutline,
-  calendarOutline, flashOutline, rocketOutline, moonOutline, syncOutline, cashOutline, hourglassOutline, speedometerOutline, flagOutline, constructOutline } from "ionicons/icons";
-import { S, money } from "../../lib/store.js";
-import { num, day } from "../../lib/format.js";
+  calendarOutline, flashOutline, rocketOutline, moonOutline, syncOutline, cashOutline, hourglassOutline, speedometerOutline, flagOutline, constructOutline, timeOutline, trophyOutline, repeatOutline } from "ionicons/icons";
+import { S, money, api, settings, X } from "../../lib/store.js";
+import { num, day, minutes as minutesTxt } from "../../lib/format.js";
 import { loadAll, flatten, pastTemps, compute, headlines } from "../../lib/insights.js";
 
-const loading = ref(true), o = ref(null);
+const loading = ref(true), o = ref(null), score = ref(null);
+const parts = [["braking", "Braking"], ["flow", "With the flow"], ["acceleration", "Acceleration"], ["energy", "Battery use"]];
+const monthTxt = (k) => new Date(k + "-15").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+if (X() && api) api.req(`/api/vehicles/${settings.vin}/driving-score`).then((r) => { score.value = r; }).catch(() => {});
 onMounted(async () => {
   try {
     const all = await loadAll();
@@ -261,5 +339,14 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .badge.got .e { filter: none; }
 .badge.got small { color: var(--ok); font-weight: 600; }
 .u { font-size: 11px; font-weight: 500; color: var(--muted); }
+.stats.two { grid-template-columns: 1fr 1fr; }
+.score { display: grid; gap: var(--s3); }
+.sc-top { display: flex; gap: var(--s4); justify-content: center; }
+.sc-big { display: grid; justify-items: center; }
+.sc-big b { font-size: 40px; font-weight: 700; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; line-height: 1.1; }
+.sc-big span { font-size: 12px; color: var(--muted); }
+.sub.ok { color: var(--ok); }
+.val.warn { color: var(--warn); }
+.bars.short .b span { line-height: 1.2; text-align: center; height: auto; }
 .cnt { margin-left: var(--s2); text-transform: none; letter-spacing: 0; color: var(--ok); }
 </style>

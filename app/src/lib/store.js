@@ -13,7 +13,8 @@ export function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return
 // ------------------------------------------------------------------ settings (kept on this device only)
 export const settings = reactive(Object.assign(
   { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false, notifyEvents: [],
-    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15 },
+    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15,
+    nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
   safeJson(localStorage.getItem(KEY))
 ));
 delete settings.token; delete settings.session; delete settings.demo; delete settings.tab;

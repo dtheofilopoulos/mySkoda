@@ -3,7 +3,7 @@ const CACHE = "myskoda-1.9.2";
 const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "myskoda-prefs").map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener("fetch", (e) => {
@@ -25,8 +25,11 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
-    icon: "icon-192.png", badge: "icon-192.png", data: { url: "./#/home" } }));
+  // battery % on the app icon, when the bridge sent it and the person wants it
+  const badge = typeof m.soc === "number" && self.navigator.setAppBadge ? caches.open("myskoda-prefs").then((c) => c.match("badge")).then((r) => (r ? r.text() : "1"))
+    .then((on) => (on === "1" ? self.navigator.setAppBadge(Math.round(m.soc)) : null)).catch(() => {}) : Promise.resolve();
+  e.waitUntil(Promise.all([badge, self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
+    icon: "icon-192.png", badge: "icon-192.png", data: { url: "./#/home" } })]));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

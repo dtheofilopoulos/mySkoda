@@ -1,15 +1,29 @@
-// Opt-in notifications. The bridge only offers them when its owner has set them up (KV + VAPID key);
-// then it keeps this phone's push address and the API key, and looks at the car every 15 minutes.
+// Opt-in notifications, reminders and scheduled charge limits. While they're on, the bridge keeps this phone's
+// push address and the API key, looks at the car every 15 minutes and runs reminders every 5.
 import { reactive } from "vue";
-import { settings, save, bridgeUrl, api, carName } from "./store.js";
+import { S, settings, save, bridgeUrl, api, carName, safeJson } from "./store.js";
+import { tripRules } from "./plans.js";
 
 export const EVENT_LABELS = [
-  { id: "charged", label: "Charging finished", sub: "When the car reaches its charge limit" },
-  { id: "stopped", label: "Charging stopped early", sub: "Stopped below the limit while still plugged in" },
-  { id: "unlocked", label: "Left unlocked", sub: "Unlocked for 15 minutes or more" },
-  { id: "low", label: "Battery low", sub: "20 % or less and not plugged in" },
+  { id: "charged", group: "Charging", label: "Charging finished", sub: "When the car reaches its charge limit" },
+  { id: "stopped", group: "Charging", label: "Charging stopped early", sub: "Stopped below the limit while still plugged in" },
+  { id: "chargeStarted", group: "Charging", label: "Charging started", sub: "With the power and the battery %" },
+  { id: "chargeSlow", group: "Charging", label: "Charging slower than usual", sub: "Under half the usual power at home" },
+  { id: "plugTonight", group: "Charging", label: "Plug in tonight", sub: "An evening reminder when the battery is low" },
+  { id: "low", group: "Charging", label: "Battery low", sub: "20 % or less and not plugged in" },
+  { id: "farHome", group: "Charging", label: "Low battery far from home", sub: "When the range left is close to the way back" },
+  { id: "unlocked", group: "Safety", label: "Left unlocked", sub: "Unlocked for 15 minutes or more" },
+  { id: "unlockedNight", group: "Safety", label: "Unlocked at night", sub: "Once a night, during your night hours" },
+  { id: "open", group: "Safety", label: "Left open", sub: "A door, window, the boot or bonnet" },
+  { id: "moved", group: "Safety", label: "Car moved", sub: "During your night hours, or any time in Away mode" },
+  { id: "storm", group: "Safety", label: "Storm or hail coming", sub: "In the next 12 hours where the car is parked" },
+  { id: "cabinReady", group: "Climate", label: "Cabin ready", sub: "When climate reaches its temperature" },
+  { id: "service", group: "Reminders", label: "Service due", sub: "A month before the inspection date" },
+  { id: "key", group: "Reminders", label: "API key expiring", sub: "Two weeks and two days before" },
+  { id: "docs", group: "Reminders", label: "Documents expiring", sub: "Two weeks before, from Car documents" },
+  { id: "weekly", group: "Reminders", label: "Sunday summary", sub: "The week's kilometres, Sunday evening" },
 ];
-export const N = reactive({ available: false, checked: false, on: false, busy: false, error: "", lastCheck: null });
+export const N = reactive({ available: false, checked: false, on: false, busy: false, error: "", lastCheck: null, limits: [] });
 
 const ios = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -35,16 +49,39 @@ export async function checkNotify() {
       if (sub && api) {
         const st = await api.req("/api/notify/status", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) });
         N.on = !!st.subscribed; N.lastCheck = st.checked; N.error = st.error || "";
-        if (st.subscribed && st.events) { settings.notifyEvents = st.events; save(); }
+        if (st.subscribed && st.events) { settings.notifyEvents = st.events; save(); N.limits = st.limits || []; syncNotify(); }
       } else N.on = false;
     }
   } catch { N.available = false; }
   N.checked = true;
 }
-const events = () => (settings.notifyEvents?.length ? settings.notifyEvents : ["charged", "stopped", "unlocked"]);
+const events = () => (settings.notifyEvents?.length ? settings.notifyEvents : ["charged", "stopped", "unlocked", "open", "moved", "unlockedNight", "service", "key"]);
 
+/** Everything the bridge works with: your preferences, dates to remind you of, scheduled limits, the parking reminder. */
+function payload(sub) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const m = S.data?.maintenance;
+  const home = (S.data?.profiles?.profiles || S.plans?.profiles?.profiles || []).find((p) => /home|σπίτι/i.test(p.name || "") && p.lat != null);
+  const docs = (safeJson(localStorage.getItem("myskoda.docs." + settings.vin)).list || []).filter((d) => d.expires).map((d) => ({ name: d.name, expires: d.expires }));
+  const park = safeJson(localStorage.getItem("myskoda.parkend." + settings.vin));
+  return { subscription: sub.toJSON(), vin: settings.vin, events: events(), name: carName(),
+    prefs: { tz, nightFrom: settings.nightFrom || "23:00", nightTo: settings.nightTo || "06:00", plugPct: Number(settings.plugPct) || 40, plugAt: settings.plugAt || "20:00",
+      away: !!settings.away, home: home ? { lat: home.lat, lon: home.lon } : null },
+    facts: { serviceDue: m?.inspectionDays != null ? new Date(Date.now() + m.inspectionDays * 864e5).toISOString().slice(0, 10) : null, docs },
+    limits: [...(settings.limitRules || []), ...tripRules()], parking: park?.endsAt && Date.parse(park.endsAt) > Date.now() ? park : null };
+}
 async function send(sub) {
-  await api.req("/api/notify/subscribe", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON(), vin: settings.vin, events: events(), name: carName() }) });
+  const r = await api.req("/api/notify/subscribe", { method: "POST", body: JSON.stringify(payload(sub)) });
+  N.limits = r.limits || [];
+}
+let timer = null;
+/** Tell the bridge about changes (debounced); does nothing while notifications are off. */
+export function syncNotify() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    if (!N.on || !api) return;
+    try { const sub = await (await reg()).pushManager.getSubscription(); if (sub) await send(sub); } catch {}
+  }, 800);
 }
 export async function enableNotify() {
   N.busy = true;

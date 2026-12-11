@@ -97,25 +97,140 @@ export async function sendPush(env, sub, msg) {
   return r.status;
 }
 
-export const EVENTS = ["charged", "stopped", "unlocked", "low"];
+export const EVENTS = ["charged", "stopped", "unlocked", "low", "moved", "open", "unlockedNight", "plugTonight", "cabinReady", "chargeStarted", "chargeSlow", "service", "key", "weekly", "storm", "farHome", "docs"];
 
-/** What changed since the last check, as notifications. Pure, so it can be tested. */
-export function detect(prev, now, events, name = "Your car") {
+// local clock in the person's time zone
+function local(ms, tz) {
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz || "UTC", hour12: false, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    const h = Number(p.hour) % 24;
+    return { day: `${p.year}-${p.month}-${p.day}`, wd: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(p.weekday), h, m: Number(p.minute), hm: h * 60 + Number(p.minute) };
+  } catch { return local(ms, "UTC"); }
+}
+const inWindow = (hm, from, to) => (from <= to ? hm >= from && hm < to : hm >= from || hm < to);
+const toMin = (t, d) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || "")); return m ? Number(m[1]) * 60 + Number(m[2]) : d; };
+const metres = (a, b) => { const R = 6371e3, r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * R; };
+
+/** What changed since the last check, as notifications. Pure, so it can be tested.
+ *  ctx: { at (ms), prefs: { tz, nightFrom, nightTo, plugPct, plugAt, away }, facts: { serviceDue } } */
+export function detect(prev, now, events, name = "Your car", ctx = {}) {
   const out = [], flags = { ...(prev?.flags || {}) };
   const on = (e) => events.includes(e);
+  const at = ctx.at ?? Date.now(), pr = ctx.prefs || {}, L = local(at, pr.tz);
+  const night = inWindow(L.hm, toMin(pr.nightFrom, 23 * 60), toMin(pr.nightTo, 6 * 60));
   if (prev && prev.charging && !now.charging) {
     const target = now.targetPct ?? prev.targetPct ?? 100;
     if (now.socPct != null && now.socPct >= target - 2) { if (on("charged")) out.push({ title: `${name} is charged`, body: `${now.socPct} %${now.rangeKm != null ? ` · ${now.rangeKm} km range` : ""}.`, tag: "charge" }); }
     else if (now.pluggedIn && on("stopped")) out.push({ title: "Charging stopped", body: `${name} stopped at ${now.socPct ?? "?"} % and is still plugged in.`, tag: "charge", urgent: true });
   }
+  // charging started, and charging much slower than usual (AC)
+  if (prev && !prev.charging && now.charging && on("chargeStarted"))
+    out.push({ title: "Charging started", body: `${name} is charging${now.powerKw ? ` at ${now.powerKw} kW` : ""}${now.socPct != null ? `, now ${now.socPct} %` : ""}.`, tag: "charge" });
+  const kws = (prev?.kws || []).slice(-12);
+  if (now.charging && now.powerKw > 0 && now.chargeType !== "DC") {
+    const usual = kws.length >= 3 ? [...kws].sort((a, b) => a - b)[kws.length >> 1] : null;
+    if (usual >= 3 && now.powerKw < usual * 0.5 && prev?.charging && now.socPct < 95 && !flags.slow) {
+      if (on("chargeSlow")) out.push({ title: "Charging is slow", body: `${name} is charging at ${now.powerKw} kW, usually about ${usual} kW. Check the charger or the cable.`, tag: "charge" });
+      flags.slow = true;
+    }
+    if (now.powerKw >= 1) kws.push(now.powerKw);
+  }
+  if (!now.charging) flags.slow = false;
   // unlocked on two checks in a row (so not while you're getting in), once per unlock
   if (now.locked === false && prev?.locked === false && !flags.unlocked) { if (on("unlocked")) out.push({ title: `${name} is unlocked`, body: "It has been unlocked for a while. Lock it in the app.", tag: "lock", urgent: true }); flags.unlocked = true; }
   if (now.locked !== false) flags.unlocked = false;
+  // unlocked at night: once a night
+  if (now.locked === false && night && flags.nightLock !== L.day && !now.inMotion) {
+    if (on("unlockedNight")) out.push({ title: `${name} is unlocked tonight`, body: "Lock it in the app before you go to sleep.", tag: "lock", urgent: true });
+    flags.nightLock = L.day;
+  }
+  // something left open (doors, windows, boot, bonnet) on two checks in a row, while parked
+  const open = now.open || [], wasOpen = prev?.open || [];
+  const still = open.filter((x) => wasOpen.includes(x));
+  if (still.length && !now.inMotion && !flags.open) { if (on("open")) out.push({ title: `${name}: ${still.join(", ")} open`, body: "Left open for a while.", tag: "open", urgent: true }); flags.open = true; }
+  if (!open.length) flags.open = false;
+  // moved while parked: at night, or any time in Away mode
+  if (prev?.lat != null && now.lat != null && (night || pr.away) && metres(prev, now) > 300 && on("moved")) {
+    out.push({ title: `${name} is moving`, body: `It moved ${Math.round(metres(prev, now) / 100) / 10} km${now.address ? ` and is near ${now.address}` : ""}.${pr.away ? "" : " If that's you, ignore this."}`, tag: "moved", urgent: true });
+  }
+  // cabin ready: climate on and its ready time passed
+  if (now.climateOn && now.readyAt && Date.parse(now.readyAt) <= at && !flags.cabin) {
+    if (on("cabinReady")) out.push({ title: "Cabin ready", body: `${name} is at ${now.targetC ?? "the set"} °C.`, tag: "climate" });
+    flags.cabin = true;
+  }
+  if (!now.climateOn) flags.cabin = false;
   if (now.socPct != null && now.socPct <= 20 && !now.pluggedIn && !flags.low) { if (on("low")) out.push({ title: "Battery low", body: `${name} is at ${now.socPct} %${now.rangeKm != null ? ` (${now.rangeKm} km)` : ""}.`, tag: "low" }); flags.low = true; }
   if (now.socPct != null && now.socPct > 25) flags.low = false;
-  return { out, state: { charging: now.charging, locked: now.locked, socPct: now.socPct, targetPct: now.targetPct, flags } };
+  // plug in tonight: once a day, from the chosen time
+  const plugPct = Number(pr.plugPct) || 40;
+  if (L.hm >= toMin(pr.plugAt, 20 * 60) && L.h < 24 && flags.plug !== L.day && now.socPct != null) {
+    if (now.socPct < plugPct && !now.pluggedIn && on("plugTonight")) out.push({ title: "Plug in tonight?", body: `${name} is at ${now.socPct} %${now.rangeKm != null ? ` (${now.rangeKm} km)` : ""}.`, tag: "plug" });
+    flags.plug = L.day;
+  }
+  // service due in 30 days (the app tells the bridge the date), and the API key running out
+  const due = ctx.facts?.serviceDue ? Date.parse(ctx.facts.serviceDue) : null;
+  if (due && due - at < 30 * 864e5 && due > at - 864e5 && flags.service !== ctx.facts.serviceDue) {
+    if (on("service")) out.push({ title: "Service due soon", body: `${name}'s inspection is due ${new Date(due).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: pr.tz || "UTC" })}.`, tag: "service" });
+    flags.service = ctx.facts.serviceDue;
+  }
+  const kx = now.keyExpiresAt ? Date.parse(now.keyExpiresAt) : null;
+  for (const [d, f] of [[14, "key14"], [2, "key2"]]) if (kx && kx - at < d * 864e5 && kx > at && !flags[f]) {
+    if (on("key")) out.push({ title: "Your Škoda API key expires soon", body: `It stops working ${new Date(kx).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: pr.tz || "UTC" })}. Make a new one in the MyŠkoda app and paste it in mySkoda's Settings.`, tag: "key" });
+    flags[f] = true;
+  }
+  // storm or hail on its way where the car is parked (Open-Meteo, looked up every few hours)
+  if (now.storm && flags.storm !== L.day && !now.inMotion) {
+    if (on("storm")) out.push({ title: now.storm.hail ? "Hail expected near the car" : "Storm expected near the car", body: `${now.storm.when}${now.storm.gust ? `, gusts up to ${now.storm.gust} km/h` : ""}. Park under cover if you can.`, tag: "storm", urgent: true });
+    flags.storm = L.day;
+  }
+  // low battery far from home: not enough range to get back with some to spare
+  const home = pr.home;
+  if (home?.lat != null && now.lat != null && now.rangeKm != null && !now.charging) {
+    const km = (metres(home, now) * 1.3) / 1000;
+    const short = km > 5 && now.rangeKm < km + 20;
+    if (short && !flags.far) { if (on("farHome")) out.push({ title: "Charge before heading home", body: `${now.rangeKm} km of range left and about ${Math.round(km)} km to get home.`, tag: "far", urgent: true }); flags.far = true; }
+    if (!short) flags.far = false;
+  }
+  // documents (insurance, registration, inspection) expiring in two weeks
+  for (const d of (ctx.facts?.docs || []).slice(0, 20)) {
+    const t = Date.parse(d.expires), f = `doc:${d.name}:${d.expires}`;
+    if (t && t - at < 14 * 864e5 && t > at - 864e5 && !flags[f]) {
+      if (on("docs")) out.push({ title: `${d.name} expires soon`, body: `It runs out ${new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: pr.tz || "UTC" })}.`, tag: "docs" });
+      flags[f] = true;
+    }
+  }
+  // Sunday evening: the week in one line (km from the odometer)
+  const week = { ...(prev?.week || {}) };
+  if (now.odo != null && (week.odo == null || (L.wd === 0 && week.day !== L.day && L.h < 12))) { week.odo = now.odo; week.day = L.day; }
+  if (L.wd === 6 && L.h >= 19 && flags.weekly !== L.day && week.odo != null && now.odo != null) {
+    if (on("weekly")) out.push({ title: "Your week", body: `${Math.max(0, now.odo - week.odo)} km this week. ${name} is at ${now.socPct ?? "?"} %${now.rangeKm != null ? `, ${now.rangeKm} km range` : ""}.`, tag: "weekly" });
+    flags.weekly = L.day;
+  }
+  return { out, state: { charging: now.charging, locked: now.locked, socPct: now.socPct, targetPct: now.targetPct, open, lat: now.lat ?? prev?.lat ?? null, lon: now.lon ?? prev?.lon ?? null, kws, week, flags } };
 }
 
+/** Reminders and scheduled charge limits: no request to Škoda unless a limit is due. */
+export function dueJobs(rec, at, lastRun) {
+  const jobs = [], pr = rec.prefs || {}, from = lastRun ?? at - 5 * 60e3;
+  if (rec.parking?.endsAt) { const t = Date.parse(rec.parking.endsAt) - 10 * 60e3; if (t <= at) jobs.push({ kind: "parking" }); }
+  for (const r of rec.limits || []) {
+    let when = null;
+    if (r.at) when = Date.parse(r.at);
+    else if (Array.isArray(r.days) && r.time) {
+      // the most recent weekly slot at or before now
+      const L = local(at, pr.tz), mins = toMin(r.time, null);
+      for (let back = 0; back < 7 && when == null; back++) {
+        const wd = (L.wd - back + 7) % 7;
+        if (!r.days.includes(wd)) continue;
+        const t = at - ((back * 1440 + L.hm - mins) * 60e3);
+        if (t <= at) when = t;
+      }
+    }
+    if (when != null && when <= at && when > from && when > at - 36e5) jobs.push({ kind: "limit", rule: r });
+  }
+  return jobs;
+}
 const subKey = async (endpoint) => "sub:" + b64u.encode(await crypto.subtle.digest("SHA-256", enc.encode(endpoint))).slice(0, 32);
 
 export function validSub(s) {
@@ -123,39 +238,76 @@ export function validSub(s) {
   catch { return false; }
 }
 
-export async function subscribe(env, { subscription, vin, apiKey, events, name }) {
+const clean = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
+export async function subscribe(env, { subscription, vin, apiKey, events, name, prefs, facts, limits, parking }) {
+  const k = await subKey(subscription.endpoint), old = JSON.parse((await env.NOTIFY.get(k)) || "null");
+  const rules = (Array.isArray(limits) ? limits : []).slice(0, 20).map((r) => ({ id: String(r.id || "").slice(0, 40), limit: Math.max(50, Math.min(100, Math.round(Number(r.limit) / 10) * 10)),
+    ...(r.at ? { at: new Date(r.at).toISOString() } : { days: (r.days || []).filter((d) => d >= 0 && d < 7), time: /^\d{1,2}:\d{2}$/.test(r.time) ? r.time : "18:00" }), label: String(r.label || "").slice(0, 60) }))
+    .filter((r) => r.at ? !isNaN(Date.parse(r.at)) : r.days.length);
   const rec = { sub: { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } }, vin, apiKey,
-    events: (events || []).filter((e) => EVENTS.includes(e)), name: String(name || "").slice(0, 40) || null, state: null, at: Date.now() };
-  await env.NOTIFY.put(await subKey(subscription.endpoint), JSON.stringify(rec));
+    events: (events || []).filter((e) => EVENTS.includes(e)), name: String(name || "").slice(0, 40) || null,
+    prefs: clean(prefs, ["tz", "nightFrom", "nightTo", "plugPct", "plugAt", "away", "home"]), facts: clean(facts, ["serviceDue", "docs"]), limits: rules,
+    parking: parking?.endsAt && !isNaN(Date.parse(parking.endsAt)) ? { endsAt: new Date(parking.endsAt).toISOString(), note: String(parking.note || "").slice(0, 80) } : null,
+    state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };
+  await env.NOTIFY.put(k, JSON.stringify(rec));
   return rec;
 }
 export async function unsubscribe(env, endpoint) { await env.NOTIFY.delete(await subKey(endpoint)); }
 export async function getSub(env, endpoint) { const t = await env.NOTIFY.get(await subKey(endpoint)); return t ? JSON.parse(t) : null; }
 
-/** The cron: one look at each subscribed car (shared with the app's cache), then any notifications. */
-export async function runChecks(env, look) {
+/** The cron (every 5 minutes): reminders and scheduled limits each time; a look at the car every 15 minutes. */
+export async function runChecks(env, look, { act = null, car = true, at = Date.now() } = {}) {
   if (!pushReady(env)) return { checked: 0 };
   let cursor, checked = 0, sent = 0;
   do {
     const page = await env.NOTIFY.list({ prefix: "sub:", cursor });
     for (const k of page.keys) {
       const rec = JSON.parse((await env.NOTIFY.get(k.name)) || "null");
-      if (!rec || !rec.events?.length) continue;
+      if (!rec) continue;
+      const msgs = [];
       try {
-        const now = await look(rec);
-        const { out, state } = detect(rec.state, now, rec.events, rec.name || "Your car");
-        let gone = false;
-        for (const m of out) { const st = await sendPush(env, rec.sub, m); sent++; if (st === 404 || st === 410) { gone = true; break; } }
-        if (gone) { await env.NOTIFY.delete(k.name); continue; }
-        rec.state = state; rec.checked = Date.now(); delete rec.error;
-        await env.NOTIFY.put(k.name, JSON.stringify(rec));
-      } catch (e) {
-        rec.error = String(e.message || e).slice(0, 160);
-        await env.NOTIFY.put(k.name, JSON.stringify(rec));
-      }
+        for (const j of dueJobs(rec, at, rec.lastRun)) {
+          if (j.kind === "parking") { msgs.push({ title: "Parking ends in 10 minutes", body: rec.parking.note || "Time to move the car or top up the ticket.", tag: "parking", urgent: true }); rec.parking = null; }
+          if (j.kind === "limit" && act) {
+            try { await act(rec, "charge_limit", { limit: j.rule.limit }); msgs.push({ title: `Charge limit ${j.rule.limit} %`, body: j.rule.label || "Set by your schedule.", tag: "limit" }); }
+            catch (e) { msgs.push({ title: "Couldn't change the charge limit", body: `${j.rule.label ? j.rule.label + ": " : ""}${String(e.message || e).slice(0, 120)}`, tag: "limit" }); }
+            if (j.rule.at) rec.limits = rec.limits.filter((r) => r !== j.rule);
+          }
+        }
+        rec.lastRun = at;
+        if (car && rec.events?.length) {
+          const now = await look(rec);
+          // weather where the car is: at most every 3 hours
+          if (rec.events.includes("storm") && now.lat != null) {
+            const wx = rec.wx || {};
+            if (!wx.at || at - wx.at > 3 * 36e5) { rec.wx = { at, alert: await stormAhead(now.lat, now.lon, rec.prefs?.tz).catch(() => null) }; }
+            now.storm = rec.wx.alert;
+          }
+          const { out, state } = detect(rec.state, now, rec.events, rec.name || "Your car", { at, prefs: rec.prefs, facts: rec.facts });
+          msgs.push(...out); rec.state = state; rec.checked = at; delete rec.error;
+        }
+      } catch (e) { rec.error = String(e.message || e).slice(0, 160); }
+      let gone = false;
+      for (const m of msgs) { const st = await sendPush(env, rec.sub, { ...m, soc: rec.state?.socPct ?? null }); sent++; if (st === 404 || st === 410) { gone = true; break; } }
+      if (gone) { await env.NOTIFY.delete(k.name); continue; }
+      await env.NOTIFY.put(k.name, JSON.stringify(rec));
       checked++;
     }
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
   return { checked, sent };
+}
+
+/** Thunderstorm, hail or strong gusts in the next 12 hours (Open-Meteo, free and keyless). */
+export async function stormAhead(lat, lon, tz = "UTC") {
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&hourly=weather_code,wind_gusts_10m&forecast_hours=12&timezone=${encodeURIComponent(tz || "UTC")}`);
+  const j = await r.json(), h = j.hourly || {};
+  for (let i = 0; i < (h.time || []).length; i++) {
+    const code = h.weather_code?.[i], gust = h.wind_gusts_10m?.[i];
+    if ([95, 96, 99].includes(code) || gust >= 75) {
+      const when = String(h.time[i]).slice(11, 16);
+      return { hail: code === 96 || code === 99, gust: gust >= 60 ? Math.round(gust) : null, when: `Around ${when}` };
+    }
+  }
+  return null;
 }

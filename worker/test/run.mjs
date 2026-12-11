@@ -4,7 +4,7 @@ import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
-import { detect, encryptPayload, runChecks, Notifier, _resetVapid } from "../src/push.js";
+import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid } from "../src/push.js";
 
 const ORIGIN = "https://dtheofilopoulos.github.io";
 async function call(method, path, { body, access, refresh, key, env = {} } = {}) {
@@ -414,5 +414,120 @@ await t("notifications with no setup: Durable Object storage, push key made on f
   assert.equal(pushed.length, 1); assert.ok(pushed[0].headers.Authorization.endsWith("k=" + a.publicKey));
   await call("POST", "/api/notify/unsubscribe", { env, body: { endpoint: subscription.endpoint } });
   assert.equal([...storage.keys()].filter((k) => k.startsWith("sub:")).length, 0);
+});
+await t("driving score, software update, climate timers (extras)", async () => {
+  const tk = A();
+  let r = await call("GET", `/api/vehicles/${VIN}/driving-score`, tk);
+  assert.equal(r.data.week.main, 82); assert.equal(r.data.week.flow, 75); assert.equal(r.data.month.main, 79);
+  r = await call("GET", `/api/vehicles/${VIN}/software`, tk);
+  assert.deepEqual(r.data, { status: "UPDATE_AVAILABLE", version: "5.4.4", notes: "https://content.vw.io/notes", updated: null });
+  r = await call("POST", `/api/vehicles/${VIN}/actions/climate_timer`, { ...tk, body: { id: 1, enabled: true, time: "06:45", days: ["MONDAY", "FRIDAY"] } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(state.lastBody[`/api/v2/air-conditioning/${VIN}/timers`] ?? state.lastBody[`/v2/air-conditioning/${VIN}/timers`], { timers: [{ id: 1, enabled: true, time: "06:45", type: "RECURRING", selectedDays: ["MONDAY", "FRIDAY"] }] });
+});
+await t("more notifications: night, open, moved, cabin, slow charging, plug-in reminder, service, key, weekly", async () => {
+  const ATH = { tz: "Europe/Athens", nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00" };
+  const all = ["unlockedNight", "open", "moved", "cabinReady", "chargeSlow", "chargeStarted", "plugTonight", "service", "key", "weekly"];
+  const at = (iso) => Date.parse(iso);
+  const run = (prev, now, when, extra = {}) => detect(prev, now, all, "Rocky", { at: at(when), prefs: { ...ATH, ...extra }, facts: { serviceDue: "2027-01-05" } });
+  // unlocked at 23:30 Athens (21:30 UTC): once a night
+  let r = run(null, { locked: false, lat: 38, lon: 23.7 }, "2026-12-12T21:30:00Z");
+  assert.ok(r.out.some((m) => m.title === "Rocky is unlocked tonight"));
+  assert.ok(!run(r.state, { locked: false, lat: 38, lon: 23.7 }, "2026-12-12T21:45:00Z").out.some((m) => /tonight/.test(m.title)));
+  // the boot open on two checks
+  r = run(null, { locked: true, open: ["boot"] }, "2026-12-12T10:00:00Z");
+  assert.ok(!r.out.some((m) => m.tag === "open"));
+  assert.equal(run(r.state, { locked: true, open: ["boot"] }, "2026-12-12T10:15:00Z").out.find((m) => m.tag === "open").title, "Rocky: boot open");
+  // moved 2 km at 03:00 Athens: theft alert; at noon only in Away mode
+  r = run({ lat: 38, lon: 23.7 }, { lat: 38.018, lon: 23.7, address: "Marousi" }, "2026-12-13T01:00:00Z");
+  assert.match(r.out.find((m) => m.tag === "moved").body, /moved 2 km and is near Marousi/);
+  assert.ok(!run({ lat: 38, lon: 23.7 }, { lat: 38.018, lon: 23.7 }, "2026-12-13T10:00:00Z").out.some((m) => m.tag === "moved"));
+  assert.ok(run({ lat: 38, lon: 23.7 }, { lat: 38.018, lon: 23.7 }, "2026-12-13T10:00:00Z", { away: true }).out.some((m) => m.tag === "moved"));
+  // cabin ready once climate passes its ready time
+  r = run(null, { climateOn: true, readyAt: "2026-12-12T07:10:00Z", targetC: 22 }, "2026-12-12T07:12:00Z");
+  assert.equal(r.out.find((m) => m.tag === "climate").body, "Rocky is at 22 °C.");
+  // charging slower than usual (AC 11 kW, then 3.7)
+  let st = null;
+  for (const kw of [11, 11, 11, 11]) st = run(st, { charging: true, powerKw: kw, socPct: 50 }, "2026-12-12T12:00:00Z").state;
+  r = run(st, { charging: true, powerKw: 3.7, socPct: 55 }, "2026-12-12T12:15:00Z");
+  assert.match(r.out.find((m) => m.title === "Charging is slow").body, /3.7 kW, usually about 11 kW/);
+  // plug in tonight at 20:00 Athens, below 40 %, once a day
+  r = run(null, { socPct: 31, pluggedIn: false, rangeKm: 110 }, "2026-12-12T18:05:00Z");
+  assert.equal(r.out.find((m) => m.tag === "plug").body, "Rocky is at 31 % (110 km).");
+  assert.ok(!run(r.state, { socPct: 30, pluggedIn: false }, "2026-12-12T18:20:00Z").out.some((m) => m.tag === "plug"));
+  // service in 24 days, key in 10 days
+  r = run(null, { keyExpiresAt: "2026-12-22T00:00:00Z" }, "2026-12-12T09:00:00Z");
+  assert.ok(r.out.some((m) => m.tag === "service")); assert.ok(r.out.some((m) => m.tag === "key"));
+  // Sunday 19:00: the week's km from the odometer
+  st = run(null, { odo: 1500 }, "2026-12-07T08:00:00Z").state;  // Monday
+  r = run(st, { odo: 1682, socPct: 64, rangeKm: 250 }, "2026-12-13T17:30:00Z"); // Sunday 19:30 Athens
+  assert.equal(r.out.find((m) => m.tag === "weekly").body, "182 km this week. Rocky is at 64 %, 250 km range.");
+});
+await t("scheduled charge limits and the parking reminder", async () => {
+  const rec = { prefs: { tz: "Europe/Athens" }, limits: [{ id: "fri", days: [4], time: "18:00", limit: 100, label: "Weekend" }, { id: "trip", at: "2026-12-12T18:00:00Z", limit: 90 }],
+    parking: { endsAt: "2026-12-11T16:00:00Z" } };
+  // Friday 18:00 Athens = 16:00 UTC: the weekly rule and the parking reminder are due
+  let jobs = dueJobs(rec, Date.parse("2026-12-11T16:02:00Z"), Date.parse("2026-12-11T15:57:00Z"));
+  assert.deepEqual(jobs.map((j) => j.kind + (j.rule ? ":" + j.rule.id : "")).sort(), ["limit:fri", "parking"]);
+  assert.equal(dueJobs(rec, Date.parse("2026-12-11T16:07:00Z"), Date.parse("2026-12-11T16:02:00Z")).filter((j) => j.kind === "limit").length, 0, "not twice");
+  // through the cron: the limit is set on the car, a push says so, the one-off rule goes away
+  const kv = new Map(); const NOTIFY = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); },
+    list: async ({ prefix }) => ({ keys: [...kv.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  _resetVapid();
+  const env = { NOTIFY, VAPID_JWK: JSON.stringify(crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" })) };
+  const ua = crypto.createECDH("prime256v1"); ua.generateKeys();
+  const subscription = { endpoint: "https://push.example/s", keys: { p256dh: ua.getPublicKey().toString("base64url"), auth: crypto.randomBytes(16).toString("base64url") } };
+  const s = await call("POST", "/api/notify/subscribe", { env, key: "KEY1", body: { subscription, vin: VIN, events: [], prefs: { tz: "Europe/Athens" }, limits: [{ id: "trip", at: "2026-12-12T18:00:00Z", limit: 92, label: "Nafplio tomorrow" }] } });
+  assert.equal(s.data.limits[0].limit, 90, "rounded to the car's 10 % steps");
+  const acts = [], pushed = [], real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith("https://push.example") ? (pushed.push(o), new Response(null, { status: 201 })) : real(u, o));
+  try {
+    await runChecks(env, null, { at: Date.parse("2026-12-12T17:58:00Z"), car: false, act: async (r, n, b) => acts.push([n, b]) });
+    assert.equal(acts.length, 0);
+    await runChecks(env, null, { at: Date.parse("2026-12-12T18:03:00Z"), car: false, act: async (r, n, b) => acts.push([n, b]) });
+  } finally { globalThis.fetch = real; }
+  assert.deepEqual(acts, [["charge_limit", { limit: 90 }]]); assert.equal(pushed.length, 1);
+  assert.equal(JSON.parse([...kv.values()].find((v) => v.includes("push.example/s"))).limits.length, 0);
+});
+await t("storm, far from home, documents", async () => {
+  const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };
+  const run = (prev, now, extra = {}) => detect(prev, now, ["storm", "farHome", "docs"], "Rocky", { at: Date.parse("2026-12-12T10:00:00Z"), prefs: pr, ...extra });
+  assert.match(run(null, { storm: { hail: true, when: "Around 16:00", gust: 80 } }).out[0].body, /Around 16:00, gusts up to 80 km\/h/);
+  // Nafplio (≈110 km away by air) with 120 km left: warn once
+  let r = run(null, { lat: 37.567, lon: 22.806, rangeKm: 120 });
+  assert.equal(r.out[0].title, "Charge before heading home");
+  assert.equal(run(r.state, { lat: 37.567, lon: 22.806, rangeKm: 118 }).out.length, 0);
+  assert.equal(run(null, { lat: 37.567, lon: 22.806, rangeKm: 260 }).out.length, 0);
+  r = run(null, {}, { facts: { docs: [{ name: "Insurance", expires: "2026-12-20" }, { name: "Road tax", expires: "2027-06-01" }] } });
+  assert.deepEqual(r.out.map((m) => m.title), ["Insurance expires soon"]);
+  // the forecast check
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ hourly: { time: ["2026-12-12T13:00", "2026-12-12T14:00"], weather_code: [3, 96], wind_gusts_10m: [20, 50] } }));
+  try { assert.deepEqual(await stormAhead(38, 23.7, "Europe/Athens"), { hail: true, gust: null, when: "Around 14:00" }); } finally { globalThis.fetch = real; }
+});
+await t("read-only link and calendar feed", async () => {
+  const storage = new Map();
+  const st = { get: async (k) => storage.get(k), put: async (k, v) => { storage.set(k, v); }, delete: async (k) => { storage.delete(k); },
+    list: async ({ prefix }) => new Map([...storage].filter(([k]) => k.startsWith(prefix))) };
+  const obj = new Notifier({ storage: st });
+  const env = { NOTIFY_DO: { idFromName: (n) => n, get: () => ({ fetch: (u, init) => obj.fetch(new Request(u, init)) }) } };
+  _resetVapid();
+  const mk = await call("POST", "/api/share", { env, key: "KEY1", body: { vin: VIN, name: "Rocky", location: false } });
+  const token = mk.data.token; assert.ok(token.length >= 30);
+  let r = await call("GET", `/api/share/${token}`, { env });
+  assert.equal(r.status, 200); assert.equal(r.data.name, "Rocky"); assert.equal(typeof r.data.socPct, "number");
+  assert.ok(!("lat" in r.data) && !JSON.stringify(r.data).includes("KEY1"), "no location when not shared, never the key");
+  await call("POST", `/api/share/${token}/revoke`, { env });
+  assert.equal((await call("GET", `/api/share/${token}`, { env })).status, 404);
+  const sid = "s".repeat(43);
+  assert.deepEqual((await call("GET", `/api/sync/${sid}`, { env })).data, { blob: null, at: null });
+  assert.equal((await call("POST", `/api/sync/${sid}`, { env, body: { blob: "iv_x.cipher-1" } })).status, 200);
+  assert.equal((await call("GET", `/api/sync/${sid}`, { env })).data.blob, "iv_x.cipher-1");
+  assert.equal((await call("POST", `/api/sync/${sid}`, { env, body: { blob: "<script>" } })).status, 400);
+  const ct = "c".repeat(32);
+  r = await call("POST", `/api/cal/${ct}`, { env, body: { name: "Rocky", events: [{ id: "t1", title: "Nafplio", start: "2026-12-13T07:00:00Z" }, { id: "bad", start: "nope" }] } });
+  assert.equal(r.data.count, 1);
+  const ics = await (await worker.fetch(new Request(`https://b.example/api/cal/${ct}.ics`), env)).text();
+  assert.match(ics, /BEGIN:VCALENDAR[\s\S]*SUMMARY:Nafplio[\s\S]*END:VCALENDAR/);
 });
 console.log(`\n${pass} checks passed`);

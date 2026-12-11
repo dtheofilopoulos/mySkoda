@@ -1,4 +1,4 @@
-import { withStore, Notifier, pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
+import { withStore, Notifier, b64u, pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
 /**
  * mySkoda bridge for Cloudflare Workers.
  *
@@ -681,6 +681,14 @@ async function action(api, vin, name, b) {
     reduced_current: () => api.put(`${ch}/set-charging-current`, { chargingCurrent: b.enabled ? "REDUCED" : "MAXIMUM" }),
     auto_unlock_plug: () => api.put(`${ch}/set-auto-unlock-plug`, { autoUnlockPlug: b.enabled ? "PERMANENT" : "OFF" }),
     departure_timer: () => updateDepartureTimer(api, vin, b),
+    climate_timer: async () => {
+      const ac = await api.get(`/v2/air-conditioning/${vin}`);
+      const t = (ac.timers || []).find((x) => x.id === b.id);
+      if (!t) throw bad("unknown climate timer");
+      const out = { id: t.id, enabled: "enabled" in b ? !!b.enabled : !!t.enabled, time: String("time" in b ? parseHHMM(b.time) : t.time).slice(0, 5),
+        type: "RECURRING", selectedDays: "days" in b ? parseDays(b.days) : t.selectedDays || [] };
+      await api.post(`/v2/air-conditioning/${vin}/timers`, { timers: [out] });
+    },
     charging_profile: () => updateChargingProfile(api, vin, b),
   };
   if (!actions[name]) throw new HttpError(404, `unknown action ${name}`);
@@ -988,7 +996,11 @@ export default {
   // every 15 minutes when notifications are set up: at most 4 of Škoda's 20 hourly requests per car, fewer when the app has just looked
   async scheduled(event, env, ctx) {
     env = withStore(env);
-    ctx.waitUntil(runChecks(env, async (rec) => summarize(await overviewPublic(new PublicApi(rec.apiKey), null, rec.vin, "normal"))));
+    const at = event?.scheduledTime || Date.now();
+    // every 5 minutes for reminders and scheduled limits; the car itself every 15 (at most 4 of 20 hourly requests)
+    const car = new Date(at).getUTCMinutes() % 15 < 5;
+    ctx.waitUntil(runChecks(env, async (rec) => snapshot(await overviewPublic(new PublicApi(rec.apiKey), null, rec.vin, "normal")),
+      { at, car, act: (rec, name, body) => actionPublic(new PublicApi(rec.apiKey), rec.vin, name, body) }));
   },
   async fetch(req, env = {}) {
     env = withStore(env);
@@ -1011,6 +1023,61 @@ export default {
       }
       if (path === "/api/logout") return json({ ok: true }, 200, cors);
 
+      // read-only links (family, Home Assistant) and the calendar feed: the store keeps them under a random token
+      let sm2;
+      if ((sm2 = path.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})$/)) && req.method === "GET") {
+        if (!pushReady(env)) throw new HttpError(404, "Not found");
+        const sh = JSON.parse((await env.NOTIFY.get("share:" + sm2[1])) || "null");
+        if (!sh || (sh.expires && Date.parse(sh.expires) < Date.now())) throw new HttpError(404, "This link has been switched off.");
+        const d = await overviewPublic(new PublicApi(sh.apiKey), null, sh.vin, "normal");
+        const sn = snapshot(d), c = d.charging || {};
+        return json({ name: sh.name || d.vehicle?.name || "Car", socPct: sn.socPct, rangeKm: sn.rangeKm, locked: sn.locked, charging: sn.charging, pluggedIn: sn.pluggedIn,
+          powerKw: sn.charging ? sn.powerKw : null, fullAt: sn.charging ? c.fullAt ?? null : null, targetPct: sn.targetPct, climateOn: sn.climateOn, open: sn.open, inMotion: sn.inMotion,
+          ...(sh.location !== false ? { address: sn.address, lat: sn.lat, lon: sn.lon } : {}), updated: sn.updated, odometerKm: sn.odo }, 200, { ...cors, "Access-Control-Allow-Origin": "*" });
+      }
+      if (path === "/api/share" && req.method === "POST") {
+        if (!pushReady(env)) throw new HttpError(404, "Not found");
+        const key = (req.headers.get("X-Api-Key") || "").trim(); if (!key) throw bad("Add your API key in Settings first.");
+        const b = await req.json().catch(() => ({})), vin = check(String(b.vin || ""));
+        await pubVehicle(new PublicApi(key), vin, "normal");
+        const token = b64u.encode(crypto.getRandomValues(new Uint8Array(24)));
+        await env.NOTIFY.put("share:" + token, JSON.stringify({ apiKey: key, vin, name: String(b.name || "").slice(0, 40), location: b.location !== false,
+          expires: b.days ? new Date(Date.now() + Math.min(365, Number(b.days)) * 864e5).toISOString() : null, created: new Date().toISOString() }));
+        return json({ token }, 200, cors);
+      }
+      if ((sm2 = path.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})\/revoke$/)) && req.method === "POST") {
+        if (pushReady(env)) await env.NOTIFY.delete("share:" + sm2[1]);
+        return json({ ok: true }, 200, cors);
+      }
+      // device sync: an encrypted blob the bridge can't read (the passphrase never leaves the phones)
+      if ((sm2 = path.match(/^\/api\/sync\/([A-Za-z0-9_-]{40,64})$/))) {
+        if (!pushReady(env)) throw new HttpError(404, "Not found");
+        if (req.method === "POST") {
+          const b = await req.json().catch(() => ({}));
+          if (b.remove) { await env.NOTIFY.delete("sync:" + sm2[1]); return json({ ok: true }, 200, cors); }
+          const blob = String(b.blob || "");
+          if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(blob) || blob.length > 125_000) throw bad("That doesn't look like mySkoda's sync data, or it is too big.");
+          await env.NOTIFY.put("sync:" + sm2[1], JSON.stringify({ blob, at: Date.now() }));
+          return json({ ok: true, at: Date.now() }, 200, cors);
+        }
+        const v = JSON.parse((await env.NOTIFY.get("sync:" + sm2[1])) || "null");
+        return json(v || { blob: null, at: null }, 200, cors);
+      }
+      if ((sm2 = path.match(/^\/api\/cal\/([A-Za-z0-9_-]{20,64})(\.ics)?$/))) {
+        if (!pushReady(env)) throw new HttpError(404, "Not found");
+        if (req.method === "POST") {
+          const b = await req.json().catch(() => ({}));
+          if (b.remove) { await env.NOTIFY.delete("cal:" + sm2[1]); return json({ ok: true }, 200, cors); }
+          const events = (Array.isArray(b.events) ? b.events : []).slice(0, 200).map((e) => ({ id: String(e.id || "").slice(0, 60), title: String(e.title || "").slice(0, 120),
+            start: e.start, end: e.end || null, allDay: !!e.allDay, note: String(e.note || "").slice(0, 300) })).filter((e) => e.id && !isNaN(Date.parse(e.start)));
+          await env.NOTIFY.put("cal:" + sm2[1], JSON.stringify({ name: String(b.name || "Car").slice(0, 40), events }));
+          return json({ ok: true, count: events.length }, 200, cors);
+        }
+        const c = JSON.parse((await env.NOTIFY.get("cal:" + sm2[1])) || "null");
+        if (!c) throw new HttpError(404, "Not found");
+        return new Response(icsFeed(c), { status: 200, headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "no-store" } });
+      }
+
       // opt-in notifications (storage: the Notifier Durable Object, see wrangler.toml)
       if (path === "/api/notify" && req.method === "GET") return json(pushReady(env) ? { available: true, publicKey: await vapidPublic(env), events: EVENTS } : { available: false }, 200, cors);
       if (path.startsWith("/api/notify/") && req.method === "POST") {
@@ -1024,12 +1091,13 @@ export default {
           if (!validSub(b.subscription)) throw bad("invalid subscription");
           const vin = check(String(b.vin || ""));
           await pubVehicle(new PublicApi(key), vin, "normal"); // the key works for this car (uses the cache when it can)
-          const rec = await subscribe(env, { subscription: b.subscription, vin, apiKey: key, events: b.events, name: b.name });
-          return json({ ok: true, events: rec.events }, 200, cors);
+          const rec = await subscribe(env, { subscription: b.subscription, vin, apiKey: key, events: b.events, name: b.name, prefs: b.prefs, facts: b.facts, limits: b.limits, parking: b.parking });
+          return json({ ok: true, events: rec.events, limits: rec.limits, parking: rec.parking }, 200, cors);
         }
         if (path === "/api/notify/unsubscribe") { await unsubscribe(env, endpoint); return json({ ok: true }, 200, cors); }
         const rec = await getSub(env, endpoint);
-        if (path === "/api/notify/status") return json(rec ? { subscribed: true, events: rec.events, checked: rec.checked || null, error: rec.error || null } : { subscribed: false }, 200, cors);
+        if (path === "/api/notify/status") return json(rec ? { subscribed: true, events: rec.events, prefs: rec.prefs || {}, limits: rec.limits || [], parking: rec.parking || null,
+          checked: rec.checked || null, error: rec.error || null } : { subscribed: false }, 200, cors);
         if (path === "/api/notify/test") {
           if (!rec) throw new HttpError(404, "This phone isn't subscribed.");
           const st = await sendPush(env, rec.sub, { title: "Test notification", body: "It works. You'll hear from your car here.", tag: "test" });
@@ -1058,6 +1126,20 @@ export default {
       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") {
         const force = url.searchParams.get("refresh") === "1";
         result = pub ? await overviewPublic(pub, api, check(m[1]), force ? "force" : "normal") : await overview(needOld(), check(m[1]), force);
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/driving-score$/))) {
+        result = normDrivingScore(await needOld().get(`/v2/vehicle-status/${check(m[1])}/driving-score`));
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/equipment$/))) {
+        const eq = await needOld().get(`/v1/vehicle-information/${check(m[1])}/equipment`);
+        result = (eq?.equipment || []).map((e) => ({ name: e.name ?? "", description: e.description ?? "", video: /^https:\/\//.test(e.videoUrl || "") ? e.videoUrl : null }));
+      } else if (path === "/api/loyalty") {
+        const user = await needOld().get("/v1/users");
+        const id = encodeURIComponent(user?.id || "");
+        const [mem, badges] = await Promise.all([api.get(`/v2/loyalty-program/members/${id}`), api.get(`/v2/loyalty-program/members/${id}/badges`).catch(() => null)]);
+        const all = (badges?.categoryBadges || []).flatMap((c) => (c.badges || []).map((x) => ({ name: x.name, description: x.description, collected: !!x.collected, image: /^https:\/\//.test(x.image || "") ? x.image : null, category: c.name })));
+        result = { points: mem?.pointBalance ?? null, streak: mem?.dailyCheckInChallenge?.streakLength ?? null, badges: all };
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/software$/))) {
+        const sw = await needOld().get(`/v1/vehicle-information/${check(m[1])}/software-version/update-status`);
+        result = { status: sw?.status ?? null, version: sw?.currentSoftwareVersion ?? null, notes: /^https:\/\//.test(sw?.releaseNotesUrl || "") ? sw.releaseNotesUrl : null, updated: sw?.carCapturedTimestamp ?? null };
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/trips$/))) {
         const period = url.searchParams.get("period") === "month" ? "month" : "week";
         const offset = Math.max(0, Math.min(52, parseInt(url.searchParams.get("offset") || "0", 10) || 0));
@@ -1085,6 +1167,38 @@ export default {
     }
   },
 };
+
+/** Saved trips and service dates as a calendar the iPhone can subscribe to. */
+export function icsFeed(c) {
+  const esc = (t) => String(t || "").replace(/\\/g, "\\\\").replace(/[,;]/g, (m) => "\\" + m).replace(/\n/g, "\\n");
+  const dt = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const d8 = (iso) => String(iso).slice(0, 10).replace(/-/g, "");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//mySkoda//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${esc(c.name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
+  for (const e of c.events) {
+    lines.push("BEGIN:VEVENT", `UID:${esc(e.id)}@myskoda`, `DTSTAMP:${dt(new Date().toISOString())}`);
+    if (e.allDay) { const n = new Date(Date.parse(e.start) + 864e5).toISOString(); lines.push(`DTSTART;VALUE=DATE:${d8(e.start)}`, `DTEND;VALUE=DATE:${d8(n)}`); }
+    else lines.push(`DTSTART:${dt(e.start)}`, `DTEND:${dt(e.end || new Date(Date.parse(e.start) + 36e5).toISOString())}`);
+    lines.push(`SUMMARY:${esc(e.title)}`);
+    if (e.note) lines.push(`DESCRIPTION:${esc(e.note)}`);
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+
+/** What the notification check looks at. */
+export function snapshot(d) {
+  const s = summarize(d), st = d?.status || {}, c = d?.charging || {}, cl = d?.climate || {}, p = d?.position || {};
+  const open = [["doors", "doors"], ["windows", "windows"], ["trunk", "boot"], ["bonnet", "bonnet"], ["sunroof", "sunroof"]].filter(([k]) => st[k] === "OPEN").map(([, n]) => n);
+  return { ...s, open, lat: p.lat ?? null, lon: p.lon ?? null, address: p.address ?? null, inMotion: p.state === "IN_MOTION" || !!d?.connection?.inMotion,
+    powerKw: c.powerKw ?? null, chargeType: c.type ?? null, readyAt: cl.readyAt ?? null, targetC: cl.targetC ?? null, odo: d?.odometer?.km ?? null, keyExpiresAt: d?.keyExpiresAt ?? null };
+}
+/** Škoda's driving score: 0–100 with what it's made of. */
+export function normDrivingScore(j) {
+  const r = (x) => x && { main: x.main ?? null, braking: x.braking ?? null, flow: x.inFlow ?? null, acceleration: x.acceleration ?? null, energy: x.energyLevel ?? null,
+    conditions: x.favorableConditions ?? null, longTrips: x.excessiveTrip ?? null, consumption: x.averageConsumption ?? null };
+  return { date: j?.lastCalculationDate ?? null, day: r(j?.dailyScore), week: r(j?.weeklyScore), month: r(j?.monthlyScore), quarter: r(j?.quarterlyScore), max: j?.maxScore ?? 100 };
+}
 
 /** The car in one line, for notifications: "Elroq · 67 % · 310 km · locked · charging 11 kW (full at 13:15)". */
 export function summarize(d, tz = "UTC") {

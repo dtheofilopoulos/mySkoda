@@ -17,6 +17,6 @@ class_name = "Notifier"
 tag = "notify-v1"
 new_sqlite_classes = ["Notifier"]
 
-# Look at subscribed cars every 15 minutes (does nothing while nobody has notifications on)
+# Every 5 minutes: reminders and scheduled charge limits; subscribed cars are looked at every 15 minutes
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/5 * * * *"]

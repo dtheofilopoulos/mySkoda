@@ -162,7 +162,7 @@ button.chip { cursor: pointer; }
 .batt { position: relative; height: 10px; border-radius: 999px; background: var(--surface2); margin-top: var(--s3); overflow: visible; }
 .batt i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: currentColor; transition: width .5s; }
 .lv-ok .batt { color: var(--ok); } .lv-mid .batt { color: var(--warn); } .lv-low .batt { color: var(--bad); }
-.charging .batt i { background: linear-gradient(90deg, var(--ok), #3fd0ff, var(--ok)); background-size: 200% 100%; animation: flow 2.4s linear infinite; }
+.charging .batt i { background: linear-gradient(90deg, currentColor, color-mix(in srgb, currentColor 55%, #fff), currentColor); background-size: 200% 100%; animation: flow 2.4s linear infinite; }
 @keyframes flow { to { background-position: -200% 0; } }
 .batt em { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 2px; background: var(--text); opacity: .55; transform: translateX(-1px); }
 .hero-sub { margin-top: var(--s3); color: var(--muted); font-size: 14px; min-height: 20px; }

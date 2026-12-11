@@ -26,7 +26,7 @@
         <div class="need" :class="plan.tooFar ? 'bad' : plan.enough ? 'ok' : 'warn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div>
         <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : "" }} · {{ settings.reservePct }} % to spare</div>
         <div class="chips c" style="margin-top:var(--s3)">
-          <span class="chip" :class="plan.enough ? '' : 'warn'">Now {{ num(plan.soc) }} %</span>
+          <span class="chip" :class="socTone(plan.soc)">Now {{ num(plan.soc) }} %</span>
           <span v-if="plan.enough" class="chip">Enough already</span>
           <span v-else-if="plan.tooFar" class="chip bad">Needs a charging stop</span>
           <template v-else>
@@ -88,7 +88,7 @@ import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
-import { num, distanceM, minutes } from "../../lib/format.js";
+import { num, distanceM, minutes, socTone } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");

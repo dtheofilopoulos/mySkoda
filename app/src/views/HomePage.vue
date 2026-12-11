@@ -16,14 +16,16 @@
             <ion-icon v-else :icon="carSportOutline" />
           </div>
           <div class="hero-nums">
-            <div class="pct">{{ num(pct) }}<small>%</small></div>
-            <div class="rng"><b>{{ num(range) }}</b><span>km {{ ev ? "range" : "" }}</span></div>
+            <button class="pct tap" @click="router.push('/charging')" :aria-label="`Battery ${num(pct)} percent, open Charging`">{{ num(pct) }}<small>%</small></button>
+            <button class="rng tap" @click="router.push('/location')" :aria-label="`${num(range)} kilometres of range, see how far you can go`"><b>{{ num(range) }}</b><span>km {{ ev ? "range" : "" }}</span></button>
           </div>
-          <div class="batt" role="img" :aria-label="`Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ''}`">
-            <i :style="{ width: Math.max(2, Math.min(100, pct || 0)) + '%' }"></i>
-            <em v-if="target && target < 100" :style="{ left: target + '%' }" title="Charge limit"></em>
-          </div>
-          <div class="hero-sub">{{ heroSub }}</div>
+          <button class="tap batt-tap" @click="router.push('/charging')" :aria-label="`Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ''}, open Charging`">
+            <div class="batt">
+              <i :style="{ width: Math.max(2, Math.min(100, pct || 0)) + '%' }"></i>
+              <em v-if="target && target < 100" :style="{ left: target + '%' }" title="Charge limit"></em>
+            </div>
+            <div class="hero-sub">{{ heroSub }}</div>
+          </button>
         </section>
 
         <button class="checks" :class="{ attn: attention }" @click="openModal('details')" aria-label="Car details">
@@ -124,7 +126,7 @@ import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
 import { A } from "../lib/achieveRun.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
-import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
+import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL, socLevel } from "../lib/format.js";
 
 const router = useRouter();
 const imgFailed = ref(false);
@@ -143,7 +145,7 @@ const charging = computed(() => ch.value.state === "CHARGING");
 const plugged = computed(() => cl.value?.plug === "CONNECTED" || ch.value.plug === "CONNECTED" || ["READY_FOR_CHARGING", "CONSERVING", "CHARGING"].includes(ch.value.state));
 const climateOn = computed(() => !!(cl.value?.state && !["OFF", "INVALID"].includes(cl.value.state)));
 const target = computed(() => ch.value.targetPct ?? null);
-const lvl = computed(() => (pct.value == null ? "" : pct.value >= 50 ? "lv-ok" : pct.value >= 20 ? "lv-mid" : "lv-low"));
+const lvl = computed(() => socLevel(pct.value));
 const cs = computed(() => carStatus(d.value));
 const updated = computed(() => st.value.updated || d.value?.range?.updated || ch.value.updated);
 const notice = computed(() => keyNotice());
@@ -333,6 +335,9 @@ const widgets = computed(() => {
 .scene { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; text-align: left; padding: var(--s3); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); border: 0; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
 .scene .sc-ic { grid-row: span 2; }
 .inl { vertical-align: -2px; margin-right: 2px; }
+:where(.tap) { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+.tap:active { transform: scale(.97); }
+.batt-tap { display: block; width: 100%; }
 .scene b, .scene small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene:disabled { opacity: .6; }
 .sc-ic { font-size: 22px; line-height: 1.2; }

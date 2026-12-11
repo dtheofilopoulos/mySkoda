@@ -5,9 +5,19 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Car details**: the inspection date no longer gets cut off, the software version shows once (not twice with different numbers), and the developer list of remote commands is gone.
+- **Trips**: each trip reads on its own lines, with Private/Business and Split underneath, instead of everything squeezed into one row.
+- **Insights**: the driving-score labels no longer break in the middle of a word, and "Best trip pace" only shows when it differs from your real range.
+- **Charging**: "To 80 %" no longer gets cut off.
 - **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
 
 ### Changed
+- **Tap the battery % or the bar** on the dashboard to open Charging, and the range to see how far you can go.
+- **Battery % colours follow one rule everywhere**: green from 50 %, amber from 20 %, red below. The bar uses the same colour while charging, and so do the trip planner and read-only links.
+- **Charging, less repetition**: the battery card comes first, with Stop charging; the live chart sits under it as "This session", without repeating the finish time. The charge-limit card explains 80 % in a line.
+- **Settings save when you close them**, so a typed price isn't lost. A new API key or VIN still needs Save, because it reloads the app.
+- **Location** shows the street as the title (the car's name is already at the top) and a clear "Walk there" button.
+- **Face ID lock**: tap anywhere on the lock screen to unlock. Settings explains that iPhone shows a passkey sheet first.
 - **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ## [2.0.0] – 2026-12-12

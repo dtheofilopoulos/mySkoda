@@ -24,7 +24,7 @@
     <ion-list class="inset" lines="full">
       <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="ion-text-wrap">Battery % on the app icon<span class="sub">Updated when the app opens and with notifications</span></ion-label>
         <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Battery percent on the app icon" /></ion-item>
-      <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away</span></ion-label>
+      <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="appsOutline" /><ion-label class="ion-text-wrap">App icon<span class="sub">For when you add mySkoda to your Home Screen</span></ion-label>
         <div slot="end" class="icons">
@@ -102,14 +102,14 @@
     </ion-list>
     <input ref="fileIn" type="file" accept="application/json,.json" hidden @change="restore" />
 
-    <ion-button class="btn" expand="block" @click="saveAll">Save</ion-button>
+    <ion-button class="btn" expand="block" @click="saveAll()">Save</ion-button>
     <ion-button class="btn soft-danger" expand="block" @click="logout">Sign out completely</ion-button>
     <p class="small center muted" style="margin:0">mySkoda {{ VERSION }}</p>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
@@ -172,7 +172,10 @@ async function restore(e) {
   try { const n = restoreJson(await file.text()); toast(`Restored ${n} item${n === 1 ? "" : "s"}. Reloading…`, "ok"); setTimeout(() => location.reload(), 1200); }
   catch (err) { toast(err.message, "bad"); }
 }
-function saveAll() {
+// Switches save as you flip them; the typed fields save when you tap Save or close Settings.
+// A new API key or VIN only takes effect with Save, because it reloads the app.
+let saved = false;
+function saveAll(quiet = false) {
   const pa = decStr(f.priceAc), pd = decStr(f.priceDc), b = decStr(f.batt), np = decStr(f.night);
   if (np === null) return toast("The night price is a number, like 0.12 or 0,12.", "bad");
   if (pa === null || pd === null) return toast("Prices are numbers, like 0.25 or 0,25.", "bad");
@@ -183,14 +186,19 @@ function saveAll() {
   const vin = (S.vehicles.length > 1 ? f.vin : f.vinTxt || "").trim().toUpperCase();
   if (vin && !/^[A-Z0-9]{17}$/.test(vin)) return toast("A VIN has 17 letters and numbers.", "bad");
   const changedCar = (f.key || "").trim() || (vin && vin !== settings.vin);
+  if (quiet && changedCar) { toast("Your new API key or VIN isn't saved yet: open Settings and tap Save.", "bad"); }
   Object.assign(settings, { carName: (f.name || "").trim(), plate: (f.plate || "").trim().toUpperCase(), priceAc: pa, priceDc: pd, batteryKwh: b,
     nightPrice: np, nightStart: np ? f.nightStart : "", nightEnd: np ? f.nightEnd : "", officialKm: ok, monthBudget: bud });
+  saved = true;
+  if (quiet) { save(); return; }
   if ((f.key || "").trim()) settings.apiKey = f.key.trim();
   if (vin) settings.vin = vin;
   save(); S.modal = null;
   if (changedCar) reload(); else toast("Saved", "ok");
 }
-async function logout() { await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
+const startF = JSON.stringify(f);
+onBeforeUnmount(() => { if (!saved && settings.apiKey && JSON.stringify(f) !== startF) saveAll(true); });
+async function logout() { saved = true; await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
 </script>
 <style scoped>
 .seg2 { width: 170px; }

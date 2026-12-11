@@ -14,8 +14,7 @@
     <template v-if="d.maintenance || d.health">
       <div class="h">Service</div>
       <ion-list class="inset" lines="full">
-        <ion-item v-if="m.inspectionDays != null || m.inspectionKm != null"><ion-icon slot="start" :icon="constructOutline" /><ion-label>Inspection due</ion-label>
-          <span slot="end" class="val">{{ [m.inspectionDays != null ? dueDate(m.inspectionDays) : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" · ") }}</span></ion-item>
+        <ion-item v-if="m.inspectionDays != null || m.inspectionKm != null"><ion-icon slot="start" :icon="constructOutline" /><ion-label class="ion-text-wrap">Inspection due<span class="sub">{{ [m.inspectionDays != null ? dueDate(m.inspectionDays) : null, m.inspectionKm != null ? "in " + num(m.inspectionKm) + " km" : null].filter(Boolean).join(" · ") }}</span></ion-label></ion-item>
         <ion-item v-if="m.inspectionDays != null" button :detail="false" @click="toCalendar">
           <ion-icon slot="start" :icon="calendarOutline" /><ion-label color="primary">Add the service date to your calendar</ion-label>
         </ion-item>
@@ -70,22 +69,15 @@
     <ion-list class="inset" lines="full">
       <ion-item v-if="v.title || v.model"><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
       <ion-item v-if="mileage != null"><ion-label>Odometer</ion-label><span slot="end" class="val">{{ num(mileage) }} km</span></ion-item>
-      <ion-item v-if="d.climate?.outsideC != null"><ion-label>Outside</ion-label><span slot="end" class="val">{{ num(d.climate.outsideC, 0) }} °C</span></ion-item>
       <ion-item><ion-label>VIN</ion-label><span slot="end" class="val small pv">{{ v.vin || settings.vin }}</span></ion-item>
-      <ion-item v-if="v.software"><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
+      <ion-item v-if="v.software && !S.software?.version"><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
       <ion-item v-if="d.range?.secondary"><ion-label>Second engine</ion-label><span slot="end" class="val">{{ num(d.range.secondary.km) }} km</span></ion-item>
       <ion-item v-if="d.range?.adBlueKm != null"><ion-label>AdBlue range</ion-label><span slot="end" class="val">{{ num(d.range.adBlueKm) }} km</span></ion-item>
     </ion-list>
 
-    <template v-if="(v.operations || []).length">
-      <div class="h">Remote commands</div>
-      <div class="chips"><span v-for="o in v.operations" :key="o.name" class="chip off">{{ nice(o.name.replace(/([A-Z])/g, " $1")) }}{{ o.spin ? " · S-PIN" : "" }}</span></div>
-    </template>
-
-    <template v-if="fresh">
-      <div class="h">Last reported by the car</div>
+    <template v-if="fresh?.late?.length">
+      <div class="h">Older readings</div>
       <ion-list class="inset" lines="full">
-        <ion-item><ion-label>Latest</ion-label><span slot="end" class="val">{{ ago(fresh.newest) }}</span></ion-item>
         <ion-item v-for="[k, t] in fresh.late" :key="k"><ion-label>{{ k }}</ion-label><span slot="end" class="val">{{ ago(t) }}</span></ion-item>
       </ion-list>
     </template>

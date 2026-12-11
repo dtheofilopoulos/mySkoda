@@ -3,10 +3,10 @@
     <ion-router-outlet />
     <Sheets />
     <Celebrate />
-    <div v-if="settings.faceLock && lock.locked" class="lockscreen">
+    <div v-if="settings.faceLock && lock.locked" class="lockscreen" @click="unlock">
       <img :src="iconUrl" alt="" />
       <b>mySkoda is locked</b>
-      <ion-button class="btn" @click="unlock" :disabled="lock.busy">Unlock with Face ID</ion-button>
+      <ion-button class="btn" :disabled="lock.busy">Unlock with Face ID</ion-button>
     </div>
   </ion-app>
 </template>

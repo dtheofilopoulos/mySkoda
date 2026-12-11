@@ -5,10 +5,10 @@
         <div v-if="err" class="card center"><b>This link doesn't work any more.</b><p class="muted">{{ err }}</p></div>
         <div v-else-if="!d" class="skeleton" style="height:300px"></div>
         <template v-else>
-          <section class="card hero">
+          <section class="card hero" :class="socLevel(d.socPct)">
             <div class="muted small">Shared with you · read only</div>
             <h1>{{ d.name }}</h1>
-            <div class="nums"><b>{{ d.socPct ?? "–" }}<small>%</small></b><span>{{ d.rangeKm != null ? `${d.rangeKm} km range` : "" }}</span></div>
+            <div class="nums"><b class="pct">{{ d.socPct ?? "–" }}<small>%</small></b><span>{{ d.rangeKm != null ? `${d.rangeKm} km range` : "" }}</span></div>
             <div class="batt"><i :style="{ width: Math.max(2, d.socPct || 0) + '%' }"></i></div>
             <div class="chips c">
               <span v-if="d.charging" class="chip">Charging{{ d.powerKw ? ` · ${d.powerKw} kW` : "" }}{{ d.fullAt ? ` · ${d.targetPct || 100} % at ${time(d.fullAt)}` : "" }}</span>
@@ -30,6 +30,7 @@
   </ion-page>
 </template>
 <script setup>
+import { socLevel } from "../lib/format.js";
 import { ref, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { IonPage, IonContent, IonButton } from "@ionic/vue";
@@ -50,7 +51,7 @@ onMounted(load);
 .hero h1 { margin: 0; font-size: 26px; }
 .nums { display: flex; align-items: baseline; justify-content: space-between; }
 .nums b { font-size: 56px; font-weight: 700; line-height: 1; } .nums small { font-size: 22px; margin-left: 2px; color: var(--muted); }
-.batt { height: 10px; border-radius: 5px; background: var(--surface2); overflow: hidden; } .batt i { display: block; height: 100%; background: var(--grad); }
+.batt { height: 10px; border-radius: 5px; background: var(--surface2); overflow: hidden; } .batt i { display: block; height: 100%; background: currentColor; }
 .place { display: grid; gap: 2px; text-decoration: none; color: inherit; }
 .center { text-align: center; }
 </style>

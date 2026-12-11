@@ -12,7 +12,7 @@
           <span v-if="o.range.cold" class="chip off"><ion-icon :icon="snowOutline" class="ci" />At 0 °C {{ num(o.range.cold) }} km</span>
           <span v-if="o.range.mild" class="chip ok"><ion-icon :icon="partlySunnyOutline" class="ci" />At {{ o.temp?.sweet != null ? Math.round(o.temp.sweet) : 20 }} °C {{ num(o.range.mild) }} km</span>
           <span v-if="o.range.hot" class="chip warn"><ion-icon :icon="sunnyOutline" class="ci" />At 32 °C {{ num(o.range.hot) }} km</span>
-          <span v-if="o.range.bestTrip" class="chip acc">Best trip pace {{ num(o.range.bestTrip.range) }} km</span>
+          <span v-if="o.range.bestTrip && Math.abs(o.range.bestTrip.range - o.range.typical) > o.range.typical * 0.03" class="chip acc">Best trip pace {{ num(o.range.bestTrip.range) }} km</span>
         </div>
         <p v-if="o.official" class="muted small" style="margin:var(--s3) 0 0">That's {{ num(o.official.pct) }} % of the official {{ num(o.official.km) }} km (WLTP){{ o.official.guess ? ", Škoda's figure for your model; change it in Settings" : "" }}. Most drivers get 75–90 %.</p>
       </div>
@@ -316,6 +316,7 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .chart .sweet { stroke: var(--ok); stroke-dasharray: 3 3; }
 .hbars { display: grid; gap: 6px; }
 .hb { display: grid; grid-template-columns: 58px 1fr 40px; align-items: center; gap: var(--s2); font-size: 13px; }
+.score .hb { grid-template-columns: 100px 1fr 32px; }
 .hb .k { color: var(--muted); font-variant-numeric: tabular-nums; }
 .hb .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hb .bar { height: 14px; background: var(--surface2); border-radius: 7px; overflow: hidden; }

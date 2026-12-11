@@ -64,3 +64,8 @@ export function distanceM(a, b) {
   const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+
+// One rule for battery % colours everywhere: green from 50 %, amber from 20 %, red below
+// (20 % is also when the "Battery low" notification comes).
+export const socTone = (p) => (p == null ? "" : p >= 50 ? "ok" : p >= 20 ? "warn" : "bad");
+export const socLevel = (p) => (p == null ? "" : "lv-" + { ok: "ok", warn: "mid", bad: "low" }[socTone(p)]);

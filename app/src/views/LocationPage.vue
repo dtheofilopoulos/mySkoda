@@ -11,8 +11,8 @@
           <iframe class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
             :src="`https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=17&hl=en&output=embed`"></iframe>
           <div class="map-card">
-            <div class="map-title">{{ carName() }}</div>
-            <div class="map-addr pv">{{ p.address || ll }}</div>
+            <div class="map-title pv">{{ addrMain }}</div>
+            <div v-if="addrRest" class="map-addr pv">{{ addrRest }}</div>
             <div class="chips"><span class="chip">Parked{{ p.updated ? " · " + ago(p.updated) : "" }}</span><span v-if="dist" class="chip off">{{ dist }} away</span></div>
             <div class="map-actions">
               <template v-if="has('HONK_AND_FLASH')">
@@ -20,7 +20,7 @@
                 <ion-button class="btn soft" size="small" @click="act('flash', {}, 'Flash')"><ion-icon slot="start" :icon="bulbOutline" />Flash</ion-button>
               </template>
               <span class="grow"></span>
-              <ion-button fill="clear" :href="p.lat != null ? mapsUrl(p, null, 'walking') : undefined" target="_blank" :aria-label="`Walk to the car in ${mapsName()}`"><ion-icon slot="icon-only" :icon="navigateOutline" /></ion-button>
+              <ion-button class="btn soft" size="small" :href="p.lat != null ? mapsUrl(p, null, 'walking') : undefined" target="_blank" :aria-label="`Walk to the car in ${mapsName()}`"><ion-icon slot="start" :icon="navigateOutline" />Walk there</ion-button>
               <ion-button fill="clear" @click="share" aria-label="Share location"><ion-icon slot="icon-only" :icon="shareOutline" /></ion-button>
             </div>
           </div>
@@ -180,6 +180,9 @@ async function share() {
     } else { await navigator.clipboard.writeText(text + "\n" + url); toast("Copied", "ok"); }
   } catch {}
 }
+// the street as the title, the rest under it (the car's name is already at the top)
+const addrMain = computed(() => (p.value?.address ? p.value.address.split(",")[0].trim() : "Parked here"));
+const addrRest = computed(() => (p.value?.address ? p.value.address.split(",").slice(1).join(",").trim() : ll.value));
 </script>
 <style scoped>
 .ta { width: 100%; border: 0; border-radius: 12px; background: var(--surface2); color: var(--text); padding: var(--s3); font: inherit; resize: none; }

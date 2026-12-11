@@ -77,12 +77,12 @@
           <div class="h">Trips</div>
           <ion-list class="inset" lines="full">
             <ion-item v-for="(x, i) in t.tripList" :key="i">
-              <ion-label class="ion-text-wrap"><span class="trip-when">{{ tripWhen(x) }}</span><span class="sub">{{ tripRoute(x) }}</span><span class="sub">{{ tripExtra(x) }}</span><span v-if="scoreOf(x)" class="sub tipline"><b :class="scoreOf(x).score >= 75 ? 'good' : scoreOf(x).score >= 50 ? 'mid' : 'low'">{{ scoreOf(x).score }}</b> {{ scoreOf(x).tip }}</span></ion-label>
-              <span slot="end" class="end">
-                <button v-if="tripCost(x) != null" class="chip off" @click="openModal('split', { route: tripRoute(x), when: tripWhen(x), km: x.km, cost: tripCost(x) })" aria-label="Split the cost">÷ {{ money(tripCost(x)) }}</button>
-                <button class="chip" :class="markOf(x) === 'business' ? 'acc' : 'off'" @click="toggleMark(x)">{{ markOf(x) === "business" ? "Business" : "Private" }}</button>
-                <b>{{ x.km ? num(x.km) + " km" : "–" }}</b>
-              </span>
+              <ion-label class="ion-text-wrap"><span class="trip-when">{{ tripWhen(x) }}</span><span class="sub">{{ tripRoute(x) }}</span><span class="sub">{{ tripExtra(x) }}</span><span v-if="scoreOf(x)" class="sub tipline"><b :class="scoreOf(x).score >= 75 ? 'good' : scoreOf(x).score >= 50 ? 'mid' : 'low'">{{ scoreOf(x).score }}</b> {{ scoreOf(x).tip }}</span>
+                <span class="trip-acts">
+                  <button class="chip" :class="markOf(x) === 'business' ? 'acc' : 'off'" @click="toggleMark(x)">{{ markOf(x) === "business" ? "Business" : "Private" }}</button>
+                  <button v-if="tripCost(x) != null" class="chip off" @click="openModal('split', { route: tripRoute(x), when: tripWhen(x), km: x.km, cost: tripCost(x) })" aria-label="Split the cost">Split {{ money(tripCost(x)) }}</button>
+                </span></ion-label>
+              <b slot="end" class="trip-km">{{ x.km ? num(x.km) + " km" : "–" }}</b>
             </ion-item>
           </ion-list>
           <p class="muted small" style="margin:0 var(--s1)">Tap Private or Business on a trip to tag it for your logbook. Tags stay on this phone.</p>
@@ -171,4 +171,7 @@ const tripCost = (x) => (x.km && x.electric > 3 && kwhPrice.value ? (x.km * x.el
 .where .w-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--grad); color: #fff; font-size: 22px; flex: none; }
 .where .grow { flex: 1; display: grid; gap: 2px; }
 .where b { font-size: 18px; }
+.trip-acts { display: flex; gap: var(--s2); margin-top: var(--s2); flex-wrap: wrap; }
+.trip-km { align-self: flex-start; margin-top: 12px; white-space: nowrap; }
+.trip-when { white-space: nowrap; }
 </style>

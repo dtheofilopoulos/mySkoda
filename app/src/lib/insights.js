@@ -337,19 +337,21 @@ export function officialGuess() {
 function badges(o, trips, days, temps) {
   const hour = (t) => (t.start ? new Date(t.start).getHours() : null);
   const coldDay = days.find((d) => d.km > 0 && temps[d.date] != null && temps[d.date] <= 0);
+  const odo = o.pace?.odo ?? o.money?.km ?? 0;
+  const bestTrip = Math.max(0, ...trips.map((t) => t.km || 0));
   const list = [
-    { id: "k1", icon: "🛣️", title: "First 1,000 km", got: (o.pace?.odo ?? o.money?.km ?? 0) >= 1000, how: "Drive 1,000 km" },
-    { id: "k10", icon: "🌍", title: "10,000 km club", got: (o.pace?.odo ?? 0) >= 10000, how: "Reach 10,000 km on the odometer" },
-    { id: "eco", icon: "🍃", title: "Feather foot", got: trips.some((t) => t.km >= 10 && t.electric > 5 && t.electric < 13), how: "A trip of 10 km or more under 13 kWh/100 km" },
-    { id: "long", icon: "🧭", title: "Long hauler", got: trips.some((t) => t.km >= 200), how: "One trip of 200 km or more" },
-    { id: "early", icon: "🌅", title: "Early bird", got: trips.some((t) => { const h = hour(t); return h != null && h >= 4 && h < 6; }), how: "Set off between 4 and 6 am" },
-    { id: "owl", icon: "🦉", title: "Night owl", got: trips.some((t) => { const h = hour(t); return h != null && h < 4; }), how: "Drive after midnight" },
-    { id: "streak", icon: "🔥", title: "Seven-day streak", got: (o.streak?.best || 0) >= 7, how: "Drive seven days in a row" },
-    { id: "cold", icon: "❄️", title: "Winter warrior", got: !!coldDay, how: "Drive on a day at or below 0 °C" },
-    { id: "gentle", icon: "🔋", title: "Battery whisperer", got: (o.charging?.avgEnd ?? 101) <= 85 && (o.charging?.nStart || 0) >= 5, how: "Five charges, stopping at 85 % or less on average" },
-    { id: "cheap", icon: "💶", title: "Penny pincher", got: o.money?.kmPerEuro >= 30, how: "Drive 30 km or more for each € of energy" },
-    { id: "tree", icon: "🌳", title: "Planted a forest", got: (o.money?.trees || 0) >= 10, how: "Save the CO₂ of ten trees for a year" },
-    { id: "rest", icon: "🛋️", title: "Staycation", got: (o.streak?.bestRest || 0) >= 7, how: "Leave the car parked for a whole week" },
+    { id: "k1", icon: "road", tone: "blue", title: "First 1,000 km", got: odo >= 1000, progress: Math.min(1, odo / 1000), how: "Drive 1,000 km" },
+    { id: "k10", icon: "earth", tone: "teal", title: "10,000 km club", got: odo >= 10000, progress: Math.min(1, odo / 10000), how: "Reach 10,000 km on the odometer" },
+    { id: "eco", icon: "leaf", tone: "green", title: "Feather foot", got: trips.some((t) => t.km >= 10 && t.electric > 5 && t.electric < 13), how: "A trip of 10 km or more under 13 kWh/100 km" },
+    { id: "long", icon: "compass", tone: "violet", title: "Long hauler", got: bestTrip >= 200, progress: Math.min(1, bestTrip / 200), how: "One trip of 200 km or more" },
+    { id: "early", icon: "sunrise", tone: "amber", title: "Early bird", got: trips.some((t) => { const h = hour(t); return h != null && h >= 4 && h < 6; }), how: "Set off between 4 and 6 am" },
+    { id: "owl", icon: "moon", tone: "indigo", title: "Night owl", got: trips.some((t) => { const h = hour(t); return h != null && h < 4; }), how: "Drive after midnight" },
+    { id: "streak", icon: "flame", tone: "orange", title: "Seven-day streak", got: (o.streak?.best || 0) >= 7, progress: Math.min(1, (o.streak?.best || 0) / 7), how: "Drive seven days in a row" },
+    { id: "cold", icon: "snow", tone: "ice", title: "Winter warrior", got: !!coldDay, how: "Drive on a day at or below 0 °C" },
+    { id: "gentle", icon: "battery", tone: "green", title: "Battery whisperer", got: (o.charging?.avgEnd ?? 101) <= 85 && (o.charging?.nStart || 0) >= 5, how: "Five charges, stopping at 85 % or less on average" },
+    { id: "cheap", icon: "coin", tone: "gold", title: "Penny pincher", got: o.money?.kmPerEuro >= 30, progress: o.money?.kmPerEuro ? Math.min(1, o.money.kmPerEuro / 30) : 0, how: "Drive 30 km or more for each € of energy" },
+    { id: "tree", icon: "tree", tone: "green", title: "Planted a forest", got: (o.money?.trees || 0) >= 10, progress: Math.min(1, (o.money?.trees || 0) / 10), how: "Save the CO₂ of ten trees for a year" },
+    { id: "rest", icon: "pause", tone: "slate", title: "Staycation", got: (o.streak?.bestRest || 0) >= 7, progress: Math.min(1, (o.streak?.bestRest || 0) / 7), how: "Leave the car parked for a whole week" },
   ];
   return list;
 }

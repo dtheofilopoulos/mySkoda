@@ -239,7 +239,7 @@
       <div class="h">Achievements <span class="cnt">{{ o.badges.filter((b) => b.got).length }} of {{ o.badges.length }}</span></div>
       <div class="badges">
         <div v-for="b in o.badges" :key="b.id" class="badge" :class="{ got: b.got }">
-          <span class="e">{{ b.icon }}</span><b>{{ b.title }}</b><small>{{ b.got ? "Earned" : b.how }}</small>
+          <Medal :icon="b.icon" :tone="b.tone" :got="b.got" :progress="b.progress || 0" /><b>{{ b.title }}</b><small>{{ b.got ? "Earned" : b.progress >= 0.05 ? `${Math.floor(b.progress * 100)} % · ${b.how}` : b.how }}</small>
         </div>
       </div>
 
@@ -259,6 +259,7 @@ import { bulbOutline, homeOutline, swapHorizontalOutline, locationOutline, foots
   calendarOutline, flashOutline, rocketOutline, moonOutline, syncOutline, cashOutline, hourglassOutline, speedometerOutline, flagOutline, constructOutline, timeOutline, trophyOutline, repeatOutline } from "ionicons/icons";
 import { S, money, api, settings, X } from "../../lib/store.js";
 import { num, day, minutes as minutesTxt } from "../../lib/format.js";
+import Medal from "../Medal.vue";
 import { loadAll, flatten, pastTemps, compute, headlines } from "../../lib/insights.js";
 
 const loading = ref(true), o = ref(null), score = ref(null);
@@ -331,12 +332,11 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .fun { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
 .fun span { display: inline-block; width: 26px; }
 .badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
-.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: var(--s3) var(--s2); border-radius: var(--r-sm); background: var(--surface); opacity: .55; }
-.badge .e { font-size: 28px; filter: grayscale(1); }
+.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: var(--s3) var(--s2); border-radius: var(--r-sm); background: var(--surface); }
+.badge:not(.got) b { color: var(--muted); }
 .badge b { font-size: 12px; line-height: 1.2; }
 .badge small { font-size: 10px; color: var(--muted); line-height: 1.25; }
-.badge.got { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--ok); }
-.badge.got .e { filter: none; }
+.badge.got { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .badge.got small { color: var(--ok); font-weight: 600; }
 .u { font-size: 11px; font-weight: 500; color: var(--muted); }
 .stats.two { grid-template-columns: 1fr 1fr; }

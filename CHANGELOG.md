@@ -6,9 +6,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ### Fixed
 - On iPhone the header sat in the strip just below the status bar, which iOS softens, so the car's name and buttons looked blurred. The header's contents now sit lower, clear of it.
+- The requests-left count went stale: after Škoda's hourly reset the app could still show a low count and the "almost out" warning from the last saved answer. It now counts as full again once the reset time has passed.
 
 ### Changed
 - Honk, Flash and Wake buttons are smaller, in proportion with the switches above them.
+- Settings shows when Škoda's hourly requests reset ("Resets in 17 min").
 
 ## [3.0.6] – 2026-12-11
 

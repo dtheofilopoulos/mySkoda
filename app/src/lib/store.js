@@ -337,13 +337,22 @@ export async function act(name, body = {}, label = "Command") {
 }
 
 // ------------------------------------------------------------------ API key notices
+/** Škoda's hourly requests, as they stand now: the count is back to the full limit once the reset time has passed. */
+export function quotaNow() {
+  const q = S.data?.quota; if (!q || q.remaining == null) return null;
+  S.tick; // re-checks every minute
+  const reset = q.resetAt ? Date.parse(q.resetAt) : null;
+  if (reset && Date.now() >= reset) return { limit: q.limit, remaining: q.limit ?? null, resetAt: null, fresh: true };
+  return { limit: q.limit, remaining: Math.max(0, q.remaining), resetAt: q.resetAt, minutes: reset ? Math.max(1, Math.ceil((reset - Date.now()) / 60000)) : null };
+}
 export function keyNotice() {
   const d = S.data;
   if (d && d.source !== "public" && !settings.apiKey) return { text: "Škoda is switching off the interface this sign-in uses for unofficial apps. To keep the app working, add an API key from the MyŠkoda app in", settings: true };
   if (!d || d.source !== "public") return null;
   const days = d.keyExpiresAt ? Math.floor((Date.parse(d.keyExpiresAt) - Date.now()) / 86400000) : null;
   if (days != null && days <= 14) return { text: `Your MyŠkoda API key expires ${days <= 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`}. Create a new one in the MyŠkoda app, then paste it in`, settings: true };
-  if (d.quota?.remaining != null && d.quota.remaining <= 3) return { text: `Almost out of Škoda's hourly requests for this car (${Math.max(0, d.quota.remaining)} left). The app shows the last data until it resets.` };
+  const q = quotaNow();
+  if (q && q.remaining != null && q.remaining <= 3) return { text: `Almost out of Škoda's hourly requests for this car (${q.remaining} left). The app shows the last data until they reset${q.minutes ? ` in ${q.minutes} min` : ""}.` };
   return null;
 }
 export const keyHint = (k) => (k ? "••••" + k.slice(-4) : "");

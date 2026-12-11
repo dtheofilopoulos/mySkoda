@@ -67,7 +67,7 @@
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { keyOutline, personCircleOutline } from "ionicons/icons";
-import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme } from "../../lib/store.js";
+import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow } from "../../lib/store.js";
 import { day } from "../../lib/format.js";
 
 const f = reactive({ name: settings.carName, plate: settings.plate, vin: settings.vin, vinTxt: settings.vin, key: "", priceAc: settings.priceAc, priceDc: settings.priceDc,
@@ -78,7 +78,11 @@ const battPh = computed(() => { const b = batteryKwh(); return b?.est ? `${b.kwh
 const chips = computed(() => {
   const d = S.data, out = [];
   if (d?.keyExpiresAt) out.push({ t: "Until " + day(d.keyExpiresAt), k: Date.parse(d.keyExpiresAt) - Date.now() < 14 * 864e5 ? "warn" : "" });
-  if (d?.quota?.remaining != null) out.push({ t: `${Math.max(0, d.quota.remaining)}/${d.quota.limit ?? "?"} requests left`, k: d.quota.remaining <= 5 ? "warn" : "off" });
+  const q = quotaNow();
+  if (q?.remaining != null) {
+    out.push({ t: `${q.remaining}/${q.limit ?? "?"} requests left`, k: q.remaining <= 5 ? "warn" : "off" });
+    if (q.minutes) out.push({ t: `Resets in ${q.minutes} min`, k: "off" });
+  }
   if (settings.vin) out.push({ t: settings.vin, k: "off" });
   return out;
 });

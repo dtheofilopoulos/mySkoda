@@ -22,6 +22,11 @@
   <filter id="neonGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   <clipPath id="bodyclip"><path d="M126 230 L386 230 Q398 231 404 238 L413 256 Q420 264 422 278 L422 316 Q421 334 408 342 L104 342 Q91 334 90 316 L90 278 Q92 264 99 256 L108 238 Q114 231 126 230 Z"/></clipPath>
   <clipPath id="floor"><rect x="0" y="356" width="512" height="156"/></clipPath>
+  <radialGradient id="badge" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#2d5aa8" stop-opacity=".95"/><stop offset="1" stop-color="#071533" stop-opacity=".95"/></radialGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#8fdcff" stop-opacity=".6"/><stop offset="1" stop-color="#3fe8b0"/></linearGradient>
+  <linearGradient id="boltG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#7fe3ff"/></linearGradient>
+  <filter id="boltGlow" filterUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="boltGlow2" filterUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120"><feGaussianBlur stdDeviation="7"/></filter>
   <clipPath id="gl"><path d="M171 190 Q256 184 341 190 L370 226 L142 226 Z"/></clipPath>
 <clipPath id="ic"><rect width="512" height="512" rx="112"/></clipPath></defs>
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
@@ -86,11 +91,13 @@
   <path d="M176 346 L336 346" stroke="url(#energy)" stroke-width="4" stroke-linecap="round" filter="url(#bloom)"/>
   <g filter="url(#bloom)">
     <path d="M100 259 L196 263 L192 270 L104 267 Q98 264 100 259 Z" fill="#ffffff"/><path d="M 412 259 L 316 263 L 320 270 L 408 267 Q 414 264 412 259 Z" fill="#ffffff"/>
-    <rect x="194" y="264" width="124" height="3" rx="1.5" fill="url(#bar)"/>
+    <rect x="194" y="264" width="42" height="3" rx="1.5" fill="url(#bar)"/><rect x="276" y="264" width="42" height="3" rx="1.5" fill="url(#bar)"/>
   </g>
-  <g transform="translate(256 244)">
-    <circle r="11" fill="#ffffff" fill-opacity=".16" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.1"/>
-    <path d="M262 214 L236 262 L254 262 L246 298 L276 246 L258 246 L268 214 Z" transform="scale(.17) translate(-256 -256)" fill="#ffffff"/>
+  <g transform="translate(256 265.5)">
+    <circle r="22" fill="#3fd0ff" opacity=".35" filter="url(#boltGlow2)"/>
+    <circle r="17" fill="url(#badge)" stroke="url(#ring)" stroke-width="1.6"/>
+    <path d="M3.2 -12.5 L-8 2.2 L-1.6 2.2 L-3.6 12.5 L8 -2.8 L1.6 -2.8 Z" fill="url(#boltG)" stroke="#ffffff" stroke-width=".8" stroke-linejoin="round" filter="url(#boltGlow)"/>
+    <path d="M-12 -8 A15 15 0 0 1 4 -15.5" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width="1.2" stroke-linecap="round"/>
   </g>
   <path d="M432 120 L434 128 L442 130 L434 132 L432 140 L430 132 L422 130 L430 128 Z" fill="#ffffff" opacity=".9"/></g></g>
 </svg>

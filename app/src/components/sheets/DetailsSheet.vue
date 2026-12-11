@@ -37,7 +37,7 @@
       <ion-item v-if="v.title || v.model"><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
       <ion-item v-if="mileage != null"><ion-label>Odometer</ion-label><span slot="end" class="val">{{ num(mileage) }} km</span></ion-item>
       <ion-item v-if="d.climate?.outsideC != null"><ion-label>Outside</ion-label><span slot="end" class="val">{{ num(d.climate.outsideC, 0) }} °C</span></ion-item>
-      <ion-item><ion-label>VIN</ion-label><span slot="end" class="val small">{{ v.vin || settings.vin }}</span></ion-item>
+      <ion-item><ion-label>VIN</ion-label><span slot="end" class="val small pv">{{ v.vin || settings.vin }}</span></ion-item>
       <ion-item v-if="v.software"><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
       <ion-item v-if="d.range?.secondary"><ion-label>Second engine</ion-label><span slot="end" class="val">{{ num(d.range.secondary.km) }} km</span></ion-item>
       <ion-item v-if="d.range?.adBlueKm != null"><ion-label>AdBlue range</ion-label><span slot="end" class="val">{{ num(d.range.adBlueKm) }} km</span></ion-item>

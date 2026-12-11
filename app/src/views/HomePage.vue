@@ -255,7 +255,7 @@ const widgets = computed(() => {
   }
   out.push({ icon: barChartOutline, l: "Reports", v: monthName, s: "Costs, savings, efficiency", go: () => openModal("reports") });
   out.push({ icon: sparklesOutline, l: "Insights", v: "Real range", s: "Weather, speed, habits, badges", go: () => openModal("insights") });
-  out.push({ icon: locationOutline, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
+  out.push({ icon: locationOutline, private: true, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
     v: pos?.address ? pos.address.split(",")[0] : pos?.lat != null ? "On the map" : "–",
     s: pos?.address?.includes(",") ? pos.address.split(",").slice(1).join(",").trim() : pos ? "" : "No position while driving", go: () => router.push("/location") });
   return out;

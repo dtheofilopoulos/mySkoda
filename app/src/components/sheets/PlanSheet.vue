@@ -36,7 +36,20 @@
         </div>
       </div>
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget">Set charge limit to {{ plan.target }} %</ion-button>
-      <p v-if="plan.tooFar" class="notice">More than a full battery. Plan a fast-charging stop on the way: the Location tab lists chargers near the car.</p>
+      <template v-if="dest && plan.needStop">
+        <div class="field-label">Charging stop on the way</div>
+        <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
+        <ion-list v-else-if="stops.length" class="inset" lines="full">
+          <ion-item v-for="c in stops" :key="c.id" button :detail="false" @click="via = via?.id === c.id ? null : c">
+            <ion-icon slot="start" :icon="via?.id === c.id ? checkmarkCircle : flashOutline" :color="via?.id === c.id ? 'success' : 'warning'" />
+            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km{{ c.offM > 400 ? ` · ${num(c.offM / 1000, 1)} km off the road` : "" }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span></ion-label>
+            <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
+          </ion-item>
+        </ion-list>
+        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers mapped on the way. Check a charging app before you go." }}</p>
+        <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown.</p>
+      </template>
+      <ion-button v-if="dest" class="btn soft" expand="block" :href="appleMapsUrl(dest, via, q)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? "Directions with the charging stop" : "Directions in Apple Maps" }}</ion-button>
     </template>
     <p v-else class="muted small center" style="margin:0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
     <template v-if="dec(km) > 0">
@@ -66,14 +79,14 @@
   </div>
 </template>
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline } from "ionicons/icons";
+import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
-import { planTrip, nextDeparture } from "../../lib/extra.js";
-import { num, distanceM } from "../../lib/format.js";
+import { planTrip, nextDeparture, routeLine, stopsOnRoute, appleMapsUrl } from "../../lib/extra.js";
+import { num, distanceM, minutes } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -104,12 +117,24 @@ async function pick(r) {
   try {
     const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`)).json();
     const m = j.routes?.[0]?.distance; if (!m) throw new Error();
-    km.value = String(Math.round(m / 1000)); routeNote.value = `By road from where the car is parked: ${km.value} km, about ${Math.round(j.routes[0].duration / 60)} min.`;
+    km.value = String(Math.round(m / 1000)); routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(j.routes[0].duration / 60))}.`;
   } catch {
     km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
 }
 const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null }));
+// where to stop for a charge: the road, then fast chargers where the battery gets low
+const stops = ref([]), stopsLoading = ref(false), stopsErr = ref(""), via = ref(null);
+let lastKey = "";
+watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow], async () => {
+  const p = S.data?.position, pl = plan.value;
+  if (!dest.value || !p?.lat || !pl?.needStop) { stops.value = []; return; }
+  const key = `${dest.value.lat},${dest.value.lon}|${Math.round(pl.rangeNow / 10)}`; if (key === lastKey) return; lastKey = key;
+  stopsLoading.value = true; stopsErr.value = ""; via.value = null;
+  try { const line = await routeLine(p, dest.value); stops.value = await stopsOnRoute(line, pl.rangeNow); via.value = stops.value[stops.value.length - 1] || null; }
+  catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
+  finally { stopsLoading.value = false; }
+}, { immediate: true });
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
     km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,

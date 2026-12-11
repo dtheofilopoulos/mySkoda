@@ -17,6 +17,14 @@
       <ion-segment-button value="light"><ion-label>Light</ion-label></ion-segment-button>
       <ion-segment-button value="dark"><ion-label>Dark</ion-label></ion-segment-button>
     </ion-segment>
+    <ion-list class="inset" lines="full">
+      <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="ion-text-wrap">Battery % on the app icon<span class="sub">Updated when the app opens and with notifications</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Battery percent on the app icon" /></ion-item>
+      <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away</span></ion-label>
+        <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
+        <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
+    </ion-list>
 
     <div class="h">Škoda's official API</div>
     <ion-list class="inset" lines="full">
@@ -25,7 +33,7 @@
         <ion-input v-model="f.key" label="API key" label-placement="stacked" :placeholder="settings.apiKey ? keyHint(settings.apiKey) : 'Paste the key from the MyŠkoda app'"
           autocomplete="off" autocapitalize="off" spellcheck="false" />
       </ion-item>
-      <ion-item v-if="S.vehicles.length <= 1"><ion-input v-model="f.vinTxt" label="VIN" label-placement="stacked" :maxlength="17" autocapitalize="characters" spellcheck="false" /></ion-item>
+      <ion-item v-if="S.vehicles.length <= 1"><ion-input class="pv" v-model="f.vinTxt" label="VIN" label-placement="stacked" :maxlength="17" autocapitalize="characters" spellcheck="false" /></ion-item>
       <ion-item v-if="chips.length" lines="full"><div class="chips pad">
         <span v-for="c in chips" :key="c.t" class="chip" :class="c.k">{{ c.t }}</span></div></ion-item>
       <ion-item button detail href="https://go.skoda.eu/api-keys" target="_blank"><ion-icon slot="start" :icon="keyOutline" /><ion-label color="primary">Create a key in the MyŠkoda app</ion-label></ion-item>
@@ -87,8 +95,9 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline } from "ionicons/icons";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
+import { badgeSupported, setBadge, faceSupported, enableLock, disableLock } from "../../lib/device.js";
 import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
 import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow } from "../../lib/store.js";
@@ -131,6 +140,11 @@ async function signIn() {
   finally { signing.value = false; }
 }
 checkNotify();
+const fRev = ref(0);
+async function faceToggle(on) {
+  try { if (on) { await enableLock(); toast("Face ID lock on", "ok"); } else { disableLock(); toast("Face ID lock off", "ok"); } }
+  catch (e) { if (e?.name !== "NotAllowedError") toast(e.message || "Couldn't set up Face ID.", "bad"); settings.faceLock = false; fRev.value++; }
+}
 const fileIn = ref(null);
 const backup = () => shareFile(`mySkoda-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson(), "application/json");
 const pickFile = () => fileIn.value?.click();

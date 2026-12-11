@@ -11,7 +11,7 @@
       </ion-buttons>
       <!-- a plain title laid out between the buttons: no transforms, which Safari can render soft -->
       <div class="app-title" @click="titleTap">
-        <span class="title-name">{{ carName() }}</span><span v-if="carPlate()" class="title-plate">{{ carPlate() }}</span>
+        <span class="title-name">{{ carName() }}</span><span v-if="carPlate()" class="title-plate pv">{{ carPlate() }}</span>
       </div>
       <ion-buttons slot="end">
         <ion-button @click="refresh(true)" :disabled="S.loading" aria-label="Refresh">

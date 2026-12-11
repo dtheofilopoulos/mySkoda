@@ -8,11 +8,11 @@
           <div>{{ S.data.connection?.inMotion ? "The car is being driven. Its position shows once it's parked." : "No parked position yet." }}</div>
           <div class="small">{{ S.data.errors?.position }}</div></div>
         <div v-else class="map-wrap">
-          <iframe class="gmap" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          <iframe class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
             :src="`https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=17&hl=en&output=embed`"></iframe>
           <div class="map-card">
             <div class="map-title">{{ carName() }}</div>
-            <div class="map-addr">{{ p.address || ll }}</div>
+            <div class="map-addr pv">{{ p.address || ll }}</div>
             <div class="chips"><span class="chip">Parked{{ p.updated ? " · " + ago(p.updated) : "" }}</span><span v-if="dist" class="chip off">{{ dist }} away</span></div>
             <div class="map-actions">
               <template v-if="has('HONK_AND_FLASH')">
@@ -31,8 +31,8 @@
           <div class="card note">
             <template v-if="note && !editing">
               <p v-if="note.old" class="notice">This note is from an earlier spot; the car has moved since.</p>
-              <p v-if="note.text" class="note-text">{{ note.text }}</p>
-              <img v-if="note.photo" :src="note.photo" alt="Parking photo" class="note-photo" />
+              <p v-if="note.text" class="note-text pv">{{ note.text }}</p>
+              <img v-if="note.photo" :src="note.photo" alt="Parking photo" class="note-photo pv" />
               <div class="muted small">Saved {{ ago(new Date(note.at).toISOString()) }}</div>
               <div class="btnrow" style="margin-top:var(--s3)">
                 <ion-button class="btn soft" size="small" @click="edit">Edit</ion-button>
@@ -41,7 +41,7 @@
             </template>
             <template v-else>
               <textarea v-model="draft" class="ta" rows="2" placeholder="Level −2, spot 47, near the lifts" maxlength="200"></textarea>
-              <img v-if="draftPhoto" :src="draftPhoto" alt="" class="note-photo" />
+              <img v-if="draftPhoto" :src="draftPhoto" alt="" class="note-photo pv" />
               <div class="btnrow" style="margin-top:var(--s3)">
                 <ion-button class="btn soft" size="small" @click="photoIn?.click()"><ion-icon slot="start" :icon="cameraOutline" />{{ draftPhoto ? "New photo" : "Photo" }}</ion-button>
                 <ion-button class="btn" size="small" :disabled="!draft.trim() && !draftPhoto" @click="saveNote">Save note</ion-button>
@@ -66,12 +66,24 @@
             </template>
           </div>
 
+          <template v-if="favs.length">
+            <div class="h">Your chargers</div>
+            <ion-list class="inset" lines="full">
+              <ion-item v-for="c in favsNear" :key="'f' + c.id" button :detail="false" :href="appleMapsUrl(c)" target="_blank">
+                <ion-icon slot="start" :icon="star" color="warning" />
+                <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.types?.join(", ") || null, c.m != null ? (c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km") + " from the car" : null].filter(Boolean).join(" · ") }}</span></ion-label>
+                <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
+                  <button class="starbtn" @click.prevent.stop="toggleFav(c)" aria-label="Remove from your chargers"><ion-icon :icon="star" /></button></span>
+              </ion-item>
+            </ion-list>
+          </template>
           <div class="h">Chargers nearby</div>
           <ion-list v-if="chargers.length" class="inset" lines="full">
             <ion-item v-for="c in chargers.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`" target="_blank">
               <ion-icon slot="start" :icon="c.fast ? flashOutline : batteryChargingOutline" :color="c.fast ? 'warning' : undefined" />
               <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.operator !== c.name ? c.operator : null, c.types.join(", ") || null, c.fee === "no" ? "free" : null].filter(Boolean).join(" · ") }}</span></ion-label>
-              <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span><span class="muted small">{{ c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km" }}</span></span>
+              <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
+                <button class="starbtn" :class="{ on: isFav(c) }" @click.prevent.stop="toggleFav(c)" :aria-label="isFav(c) ? 'Remove from your chargers' : 'Add to your chargers'"><ion-icon :icon="isFav(c) ? star : starOutline" /></button><span class="muted small">{{ c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km" }}</span></span>
             </ion-item>
           </ion-list>
           <ion-button v-if="chargers.length > 6" class="btn soft" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${chargers.length}` }}</ion-button>
@@ -86,7 +98,7 @@
 <script setup>
 import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
-import { cameraOutline, flashOutline, batteryChargingOutline } from "ionicons/icons";
+import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear } from "../lib/extra.js";
 import { N, syncNotify, checkNotify } from "../lib/notify.js";
 import { alarmOutline } from "ionicons/icons";
@@ -119,6 +131,17 @@ function setTicket() { const [h, m] = ticketAt.value.split(":").map(Number); con
 function quickTicket(min) { storeTicket(new Date(Date.now() + min * 60e3)); }
 function clearTicket() { localStorage.removeItem(tkey()); ticket.value = null; syncNotify(); }
 
+// your chargers, kept on this phone
+const fkey = () => "myskoda.favchargers";
+const favs = ref(safeJson(localStorage.getItem(fkey())).list || []);
+const isFav = (c) => favs.value.some((f) => f.id === c.id);
+function toggleFav(c) {
+  favs.value = isFav(c) ? favs.value.filter((f) => f.id !== c.id) : [...favs.value, { id: c.id, name: c.name, lat: c.lat, lon: c.lon, maxKw: c.maxKw, types: c.types, fast: c.fast }];
+  localStorage.setItem(fkey(), JSON.stringify({ list: favs.value }));
+}
+const favsNear = computed(() => favs.value.map((f) => ({ ...f, m: p.value?.lat != null ? distanceM(p.value, f) : null })).sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9)));
+const appleMapsUrl = (c) => `https://maps.apple.com/directions?destination=${c.lat},${c.lon}&mode=driving`;
+
 // public chargers near the car (OpenStreetMap)
 const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false);
 async function findChargers() {
@@ -134,7 +157,16 @@ onMounted(() => navigator.geolocation?.getCurrentPosition?.((me) => {
 }, () => {}, { timeout: 8000, maximumAge: 60000 }));
 async function share() {
   const url = `https://maps.google.com/?q=${encodeURIComponent(ll.value)}`;
-  try { if (navigator.share) await navigator.share({ title: carName(), text: p.value.address || "", url }); else { await navigator.clipboard.writeText(url); toast("Link copied", "ok"); } } catch {}
+  const n = note.value && !note.value.old ? note.value : null;
+  const text = [`${carName()} is parked${p.value.address ? ` at ${p.value.address}` : ""}.`, n?.text ? `Note: ${n.text}` : null, ticket.value ? `Parking paid until ${new Date(ticket.value.endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : null].filter(Boolean).join("\n");
+  try {
+    const files = [];
+    if (n?.photo) { const b = await (await fetch(n.photo)).blob(); files.push(new File([b], "parking.jpg", { type: b.type || "image/jpeg" })); }
+    if (navigator.share) {
+      const data = { title: carName(), text, url, ...(files.length && navigator.canShare?.({ files }) ? { files } : {}) };
+      await navigator.share(data);
+    } else { await navigator.clipboard.writeText(text + "\n" + url); toast("Copied", "ok"); }
+  } catch {}
 }
 </script>
 <style scoped>
@@ -146,5 +178,8 @@ async function share() {
 .park .row ion-icon { color: var(--accent); font-size: 20px; }
 .park input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
 .park .chip { border: 0; cursor: pointer; }
+.starbtn { background: none; border: 0; padding: 4px; color: var(--muted); font-size: 18px; display: grid; cursor: pointer; }
+.starbtn.on, .inset .starbtn:has(ion-icon) { color: var(--warn); }
+.starbtn:not(.on) { color: var(--muted); }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 </style>

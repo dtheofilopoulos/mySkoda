@@ -96,7 +96,10 @@ export function planTrip({ km, roundTrip, reservePct = 15, departAt }) {
   const chargeKwh = Math.max(0, ((Math.min(100, needPct) - soc) * cap.kwh) / 100);
   const hours = kw ? chargeKwh / kw : null;
   const startBy = departAt && hours ? new Date(departAt.getTime() - hours * 3600e3 * 1.1) : null;
-  return { dist, needKwh, needPct, target, enough, soc, kw, hours, startBy, cons, cap, tooFar: needPct > 100 };
+  // range you can use from a full battery down to the spare (the planner suggests charging to the target first)
+  const usable = (pct) => ((Math.max(0, pct - reservePct) / 100) * cap.kwh * 100) / cons.v;
+  const rangeNow = usable(Math.max(soc, Math.min(100, target)));
+  return { dist, needKwh, needPct, target, enough, soc, kw, hours, startBy, cons, cap, tooFar: needPct > 100, rangeNow, needStop: km > usable(100) * 0.98 || needPct > 100 && km > rangeNow };
 }
 /** The car's usual AC charging power from the app's own log (11 kW if unknown). */
 function typicalAcKw() {
@@ -185,6 +188,41 @@ export async function chargersNear(lat, lon, radius = 4000) {
     return { id: e.id, lat: la, lon: lo, name: t.name || t.operator || t.network || "Charging point", operator: t.operator || t.network || "",
       types, maxKw, fast: maxKw ? maxKw >= 40 : types.includes("CCS"), m: distanceM({ lat, lon }, { lat: la, lon: lo }), fee: t.fee, access: t.access };
   }).filter((c) => c.lat != null && c.access !== "private").sort((a, b) => a.m - b.m).slice(0, 25);
+}
+
+/** The road from the car to a place (OSRM), as points with the km from the start. */
+export async function routeLine(from, to) {
+  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`)).json();
+  const r = j.routes?.[0]; if (!r) throw new Error("No road route found.");
+  const pts = []; let km = 0, prev = null;
+  for (const [lon, lat] of r.geometry?.coordinates || []) { const p = { lat, lon }; if (prev) km += distanceM(prev, p) / 1000; pts.push({ ...p, km }); prev = p; }
+  const scale = km ? r.distance / 1000 / km : 1; for (const p of pts) p.km *= scale;
+  return { pts, km: r.distance / 1000, minutes: r.duration / 60 };
+}
+/** Fast chargers along the road where the battery gets low: between half and 90 % of the range you have. */
+export async function stopsOnRoute(line, rangeKm) {
+  const at = (km) => line.pts.reduce((a, p) => (Math.abs(p.km - km) < Math.abs(a.km - km) ? p : a), line.pts[0]);
+  const marks = [0.5, 0.7, 0.9].map((f) => rangeKm * f).filter((k) => k < line.km - 15);
+  if (!marks.length) return [];
+  const found = new Map();
+  for (const k of marks) {
+    const p = at(k);
+    for (const c of await chargersNear(p.lat, p.lon, 6000).catch(() => [])) {
+      if (!c.fast || (c.maxKw && c.maxKw < 50) || found.has(c.id)) continue;
+      // how far along the road it is: the nearest point of the route
+      const near = line.pts.reduce((a, q) => { const d = distanceM(q, c); return d < a.d ? { d, km: q.km } : a; }, { d: Infinity, km: k });
+      if (near.d < 4000 && near.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: near.km, offM: near.d });
+    }
+  }
+  return [...found.values()].sort((a, b) => (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm).slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
+}
+/** Apple Maps directions, with a charging stop on the way when there is one. */
+export function appleMapsUrl(to, via, name) {
+  const u = new URL("https://maps.apple.com/directions");
+  u.searchParams.set("destination", `${to.lat},${to.lon}`);
+  if (via) u.searchParams.append("waypoint", `${via.lat},${via.lon}`);
+  u.searchParams.set("mode", "driving");
+  return u.href;
 }
 
 // ------------------------------------------------------------------ parking note (this phone only)

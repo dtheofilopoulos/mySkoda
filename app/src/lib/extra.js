@@ -2,6 +2,7 @@
 // nearby chargers, parking note, calendar, reports helpers and backup. Nothing here uses Škoda requests
 // unless it says so.
 import { reactive } from "vue";
+import { inGreece, registryNear } from "./registry.js";
 import { S, settings, save, safeJson, dec, chargeSessions, batteryKwh, price, act, toast } from "./store.js";
 import { distanceM } from "./format.js";
 
@@ -207,14 +208,16 @@ export async function stopsOnRoute(line, rangeKm) {
   const found = new Map();
   for (const k of marks) {
     const p = at(k);
-    for (const c of await chargersNear(p.lat, p.lon, 6000).catch(() => [])) {
+    const near = inGreece(p) ? await registryNear(p.lat, p.lon, 6000).catch(() => []) : [];
+    for (const c of near.length ? near : await chargersNear(p.lat, p.lon, 6000).catch(() => [])) {
       if (!c.fast || (c.maxKw && c.maxKw < 50) || found.has(c.id)) continue;
       // how far along the road it is: the nearest point of the route
       const near = line.pts.reduce((a, q) => { const d = distanceM(q, c); return d < a.d ? { d, km: q.km } : a; }, { d: Infinity, km: k });
       if (near.d < 4000 && near.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: near.km, offM: near.d });
     }
   }
-  return [...found.values()].sort((a, b) => (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm).slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
+  // your networks first, then the most powerful; then in road order
+  return [...found.values()].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm).slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
 }
 /** Apple Maps directions, with a charging stop on the way when there is one. */
 export function appleMapsUrl(to, via, name) {

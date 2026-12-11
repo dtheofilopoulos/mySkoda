@@ -45,6 +45,8 @@
       <ion-item><ion-input v-model="f.priceDc" type="text" inputmode="decimal" label="Price per kWh, DC" label-placement="stacked" placeholder="0.55" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.batt" type="text" inputmode="decimal" label="Usable battery (kWh)" label-placement="stacked" :placeholder="battPh" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.official" type="text" inputmode="numeric" label="Official range, WLTP (km)" label-placement="stacked" :placeholder="officialGuess() ? `${officialGuess()} (Škoda's figure for your model)` : 'From your registration papers, like 574'" autocomplete="off" /></ion-item>
+      <ion-item><ion-label class="ion-text-wrap">Your charging networks<span class="sub">Shown first on the way and marked near the car (Greece)</span></ion-label></ion-item>
+      <ion-item lines="full"><div class="chips pad"><button v-for="n in NETWORKS" :key="n.id" class="chip" :class="(settings.networks || []).includes(n.id) ? 'acc' : 'off'" @click="toggleNet(n.id)">{{ n.label }}</button></div></ion-item>
       <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.night" type="text" inputmode="decimal" label="Night price per kWh (optional)" label-placement="stacked" placeholder="Cheaper home rate, e.g. 0.12" autocomplete="off" /></ion-item>
       <ion-item v-if="f.night">
@@ -97,6 +99,7 @@ import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
+import { NETWORKS } from "../../lib/registry.js";
 import { badgeSupported, setBadge, faceSupported, enableLock, disableLock } from "../../lib/device.js";
 import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
@@ -141,6 +144,7 @@ async function signIn() {
 }
 checkNotify();
 const fRev = ref(0);
+function toggleNet(id) { const set = new Set(settings.networks || []); set.has(id) ? set.delete(id) : set.add(id); settings.networks = [...set]; save(); }
 async function faceToggle(on) {
   try { if (on) { await enableLock(); toast("Face ID lock on", "ok"); } else { disableLock(); toast("Face ID lock off", "ok"); } }
   catch (e) { if (e?.name !== "NotAllowedError") toast(e.message || "Couldn't set up Face ID.", "bad"); settings.faceLock = false; fRev.value++; }
@@ -176,6 +180,7 @@ async function logout() { if (api?.logout) await api.logout(); signOutAll(); }
 <style scoped>
 .hours { display: flex; align-items: center; gap: 6px; }
 .hours input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
-.chips.pad { padding: var(--s3) 0; }
+.chips.pad { padding: var(--s3) 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chips.pad .chip { border: 0; cursor: pointer; }
 .note { margin: 0 var(--s1) var(--s2); }
 </style>

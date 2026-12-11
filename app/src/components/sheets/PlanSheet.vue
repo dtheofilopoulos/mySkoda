@@ -42,12 +42,14 @@
         <ion-list v-else-if="stops.length" class="inset" lines="full">
           <ion-item v-for="c in stops" :key="c.id" button :detail="false" @click="via = via?.id === c.id ? null : c">
             <ion-icon slot="start" :icon="via?.id === c.id ? checkmarkCircle : flashOutline" :color="via?.id === c.id ? 'success' : 'warning'" />
-            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km{{ c.offM > 400 ? ` · ${num(c.offM / 1000, 1)} km off the road` : "" }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span></ion-label>
+            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km{{ c.offM > 400 ? ` · ${num(c.offM / 1000, 1)} km off the road` : "" }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
+              <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
+                <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span></span></ion-label>
             <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
           </ion-item>
         </ion-list>
         <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers mapped on the way. Check a charging app before you go." }}</p>
-        <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown.</p>
+        <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
       </template>
       <ion-button v-if="dest" class="btn soft" expand="block" :href="appleMapsUrl(dest, via, q)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? "Directions with the charging stop" : "Directions in Apple Maps" }}</ion-button>
     </template>
@@ -82,7 +84,7 @@
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle } from "ionicons/icons";
-import { S, settings, save, act, batteryKwh, dec, toast } from "../../lib/store.js";
+import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, nextDeparture, routeLine, stopsOnRoute, appleMapsUrl } from "../../lib/extra.js";
@@ -151,4 +153,6 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
 .spare { width: 160px; }
 .lbl { flex: 0 0 auto; margin-right: var(--s2); }
+.chips.mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chips.mini .chip { font-size: 11px; padding: 2px 7px; }
 </style>

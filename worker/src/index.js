@@ -1023,6 +1023,23 @@ export default {
       }
       if (path === "/api/logout") return json({ ok: true }, 200, cors);
 
+      // Greece's national charger registry (ΜΥΦΑΗ, open OCPI 2.2 data): passed through as is, cached, so the phone can read it
+      if ((path === "/api/gr/static" || path === "/api/gr/dynamic") && req.method === "GET") {
+        const kind = path.endsWith("static") ? "static" : "dynamic";
+        const src = `https://electrokinisi.yme.gov.gr/public/static_files/GR.IDRO.${kind}.data.latest.json.zip`;
+        const cache = typeof caches !== "undefined" ? caches.default : null, ck = new Request("https://myskoda-cache.invalid/gr/" + kind);
+        let r = cache ? await cache.match(ck) : null;
+        if (!r) {
+          const up = await fetch(src, { headers: { "User-Agent": "mySkoda/" + VERSION } }).catch(() => null);
+          if (!up || !up.ok) throw new HttpError(502, "Greece's charger registry isn't answering right now.");
+          const buf = await up.arrayBuffer();
+          r = new Response(buf, { headers: { "Content-Type": "application/zip", "Cache-Control": `max-age=${kind === "static" ? 21600 : 300}`, "X-Fetched": new Date().toISOString() } });
+          if (cache) await cache.put(ck, r.clone());
+        }
+        return new Response(r.body, { status: 200, headers: { ...cors, "Content-Type": "application/zip", "Cache-Control": `public, max-age=${kind === "static" ? 3600 : 120}`,
+          "X-Fetched": r.headers.get("X-Fetched") || "", "Access-Control-Expose-Headers": "X-Fetched" } });
+      }
+
       // read-only links (family, Home Assistant) and the calendar feed: the store keeps them under a random token
       let sm2;
       if ((sm2 = path.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})$/)) && req.method === "GET") {

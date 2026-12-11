@@ -79,17 +79,21 @@
           </template>
           <div class="h">Chargers nearby</div>
           <ion-list v-if="chargers.length" class="inset" lines="full">
-            <ion-item v-for="c in chargers.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`" target="_blank">
+            <ion-item v-for="c in shown.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`" target="_blank">
               <ion-icon slot="start" :icon="c.fast ? flashOutline : batteryChargingOutline" :color="c.fast ? 'warning' : undefined" />
-              <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.operator !== c.name ? c.operator : null, c.types.join(", ") || null, c.fee === "no" ? "free" : null].filter(Boolean).join(" · ") }}</span></ion-label>
+              <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.operator !== c.name ? c.operator : null, c.types.join(", ") || null, c.fee === "no" ? "free" : null].filter(Boolean).join(" · ") }}</span>
+                <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free` : `${c.avail.total} points` }}</span>
+                  <span v-if="c.priceDc != null" class="chip off">DC {{ money(c.priceDc) }}/kWh</span><span v-if="c.priceAc != null" class="chip off">AC {{ money(c.priceAc) }}/kWh</span>
+                  <span v-if="c.mine" class="chip acc">Your network</span></span></ion-label>
               <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
                 <button class="starbtn" :class="{ on: isFav(c) }" @click.prevent.stop="toggleFav(c)" :aria-label="isFav(c) ? 'Remove from your chargers' : 'Add to your chargers'"><ion-icon :icon="isFav(c) ? star : starOutline" /></button><span class="muted small">{{ c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km" }}</span></span>
             </ion-item>
           </ion-list>
+          <div v-if="fromRegistry && chargers.length && (settings.networks || []).length" class="chips c"><button class="chip" :class="onlyMine ? 'acc' : 'off'" @click="onlyMine = !onlyMine">Only my networks</button></div>
           <ion-button v-if="chargers.length > 6" class="btn soft" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${chargers.length}` }}</ion-button>
           <ion-button v-if="!chargers.length" class="btn soft" :disabled="chLoading" @click="findChargers"><ion-icon slot="start" :icon="flashOutline" />{{ chLoading ? "Looking…" : chErr ? "Try again" : "Find chargers near the car" }}</ion-button>
           <p v-if="chErr" class="muted small" style="margin:0 var(--s1)">{{ chErr }}</p>
-          <p v-if="chargers.length" class="muted small" style="margin:0 var(--s1)">From OpenStreetMap, within 4 km. Availability isn't shown; tap one for directions.</p>
+          <p v-if="chargers.length" class="muted small" style="margin:0 var(--s1)">{{ fromRegistry ? "From Greece's national charger registry: availability every 10 minutes, prices as the operators declare them. Tap one for directions." : "From OpenStreetMap, within 4 km. Availability isn't shown; tap one for directions." }}</p>
         </template>
       </div>
     </ion-content>
@@ -101,12 +105,13 @@ import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear } from "../lib/extra.js";
 import { N, syncNotify, checkNotify } from "../lib/notify.js";
+import { inGreece, registryNear } from "../lib/registry.js";
 import { alarmOutline } from "ionicons/icons";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
 import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, mapOutline, shareOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, act, has, ago, carName, toast, settings, safeJson } from "../lib/store.js";
+import { S, act, has, ago, carName, toast, settings, safeJson, money } from "../lib/store.js";
 import { num, distanceM } from "../lib/format.js";
 const p = computed(() => S.data?.position);
 const ll = computed(() => `${p.value?.lat},${p.value?.lon}`);
@@ -143,10 +148,16 @@ const favsNear = computed(() => favs.value.map((f) => ({ ...f, m: p.value?.lat !
 const appleMapsUrl = (c) => `https://maps.apple.com/directions?destination=${c.lat},${c.lon}&mode=driving`;
 
 // public chargers near the car (OpenStreetMap)
-const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false);
+const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false), fromRegistry = ref(false), onlyMine = ref(false);
+const shown = computed(() => (onlyMine.value ? chargers.value.filter((c) => c.mine) : chargers.value));
 async function findChargers() {
   chLoading.value = true; chErr.value = "";
-  try { chargers.value = await chargersNear(p.value.lat, p.value.lon); if (!chargers.value.length) chErr.value = "No public chargers mapped within 4 km."; }
+  try {
+    // in Greece: the national registry, with live availability and prices; elsewhere OpenStreetMap
+    fromRegistry.value = inGreece(p.value);
+    chargers.value = fromRegistry.value ? (await registryNear(p.value.lat, p.value.lon, 5000)).map((x) => ({ ...x, operator: x.op })) : await chargersNear(p.value.lat, p.value.lon);
+    if (!chargers.value.length) chErr.value = "No public chargers within a few km.";
+  }
   catch (e) { chErr.value = e.message || "Couldn't load chargers."; }
   finally { chLoading.value = false; }
 }
@@ -179,7 +190,10 @@ async function share() {
 .park input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
 .park .chip { border: 0; cursor: pointer; }
 .starbtn { background: none; border: 0; padding: 4px; color: var(--muted); font-size: 18px; display: grid; cursor: pointer; }
-.starbtn.on, .inset .starbtn:has(ion-icon) { color: var(--warn); }
+.starbtn.on { color: var(--warn); }
 .starbtn:not(.on) { color: var(--muted); }
+.chips.mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chips.mini .chip { font-size: 11px; padding: 2px 7px; }
+.chips .chip { border: 0; }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 </style>

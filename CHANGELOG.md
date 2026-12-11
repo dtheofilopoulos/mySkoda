@@ -2,6 +2,11 @@
 
 All notable changes to mySkoda. Versions follow [semantic versioning](https://semver.org).
 
+## [3.0.4] – 2026-12-11
+
+### Fixed
+- On iPhone, a long email on About pushed the whole sheet past the right edge of the screen. Sheets and screens now always fit the screen width, and long values shorten with "…".
+
 ## [3.0.3] – 2026-12-11
 
 ### Fixed
@@ -482,6 +487,7 @@ First release.
 - **Bridge** (Python 3.13, aiohttp, myskoda 2.17.3) that keeps your MyŠkoda login at home. Access is protected by a token, data is cached for 60 seconds, and it serves the web app.
 - Docker and docker-compose setup for a Synology NAS or Raspberry Pi.
 
+[3.0.4]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.3...v3.0.4
 [3.0.3]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.2...v3.0.3
 [3.0.2]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/dtheofilopoulos/mySkoda/compare/v3.0.0...v3.0.1

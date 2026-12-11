@@ -3,7 +3,7 @@ import { reactive } from "vue";
 import { toastController, alertController } from "@ionic/vue";
 import { nice, rel, weekKm } from "./format.js";
 
-export const VERSION = "3.0.3";
+export const VERSION = "3.0.4";
 export const REPO = "https://github.com/dtheofilopoulos/mySkoda";
 const KEY = "myskoda.settings";
 const onPages = /github\.io$/.test(location.hostname);

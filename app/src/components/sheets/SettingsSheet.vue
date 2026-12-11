@@ -26,6 +26,10 @@
         <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Battery percent on the app icon" /></ion-item>
       <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away</span></ion-label>
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label>Directions in</ion-label>
+        <ion-segment slot="end" class="seg2" :value="settings.mapsApp || 'apple'" @ionChange="(e) => { settings.mapsApp = e.detail.value; save(); }">
+          <ion-segment-button value="apple"><ion-label>Apple Maps</ion-label></ion-segment-button><ion-segment-button value="google"><ion-label>Google Maps</ion-label></ion-segment-button>
+        </ion-segment></ion-item>
       <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
         <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
     </ion-list>
@@ -87,6 +91,7 @@
 
     <div class="h">Your data</div>
     <ion-list class="inset" lines="full">
+      <ion-item button detail @click="S.modal = 'sync'"><ion-icon slot="start" :icon="syncOutline" /><ion-label class="ion-text-wrap">Sync your devices<span class="sub">{{ settings.syncId ? "On, end-to-end encrypted" : "iPhone and iPad, end-to-end encrypted" }}</span></ion-label></ion-item>
       <ion-item button detail @click="S.modal = 'share'"><ion-icon slot="start" :icon="shareSocialOutline" /><ion-label class="ion-text-wrap">Share and connect<span class="sub">Calendar, links for family, Home Assistant</span></ion-label></ion-item>
       <ion-item button detail @click="backup"><ion-icon slot="start" :icon="cloudDownloadOutline" /><ion-label>Back up<span class="sub">Charging and odometer logs, prices, notes and settings</span></ion-label></ion-item>
       <ion-item button detail @click="pickFile"><ion-icon slot="start" :icon="cloudUploadOutline" /><ion-label>Restore from a backup</ion-label></ion-item>
@@ -102,7 +107,7 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline } from "ionicons/icons";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";
@@ -184,6 +189,7 @@ function saveAll() {
 async function logout() { await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
 </script>
 <style scoped>
+.seg2 { width: 230px; }
 .hours { display: flex; align-items: center; gap: 6px; }
 .hours input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
 .chips.pad { padding: var(--s3) 0; display: flex; flex-wrap: wrap; gap: 6px; }

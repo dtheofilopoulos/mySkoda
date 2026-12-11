@@ -21,7 +21,8 @@
               <ion-item v-for="p in planned.upcoming" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
                 <ion-icon slot="start" :icon="calendarOutline" color="primary" />
                 <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ whenText(p.when) }} · {{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}{{ p.auto ? " · charges automatically" : "" }}</span></ion-label>
-                <span slot="end" class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+                <span slot="end" class="end"><span class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+                  <a v-if="p.lat != null" class="nav" :href="mapsUrl(p)" target="_blank" rel="noopener" @click.stop :aria-label="`Directions to ${p.name}`"><ion-icon :icon="navigateOutline" /></a></span>
               </ion-item>
             </ion-list>
           </template>
@@ -31,7 +32,8 @@
               <ion-item v-for="p in planned.favourites" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
                 <ion-icon slot="start" :icon="bookmarkOutline" />
                 <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}</span></ion-label>
-                <span slot="end" class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+                <span slot="end" class="end"><span class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
+                  <a v-if="p.lat != null" class="nav" :href="mapsUrl(p)" target="_blank" rel="noopener" @click.stop :aria-label="`Directions to ${p.name}`"><ion-icon :icon="navigateOutline" /></a></span>
               </ion-item>
             </ion-list>
           </template>
@@ -77,6 +79,7 @@
             <ion-item v-for="(x, i) in t.tripList" :key="i">
               <ion-label class="ion-text-wrap"><span class="trip-when">{{ tripWhen(x) }}</span><span class="sub">{{ tripRoute(x) }}</span><span class="sub">{{ tripExtra(x) }}</span></ion-label>
               <span slot="end" class="end">
+                <button v-if="tripCost(x) != null" class="chip off" @click="openModal('split', { route: tripRoute(x), when: tripWhen(x), km: x.km, cost: tripCost(x) })" aria-label="Split the cost">÷ {{ money(tripCost(x)) }}</button>
                 <button class="chip" :class="markOf(x) === 'business' ? 'acc' : 'off'" @click="toggleMark(x)">{{ markOf(x) === "business" ? "Business" : "Private" }}</button>
                 <b>{{ x.km ? num(x.km) + " km" : "–" }}</b>
               </span>
@@ -99,7 +102,7 @@ import { computed, ref, onMounted } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, addOutline, navigateOutline } from "ionicons/icons";
 import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
-import { markOf, toggleMark, shareFile, sessionCost } from "../lib/extra.js";
+import { markOf, toggleMark, shareFile, sessionCost, mapsUrl } from "../lib/extra.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import { S, api, settings, weekDistance, carName, carPlate, openModal, money, price } from "../lib/store.js";
@@ -155,6 +158,9 @@ const tripCost = (x) => (x.km && x.electric > 3 && kwhPrice.value ? (x.km * x.el
 </script>
 
 <style scoped>
+.end { display: inline-flex; align-items: center; gap: var(--s2); }
+.nav { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; background: var(--surface2); color: var(--accent); font-size: 18px; }
+.chip { border: 0; }
 .where { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; padding: var(--s4); }
 .where .w-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--grad); color: #fff; font-size: 22px; flex: none; }
 .where .grow { flex: 1; display: grid; gap: 2px; }

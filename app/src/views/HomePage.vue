@@ -9,6 +9,7 @@
           <div class="hero-top">
             <button class="pill" :class="cs.k" @click="toast(cs.why)">{{ cs.t }}</button>
             <span class="muted small">{{ S.offline ? "Offline · " : "" }}{{ updated ? "Updated " + whenT(updated) : "" }}</span>
+            <button v-if="canSpeak" class="speak" @click="speak" :aria-label="speaking ? 'Stop reading' : 'Read the car\'s status aloud'"><ion-icon :icon="speaking ? stopCircleOutline : volumeHighOutline" /></button>
           </div>
           <div class="hero-img">
             <img v-if="d.vehicle?.render && !imgFailed" :src="d.vehicle.render" alt="" @error="imgFailed = true" />
@@ -105,12 +106,12 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
-import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek } from "../lib/store.js";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName } from "../lib/store.js";
 import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
 import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
@@ -196,6 +197,21 @@ const frost = computed(() => {
   const f = forecastAt(hourly.value, nd.at); if (!f || f.advice !== "warm") return null;
   return { id: nd.timer.id, time: nd.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), tomorrow: nd.at.toDateString() !== new Date().toDateString(), c: f.c, frost: f.frost };
 });
+
+// read the car's status aloud
+const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+const speaking = ref(false);
+function speak() {
+  if (speaking.value) { speechSynthesis.cancel(); speaking.value = false; return; }
+  const c = ch.value || {}, s2 = st.value || {};
+  const parts = [`${carName()} is at ${num(pct.value)} percent, with ${num(range.value)} kilometres of range.`,
+    s2.locked === true ? "It's locked." : s2.locked === false ? "It's unlocked." : "",
+    charging.value ? `It's charging${c.powerKw ? ` at ${num(c.powerKw, 1)} kilowatts` : ""}${c.fullAt ? `, reaching ${c.targetPct || 100} percent at ${new Date(c.fullAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}.` : plugged.value ? "It's plugged in." : "",
+    climateOn.value ? "Climate is on." : "", checks.value.filter((x) => x.k === "warn" || x.k === "bad").map((x) => x.t).join(". ")];
+  const u = new SpeechSynthesisUtterance(parts.filter(Boolean).join(" "));
+  u.lang = "en-GB"; u.rate = 1; u.onend = u.onerror = () => { speaking.value = false; };
+  speechSynthesis.cancel(); speechSynthesis.speak(u); speaking.value = true;
+}
 
 // one-tap scenes
 const sceneList = computed(() => (S.rev, S.data ? scenes() : []));
@@ -288,4 +304,5 @@ const widgets = computed(() => {
 .scene b { font-size: 15px; }
 .scene small { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .frost { display: grid; gap: var(--s2); justify-items: start; }
+.speak { background: none; border: 0; color: var(--accent); font-size: 22px; display: grid; padding: 2px; margin-left: var(--s2); cursor: pointer; }
 </style>

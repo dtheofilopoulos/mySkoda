@@ -51,7 +51,7 @@
         <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers mapped on the way. Check a charging app before you go." }}</p>
         <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
       </template>
-      <ion-button v-if="dest" class="btn soft" expand="block" :href="appleMapsUrl(dest, via, q)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? "Directions with the charging stop" : "Directions in Apple Maps" }}</ion-button>
+      <ion-button v-if="dest" class="btn soft" expand="block" :href="mapsUrl(dest, via)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? `Directions with the charging stop · ${mapsName()}` : `Directions in ${mapsName()}` }}</ion-button>
     </template>
     <p v-else class="muted small center" style="margin:0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
     <template v-if="dec(km) > 0">
@@ -87,7 +87,7 @@ import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, ca
 import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
-import { planTrip, nextDeparture, routeLine, stopsOnRoute, appleMapsUrl } from "../../lib/extra.js";
+import { planTrip, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");

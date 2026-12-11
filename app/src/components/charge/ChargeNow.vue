@@ -1,6 +1,7 @@
 <template>
   <div v-if="!c" class="card empty"><ion-icon :icon="flashOutline" /><div>Charging data isn't available for this car.</div><div class="small">{{ S.data.errors?.charging }}</div></div>
   <template v-else>
+    <LiveCharge v-if="charging" />
     <div class="card center" :class="[lvl, { charging }]">
       <h3>Battery <small>{{ c.updated ? ago(c.updated) : "" }}</small></h3>
       <div class="ring lvc">
@@ -98,6 +99,7 @@
 </template>
 
 <script setup>
+import LiveCharge from "./LiveCharge.vue";
 import { computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { flashOutline, leafOutline, speedometerOutline, unlinkOutline, batteryChargingOutline, locationOutline, pricetagOutline, checkmark, timeOutline, navigateOutline, trendingUpOutline, batteryFullOutline, mapOutline, rocketOutline } from "ionicons/icons";

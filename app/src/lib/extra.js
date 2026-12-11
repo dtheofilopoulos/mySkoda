@@ -219,14 +219,22 @@ export async function stopsOnRoute(line, rangeKm) {
   // your networks first, then the most powerful; then in road order
   return [...found.values()].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm).slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
 }
-/** Apple Maps directions, with a charging stop on the way when there is one. */
-export function appleMapsUrl(to, via, name) {
+/** Directions in the maps app you chose (Settings), with a charging stop on the way when there is one. */
+export function mapsUrl(to, via = null, mode = "driving") {
+  if ((settings.mapsApp || "apple") === "google") {
+    const u = new URL("https://www.google.com/maps/dir/");
+    u.searchParams.set("api", "1"); u.searchParams.set("destination", `${to.lat},${to.lon}`);
+    if (via) u.searchParams.set("waypoints", `${via.lat},${via.lon}`);
+    u.searchParams.set("travelmode", mode);
+    return u.href;
+  }
   const u = new URL("https://maps.apple.com/directions");
   u.searchParams.set("destination", `${to.lat},${to.lon}`);
   if (via) u.searchParams.append("waypoint", `${via.lat},${via.lon}`);
-  u.searchParams.set("mode", "driving");
+  u.searchParams.set("mode", mode);
   return u.href;
 }
+export const mapsName = () => ((settings.mapsApp || "apple") === "google" ? "Google Maps" : "Apple Maps");
 
 // ------------------------------------------------------------------ parking note (this phone only)
 const noteKey = () => "myskoda.park." + settings.vin;
@@ -285,7 +293,7 @@ export function toggleMark(x) {
 export const markOf = (x) => marks.v[tripId(x)] || "private";
 
 // ------------------------------------------------------------------ backup and restore (this phone's own data)
-const SECRET = ["apiKey", "access", "refresh"];
+const SECRET = ["apiKey", "access", "refresh", "syncKey", "syncId", "faceId", "faceLock", "shares", "calToken", "cars"];
 export function backupJson() {
   const out = { app: "mySkoda", version: 1, at: new Date().toISOString(), data: {} };
   for (let i = 0; i < localStorage.length; i++) {

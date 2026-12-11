@@ -20,8 +20,7 @@
                 <ion-button class="btn soft" size="small" @click="act('flash', {}, 'Flash')"><ion-icon slot="start" :icon="bulbOutline" />Flash</ion-button>
               </template>
               <span class="grow"></span>
-              <ion-button fill="clear" :href="gUrl" target="_blank" aria-label="Directions in Google Maps"><ion-icon slot="icon-only" :icon="navigateOutline" /></ion-button>
-              <ion-button fill="clear" :href="aUrl" target="_blank" aria-label="Directions in Apple Maps"><ion-icon slot="icon-only" :icon="mapOutline" /></ion-button>
+              <ion-button fill="clear" :href="p.lat != null ? mapsUrl(p, null, 'walking') : undefined" target="_blank" :aria-label="`Walk to the car in ${mapsName()}`"><ion-icon slot="icon-only" :icon="navigateOutline" /></ion-button>
               <ion-button fill="clear" @click="share" aria-label="Share location"><ion-icon slot="icon-only" :icon="shareOutline" /></ion-button>
             </div>
           </div>
@@ -72,7 +71,7 @@
           <template v-if="favs.length">
             <div class="h">Your chargers</div>
             <ion-list class="inset" lines="full">
-              <ion-item v-for="c in favsNear" :key="'f' + c.id" button :detail="false" :href="appleMapsUrl(c)" target="_blank">
+              <ion-item v-for="c in favsNear" :key="'f' + c.id" button :detail="false" :href="mapsUrl(c)" target="_blank">
                 <ion-icon slot="start" :icon="star" color="warning" />
                 <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.types?.join(", ") || null, c.m != null ? (c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km") + " from the car" : null].filter(Boolean).join(" · ") }}</span></ion-label>
                 <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
@@ -82,7 +81,7 @@
           </template>
           <div class="h">Chargers nearby</div>
           <ion-list v-if="chargers.length" class="inset" lines="full">
-            <ion-item v-for="c in shown.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`" target="_blank">
+            <ion-item v-for="c in shown.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="mapsUrl(c)" target="_blank">
               <ion-icon slot="start" :icon="c.fast ? flashOutline : batteryChargingOutline" :color="c.fast ? 'warning' : undefined" />
               <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.operator !== c.name ? c.operator : null, c.types.join(", ") || null, c.fee === "no" ? "free" : null].filter(Boolean).join(" · ") }}</span>
                 <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free` : `${c.avail.total} points` }}</span>
@@ -106,7 +105,7 @@
 import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";
-import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear } from "../lib/extra.js";
+import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear, mapsUrl, mapsName } from "../lib/extra.js";
 import { N, syncNotify, checkNotify } from "../lib/notify.js";
 import { inGreece, registryNear } from "../lib/registry.js";
 import { defineAsyncComponent } from "vue";
@@ -150,7 +149,6 @@ function toggleFav(c) {
   localStorage.setItem(fkey(), JSON.stringify({ list: favs.value }));
 }
 const favsNear = computed(() => favs.value.map((f) => ({ ...f, m: p.value?.lat != null ? distanceM(p.value, f) : null })).sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9)));
-const appleMapsUrl = (c) => `https://maps.apple.com/directions?destination=${c.lat},${c.lon}&mode=driving`;
 
 // public chargers near the car (OpenStreetMap)
 const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false), fromRegistry = ref(false), onlyMine = ref(false);

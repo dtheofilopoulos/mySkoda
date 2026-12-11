@@ -36,6 +36,22 @@
       <div class="chips" style="margin-top:var(--s3)"><span class="chip">80% for daily driving</span><span v-if="c.careTargetPct" class="chip off">Battery care {{ c.careTargetPct }}%</span></div>
     </div>
 
+    <div class="h">Plan ahead</div>
+    <ion-list class="inset" lines="full">
+      <ion-item button detail @click="openModal('plan')">
+        <ion-icon slot="start" :icon="mapOutline" /><ion-label>Plan a trip<span class="sub">How much charge you need, and when to start</span></ion-label>
+      </ion-item>
+      <ion-item v-if="tripMode.v.until">
+        <ion-icon slot="start" :icon="rocketOutline" />
+        <ion-label class="ion-text-wrap">Full charge for the next trip<span class="sub">100 % until {{ whenShort(tripMode.v.until) }}, then back to {{ tripMode.v.revertTo }} %</span></ion-label>
+        <ion-button slot="end" class="soft" size="small" @click="cancelTripMode(true)">Cancel</ion-button>
+      </ion-item>
+      <ion-item v-else-if="c.targetPct && c.targetPct < 100" button :detail="false" @click="fullForTrip">
+        <ion-icon slot="start" :icon="rocketOutline" />
+        <ion-label class="ion-text-wrap">Full charge for the next trip<span class="sub">100 % until {{ whenShort(nextDeparture().at) }}, then back to {{ c.targetPct }} %</span></ion-label>
+      </ion-item>
+    </ion-list>
+
     <template v-if="(c.modes || []).length > 1 && op('setChargeMode')">
       <div class="h">When to charge</div>
       <ion-list class="inset" lines="full">
@@ -84,9 +100,10 @@
 <script setup>
 import { computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { flashOutline, leafOutline, speedometerOutline, unlinkOutline, batteryChargingOutline, locationOutline, pricetagOutline, checkmark, timeOutline, navigateOutline, trendingUpOutline, batteryFullOutline } from "ionicons/icons";
+import { flashOutline, leafOutline, speedometerOutline, unlinkOutline, batteryChargingOutline, locationOutline, pricetagOutline, checkmark, timeOutline, navigateOutline, trendingUpOutline, batteryFullOutline, mapOutline, rocketOutline } from "ionicons/icons";
 import Toggle from "../Toggle.vue";
-import { S, act, busy, X, op, ago, openModal, batteryKwh, price, money, chargeSessions } from "../../lib/store.js";
+import { S, act, busy, X, op, ago, openModal, batteryKwh, price, money, chargeSessions, settings, dec } from "../../lib/store.js";
+import { sessionCost, hasNightTariff, tripMode, startTripMode, cancelTripMode, nextDeparture } from "../../lib/extra.js";
 import { num, nice, hhmmOf, minutes, when, MODE_LABEL } from "../../lib/format.js";
 
 const c = computed(() => S.data?.charging);
@@ -97,13 +114,17 @@ const lvl = computed(() => (soc.value >= 50 ? "lv-ok" : soc.value >= 20 ? "lv-mi
 const C = 2 * Math.PI * 88;
 const ang = computed(() => (2 * Math.PI * (c.value?.targetPct || 0)) / 100);
 const amps = computed(() => op("setChargingCurrent")?.params?.includes("maxChargingCurrentAmpere"));
-const pr = computed(() => price(c.value?.type === "DC" ? "DC" : "AC"));
+const pr = computed(() => price(c.value?.type === "DC" ? "DC" : "AC") ?? (hasNightTariff() ? dec(settings.nightPrice) : null));
+const whenShort = (t) => new Date(t).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+function fullForTrip() { startTripMode(nextDeparture().at); }
 const liveChips = computed(() => {
   const x = c.value; if (!charging.value) return [];
   return [x.fullAt ? `${num(x.targetPct)}% at ${hhmmOf(x.fullAt)}` : null, x.minutesToFull != null ? `${minutes(x.minutesToFull)} left` : null, x.rateKmh ? `+${num(x.rateKmh)} km/h` : null].filter(Boolean);
 });
 function setLimit(l) { if (l && l !== c.value.targetPct) act("charge_limit", { limit: l }, `Charge limit ${l}%`); }
 
+const sCost = (sess, cap, added) => (cap && added > 0 ? sessionCost({ kwh: (cap.kwh * added) / 100, type: sess.type || c.value.type,
+  start: new Date(sess.start).toISOString(), minutes: Math.max(1, Math.round(((sess.end || Date.now()) - sess.start) / 60000)) }) : null);
 /** Everything we can work out about the current or last charge (Škoda only reports the moment). */
 const insights = computed(() => {
   const x = c.value, target = x.targetPct, cap = batteryKwh(), p = pr.value, out = [];
@@ -116,7 +137,7 @@ const insights = computed(() => {
   const kws = recent ? sess.samples.map((s) => s.kw).filter((k) => k > 0) : [];
   const avg = kws.length ? kws.reduce((a, b) => a + b, 0) / kws.length : null, peak = kws.length ? Math.max(...kws) : null;
   if (recent && added > 0) out.push({ icon: flashOutline, l: charging.value ? "This session" : "Last session",
-    v: `+${num(added)}%${cap ? ` · ≈${num((cap.kwh * added) / 100, 1)} kWh` : ""}${p && cap ? ` · ≈${money(((cap.kwh * added) / 100) * p)}` : ""}` });
+    v: `+${num(added)}%${cap ? ` · ≈${num((cap.kwh * added) / 100, 1)} kWh` : ""}${sCost(sess, cap, added) != null ? ` · ≈${money(sCost(sess, cap, added))}` : ""}` });
   if (recent && (added > 0 || !charging.value)) out.push({ icon: timeOutline, l: charging.value ? "Tracked since" : "Charged",
     v: `${when(new Date(sess.start).toISOString())}${!charging.value && sess.end ? ` – ${hhmmOf(new Date(sess.end).toISOString())}` : ""}` });
   if (avg) out.push({ icon: trendingUpOutline, l: "Average power", v: `${num(avg, 1)} kW${peak > avg + 0.5 ? ` · peak ${num(peak, 1)} kW` : ""}` });

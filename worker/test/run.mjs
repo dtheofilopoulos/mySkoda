@@ -3,14 +3,16 @@
 import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
+import crypto from "node:crypto";
+import { detect, encryptPayload, runChecks } from "../src/push.js";
 
 const ORIGIN = "https://dtheofilopoulos.github.io";
-async function call(method, path, { body, access, refresh, key } = {}) {
+async function call(method, path, { body, access, refresh, key, env = {} } = {}) {
   const headers = { Origin: ORIGIN, "Content-Type": "application/json" };
   if (key) headers["X-Api-Key"] = key;
   if (access) headers.Authorization = "Bearer " + access;
   if (refresh) headers["X-Refresh-Token"] = refresh;
-  const res = await worker.fetch(new Request("https://myskoda.example.workers.dev" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), {});
+  const res = await worker.fetch(new Request("https://myskoda.example.workers.dev" + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), env);
   return { status: res.status, headers: res.headers, data: await res.json().catch(() => null) };
 }
 
@@ -294,5 +296,72 @@ await t("public API: last requests of the hour are kept for commands", async () 
     await call("GET", `/api/vehicles/${VIN}?refresh=1`, { key: "KEY1" });
     assert.equal(state.pubCalls, n + 1, "the check after a command may use the reserve");
   } finally { delete globalThis.caches; state.pubCalls = 0; }
+});
+await t("summary for Siri and widgets", async () => {
+  const r = await worker.fetch(new Request(`https://b.example/api/vehicles/${VIN}/summary?format=text&tz=Europe/Athens`, { headers: { "X-Api-Key": "KEY1" } }), {});
+  const text = await r.text();
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /text\/plain/);
+  assert.match(text, /\d+ %/); assert.match(text, /locked|unlocked/);
+  const j = await call("GET", `/api/vehicles/${VIN}/summary?tz=../../etc`, { key: "KEY1" });
+  assert.equal(typeof j.data.text, "string"); assert.ok("socPct" in j.data && "locked" in j.data);
+});
+await t("notifications stay off without KV and a VAPID key", async () => {
+  assert.deepEqual((await call("GET", "/api/notify")).data, { available: false });
+  assert.equal((await call("POST", "/api/notify/subscribe", { key: "KEY1", body: {} })).status, 404);
+});
+await t("notification events", async () => {
+  let st = null; const seen = [];
+  for (const now of [{ charging: true, locked: true, socPct: 60, targetPct: 80, pluggedIn: true }, { charging: false, locked: true, socPct: 80, targetPct: 80, pluggedIn: true },
+    { locked: false, socPct: 80 }, { locked: false, socPct: 80 }, { locked: false, socPct: 80 }, { locked: true, socPct: 18 }, { locked: true, socPct: 17 },
+    { charging: true, socPct: 30, targetPct: 80, pluggedIn: true }, { charging: false, socPct: 45, targetPct: 80, pluggedIn: true }]) {
+    const r = detect(st, now, ["charged", "stopped", "unlocked", "low"], "Rocky"); st = r.state; seen.push(r.out.map((x) => x.tag).join());
+  }
+  assert.deepEqual(seen, ["", "charge", "", "lock", "", "low", "", "", "charge"]);
+  assert.equal(detect({ charging: true, targetPct: 80 }, { charging: false, socPct: 80 }, ["low"]).out.length, 0, "only the events asked for");
+});
+await t("push message encryption (RFC 8291)", async () => {
+  const ua = crypto.createECDH("prime256v1"); ua.generateKeys(); const auth = crypto.randomBytes(16);
+  const sub = { endpoint: "https://push.example/1", keys: { p256dh: ua.getPublicKey().toString("base64url"), auth: auth.toString("base64url") } };
+  const body = Buffer.from(await encryptPayload(sub, "hello car"));
+  // decrypt the way a browser does
+  const salt = body.subarray(0, 16), idlen = body[20], asPub = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+  const secret = ua.computeSecret(asPub), uaPub = ua.getPublicKey();
+  const hk = (salt, ikm, info, n) => Buffer.from(crypto.hkdfSync("sha256", ikm, salt, info, n));
+  const ikm = hk(auth, secret, Buffer.concat([Buffer.from("WebPush: info\0"), uaPub, asPub]), 32);
+  const d = crypto.createDecipheriv("aes-128-gcm", hk(salt, ikm, Buffer.from("Content-Encoding: aes128gcm\0"), 16), hk(salt, ikm, Buffer.from("Content-Encoding: nonce\0"), 12));
+  d.setAuthTag(ct.subarray(-16));
+  const plain = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);
+  assert.equal(plain.subarray(0, -1).toString(), "hello car"); assert.equal(plain.at(-1), 2);
+});
+await t("subscribe, status, cron check, unsubscribe", async () => {
+  const kv = new Map();
+  const NOTIFY = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); },
+    list: async ({ prefix }) => ({ keys: [...kv.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const env = { NOTIFY, VAPID_JWK: JSON.stringify(privateKey.export({ format: "jwk" })) };
+  const info = (await call("GET", "/api/notify", { env })).data;
+  assert.equal(info.available, true); assert.equal(Buffer.from(info.publicKey, "base64url").length, 65);
+  const ua = crypto.createECDH("prime256v1"); ua.generateKeys();
+  const subscription = { endpoint: "https://push.example/abc", keys: { p256dh: ua.getPublicKey().toString("base64url"), auth: crypto.randomBytes(16).toString("base64url") } };
+  assert.equal((await call("POST", "/api/notify/subscribe", { env, body: { subscription, vin: VIN, events: ["charged"] } })).status, 400, "needs the API key");
+  const s = await call("POST", "/api/notify/subscribe", { env, key: "KEY1", body: { subscription, vin: VIN, events: ["charged", "nonsense"], name: "Rocky" } });
+  assert.equal(s.status, 200); assert.deepEqual(s.data.events, ["charged"]);
+  assert.equal((await call("POST", "/api/notify/status", { env, body: { endpoint: subscription.endpoint } })).data.subscribed, true);
+  // the cron: charging, then done → one push to the push service, nothing else
+  const pushed = [], real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith("https://push.example") ? (pushed.push(o), new Response(null, { status: 201 })) : real(u, o));
+  try {
+    await runChecks(env, async () => ({ charging: true, socPct: 70, targetPct: 80, pluggedIn: true, locked: true }));
+    await runChecks(env, async () => ({ charging: false, socPct: 80, targetPct: 80, pluggedIn: true, locked: true }));
+    assert.equal(pushed.length, 1); assert.equal(pushed[0].headers["Content-Encoding"], "aes128gcm"); assert.match(pushed[0].headers.Authorization, /^vapid t=.+, k=/);
+    // an expired subscription is dropped
+    globalThis.fetch = async (u, o) => (String(u).startsWith("https://push.example") ? new Response(null, { status: 410 }) : real(u, o));
+    await runChecks(env, async () => ({ charging: true, socPct: 70, targetPct: 80, pluggedIn: true }));
+    await runChecks(env, async () => ({ charging: false, socPct: 80, targetPct: 80, pluggedIn: true }));
+    assert.equal(kv.size, 0);
+  } finally { globalThis.fetch = real; }
+  await call("POST", "/api/notify/subscribe", { env, key: "KEY1", body: { subscription, vin: VIN, events: ["low"] } });
+  await call("POST", "/api/notify/unsubscribe", { env, body: { endpoint: subscription.endpoint } });
+  assert.equal(kv.size, 0);
 });
 console.log(`\n${pass} checks passed`);

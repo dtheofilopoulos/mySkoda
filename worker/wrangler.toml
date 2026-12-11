@@ -6,3 +6,16 @@ workers_dev = true
 [vars]
 # Web pages allowed to use this bridge (comma separated)
 ALLOWED_ORIGINS = "https://dtheofilopoulos.github.io"
+
+# ---- Notifications (optional, off until both blocks below are filled in) ----
+# 1. Create a KV namespace: `npx wrangler kv namespace create NOTIFY` (or dashboard › Storage › KV),
+#    then uncomment and paste its id:
+# [[kv_namespaces]]
+# binding = "NOTIFY"
+# id = "PASTE_THE_ID_HERE"
+#
+# 2. Add the secret VAPID_JWK: `node scripts/vapid.mjs`, then `npx wrangler secret put VAPID_JWK`.
+#
+# 3. Uncomment the 15-minute check:
+# [triggers]
+# crons = ["*/15 * * * *"]

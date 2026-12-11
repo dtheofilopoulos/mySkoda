@@ -26,12 +26,53 @@
             </div>
           </div>
         </div>
+        <template v-if="p && p.lat != null">
+          <div class="h">Parking note</div>
+          <div class="card note">
+            <template v-if="note && !editing">
+              <p v-if="note.old" class="notice">This note is from an earlier spot; the car has moved since.</p>
+              <p v-if="note.text" class="note-text">{{ note.text }}</p>
+              <img v-if="note.photo" :src="note.photo" alt="Parking photo" class="note-photo" />
+              <div class="muted small">Saved {{ ago(new Date(note.at).toISOString()) }}</div>
+              <div class="btnrow" style="margin-top:var(--s3)">
+                <ion-button class="btn soft" size="small" @click="edit">Edit</ion-button>
+                <ion-button class="btn soft-danger" size="small" @click="clearParking">Delete</ion-button>
+              </div>
+            </template>
+            <template v-else>
+              <textarea v-model="draft" class="ta" rows="2" placeholder="Level −2, spot 47, near the lifts" maxlength="200"></textarea>
+              <img v-if="draftPhoto" :src="draftPhoto" alt="" class="note-photo" />
+              <div class="btnrow" style="margin-top:var(--s3)">
+                <ion-button class="btn soft" size="small" @click="photoIn?.click()"><ion-icon slot="start" :icon="cameraOutline" />{{ draftPhoto ? "New photo" : "Photo" }}</ion-button>
+                <ion-button class="btn" size="small" :disabled="!draft.trim() && !draftPhoto" @click="saveNote">Save note</ion-button>
+              </div>
+              <input ref="photoIn" type="file" accept="image/*" capture="environment" hidden @change="onPhoto" />
+              <p class="muted small" style="margin:var(--s2) 0 0">Stays on this phone only.</p>
+            </template>
+          </div>
+
+          <div class="h">Chargers nearby</div>
+          <ion-list v-if="chargers.length" class="inset" lines="full">
+            <ion-item v-for="c in chargers.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="`https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}`" target="_blank">
+              <ion-icon slot="start" :icon="c.fast ? flashOutline : batteryChargingOutline" :color="c.fast ? 'warning' : undefined" />
+              <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.operator !== c.name ? c.operator : null, c.types.join(", ") || null, c.fee === "no" ? "free" : null].filter(Boolean).join(" · ") }}</span></ion-label>
+              <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span><span class="muted small">{{ c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km" }}</span></span>
+            </ion-item>
+          </ion-list>
+          <ion-button v-if="chargers.length > 6" class="btn soft" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${chargers.length}` }}</ion-button>
+          <ion-button v-if="!chargers.length" class="btn soft" :disabled="chLoading" @click="findChargers"><ion-icon slot="start" :icon="flashOutline" />{{ chLoading ? "Looking…" : chErr ? "Try again" : "Find chargers near the car" }}</ion-button>
+          <p v-if="chErr" class="muted small" style="margin:0 var(--s1)">{{ chErr }}</p>
+          <p v-if="chargers.length" class="muted small" style="margin:0 var(--s1)">From OpenStreetMap, within 4 km. Availability isn't shown; tap one for directions.</p>
+        </template>
       </div>
     </ion-content>
   </ion-page>
 </template>
 <script setup>
 import { computed, ref, onMounted } from "vue";
+import { IonList, IonItem, IonLabel } from "@ionic/vue";
+import { cameraOutline, flashOutline, batteryChargingOutline } from "ionicons/icons";
+import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear } from "../lib/extra.js";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
 import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, mapOutline, shareOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
@@ -43,6 +84,20 @@ const ll = computed(() => `${p.value?.lat},${p.value?.lon}`);
 const gUrl = computed(() => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll.value)}&travelmode=walking`);
 const aUrl = computed(() => `https://maps.apple.com/?daddr=${encodeURIComponent(ll.value)}&dirflg=w`);
 const dist = ref("");
+// parking note (this phone only)
+const note = computed(() => parkingCurrent());
+const editing = ref(false), draft = ref(""), draftPhoto = ref(""), photoIn = ref(null);
+function edit() { draft.value = note.value?.text || ""; draftPhoto.value = note.value?.photo || ""; editing.value = true; }
+async function onPhoto(e) { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { draftPhoto.value = await shrinkPhoto(f); } catch (err) { toast(err.message, "bad"); } }
+function saveNote() { saveParking({ text: draft.value.trim(), photo: draftPhoto.value }); editing.value = false; draft.value = ""; draftPhoto.value = ""; toast("Parking note saved", "ok"); }
+// public chargers near the car (OpenStreetMap)
+const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false);
+async function findChargers() {
+  chLoading.value = true; chErr.value = "";
+  try { chargers.value = await chargersNear(p.value.lat, p.value.lon); if (!chargers.value.length) chErr.value = "No public chargers mapped within 4 km."; }
+  catch (e) { chErr.value = e.message || "Couldn't load chargers."; }
+  finally { chLoading.value = false; }
+}
 onMounted(() => navigator.geolocation?.getCurrentPosition?.((me) => {
   if (!p.value?.lat) return;
   const m = distanceM({ lat: me.coords.latitude, lon: me.coords.longitude }, p.value);
@@ -53,3 +108,9 @@ async function share() {
   try { if (navigator.share) await navigator.share({ title: carName(), text: p.value.address || "", url }); else { await navigator.clipboard.writeText(url); toast("Link copied", "ok"); } } catch {}
 }
 </script>
+<style scoped>
+.ta { width: 100%; border: 0; border-radius: 12px; background: var(--surface2); color: var(--text); padding: var(--s3); font: inherit; resize: none; }
+.note-text { margin: 0 0 var(--s2); font-size: 16px; line-height: 1.4; }
+.note-photo { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin: var(--s2) 0; }
+.end { display: inline-flex; align-items: center; gap: var(--s2); }
+</style>

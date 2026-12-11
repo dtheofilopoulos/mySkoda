@@ -16,6 +16,9 @@
       <ion-list class="inset" lines="full">
         <ion-item v-if="m.inspectionDays != null || m.inspectionKm != null"><ion-icon slot="start" :icon="constructOutline" /><ion-label>Inspection due</ion-label>
           <span slot="end" class="val">{{ [m.inspectionDays != null ? dueDate(m.inspectionDays) : null, m.inspectionKm != null ? num(m.inspectionKm) + " km" : null].filter(Boolean).join(" · ") }}</span></ion-item>
+        <ion-item v-if="m.inspectionDays != null" button :detail="false" @click="toCalendar">
+          <ion-icon slot="start" :icon="calendarOutline" /><ion-label color="primary">Add the service date to your calendar</ion-label>
+        </ion-item>
         <ion-item v-if="m.oilDays != null || m.oilKm != null"><ion-icon slot="start" :icon="waterOutline" /><ion-label>Oil service</ion-label>
           <span slot="end" class="val">{{ [m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ") }}</span></ion-item>
         <ion-item v-for="w in warnings" :key="w.category"><ion-icon slot="start" :icon="warningOutline" color="warning" /><ion-label>{{ nice(w.category) }}</ion-label><span slot="end" class="chip warn">{{ w.defects }} warning{{ w.defects > 1 ? "s" : "" }}</span></ion-item>
@@ -65,8 +68,9 @@
 import { computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { lockClosedOutline, lockOpenOutline, enterOutline, tabletLandscapeOutline, fileTrayOutline, carSportOutline, sunnyOutline, bulbOutline, thermometerOutline, batteryChargingOutline, constructOutline, waterOutline, warningOutline,
-  checkmarkCircleOutline, storefrontOutline, callOutline, navigateOutline } from "ionicons/icons";
+  checkmarkCircleOutline, storefrontOutline, callOutline, navigateOutline, calendarOutline } from "ionicons/icons";
 import { S, settings, ago } from "../../lib/store.js";
+import { serviceIcs, shareFile } from "../../lib/extra.js";
 import { num, nice } from "../../lib/format.js";
 const d = computed(() => S.data);
 const st = computed(() => d.value?.status || {}), m = computed(() => d.value?.maintenance || {}), h = computed(() => d.value?.health || {});
@@ -84,5 +88,6 @@ const fresh = computed(() => {
 });
 // "680 days" is hard to picture: show the month too
 const dueDate = (days) => `${new Date(Date.now() + days * 864e5).toLocaleDateString(undefined, { month: "short", year: "numeric" })} (${num(days)} days)`;
+const toCalendar = () => shareFile("car-service.ics", serviceIcs(m.value.inspectionDays, m.value.inspectionKm, m.value.partner), "text/calendar");
 const missing = computed(() => Object.entries(d.value?.errors || {}).filter(([k]) => k !== "extras" && !d.value[k]));
 </script>

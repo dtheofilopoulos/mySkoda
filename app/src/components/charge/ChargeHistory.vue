@@ -23,6 +23,7 @@
         <span v-if="cap" class="chip off">≈{{ num((100 * tot) / cap.kwh) }}% of a full battery</span>
         <span v-if="cost" class="chip">≈{{ money(cost) }} total</span>
         <button v-else class="chip acc" @click="openModal('settings')">Add your price per kWh</button>
+        <span v-if="cost && hasNightTariff()" class="chip off">Night rate applied</span>
       </div>
       <div class="bars">
         <div v-for="m in hist.months" :key="m.month" class="b" :title="`${m.month}: ${num(m.kwh, 1)} kWh in ${m.sessions} sessions`">
@@ -46,13 +47,29 @@
       <ion-button class="btn soft" @click="csv"><ion-icon slot="start" :icon="downloadOutline" />Export CSV</ion-button>
     </div>
   </template>
+  <div class="h">Battery health</div>
+  <div class="card">
+    <template v-if="health">
+      <div class="hrow">
+        <div><b class="big" :class="health.pct >= 90 ? 'ok' : health.pct >= 80 ? 'warn' : 'bad'">{{ num(health.pct) }} %</b><span class="muted small">≈{{ num(health.kwh, 1) }} of {{ num(health.rated) }} kWh usable</span></div>
+        <span class="chip off">{{ health.n }} charge{{ health.n > 1 ? "s" : "" }} measured</span>
+      </div>
+      <svg v-if="caps.length > 1" class="spark" viewBox="0 0 300 60" preserveAspectRatio="none">
+        <polyline :points="caps.map((e, i) => `${(i / (caps.length - 1)) * 300},${55 - ((e.kwh - capMin) / Math.max(1, capMax - capMin)) * 50}`).join(' ')" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
+      </svg>
+      <p class="muted small" style="margin:var(--s2) 0 0">An estimate from charges of 20 % or more. It settles as more charges are measured; small swings are normal.</p>
+    </template>
+    <div v-else class="empty" style="padding:var(--s4)"><ion-icon :icon="pulseOutline" /><div>Not enough data yet.</div>
+      <div class="small">Open the app when a charge starts and after it ends. Charges of 20 % or more are compared with Škoda's kWh to estimate your battery's real capacity.</div></div>
+  </div>
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { warningOutline, flashOutline, downloadOutline } from "ionicons/icons";
+import { warningOutline, flashOutline, downloadOutline, pulseOutline } from "ionicons/icons";
 import { S, api, settings, price, money, batteryKwh, openModal } from "../../lib/store.js";
+import { sessionCost, hasNightTariff, capacityEstimates, batteryHealth, shareFile } from "../../lib/extra.js";
 import { num, minutes } from "../../lib/format.js";
 
 const months = ref(S.history?.months || 6), showAll = ref(false), loading = ref(false), err = ref("");
@@ -65,13 +82,19 @@ async function load() {
   finally { loading.value = false; }
 }
 onMounted(load);
+// battery health: Škoda's kWh per session matched with the charge levels this app logged
+const caps = ref([]);
+watch(() => S.history?.data, (d) => { caps.value = capacityEstimates(d?.sessions || []); }, { immediate: true });
+const health = computed(() => batteryHealth(caps.value));
+const capMax = computed(() => Math.max(...caps.value.map((e) => e.kwh), 1));
+const capMin = computed(() => Math.min(...caps.value.map((e) => e.kwh), capMax.value));
 const hist = computed(() => S.history?.data || { sessions: [], months: [] });
 const ss = computed(() => hist.value.sessions || []);
 const tot = computed(() => ss.value.reduce((a, x) => a + (x.kwh || 0), 0));
 const dc = computed(() => ss.value.filter((x) => x.type === "DC").reduce((a, x) => a + (x.kwh || 0), 0));
 const kwOf = (x) => (x.kwh && x.minutes ? x.kwh / (x.minutes / 60) : null);
 function avgKw(t) { const xs = ss.value.filter((x) => x.type === t && kwOf(x)); const k = xs.reduce((a, x) => a + x.kwh, 0), h = xs.reduce((a, x) => a + x.minutes / 60, 0); return h ? k / h : null; }
-const costOf = (x) => { const p = price(x.type); return p && x.kwh ? x.kwh * p : null; };
+const costOf = (x) => sessionCost(x);
 const cost = computed(() => ss.value.reduce((a, x) => a + (costOf(x) || 0), 0));
 const biggest = computed(() => ss.value.reduce((a, x) => ((x.kwh || 0) > (a?.kwh || 0) ? x : a), null));
 const cap = computed(() => batteryKwh());
@@ -80,13 +103,15 @@ const list = computed(() => (showAll.value ? ss.value : ss.value.slice(0, 8)));
 const fmt = (iso) => `${new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 function csv() {
   const rows = [["start", "kwh", "minutes", "type", "avg_kw", "cost"], ...ss.value.map((x) => [x.start, x.kwh, x.minutes, x.type, kwOf(x)?.toFixed(1) ?? "", costOf(x)?.toFixed(2) ?? ""])];
-  const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" });
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `charging-sessions-${new Date().toISOString().slice(0, 10)}.csv` });
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  shareFile(`charging-sessions-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r) => r.join(",")).join("\n"), "text/csv");
 }
 </script>
 <style scoped>
+.hrow { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.hrow > div { display: grid; }
+.big { font-size: 34px; font-weight: 700; letter-spacing: -.02em; }
+.big.ok { color: var(--ok); } .big.warn { color: var(--warn); } .big.bad { color: var(--bad); }
+.spark { width: 100%; height: 60px; margin-top: var(--s3); }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 .end b { font-size: 15px; }
 .pager ion-segment-button { min-width: 0; }

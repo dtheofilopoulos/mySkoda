@@ -23,14 +23,20 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 ## Features
 
 - **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range in health colours with the charge limit marked, and what the charger is doing (power, and when it reaches your limit). A single check line flags anything open, unlocked, a warning light or service due, and opens the full car details. Switches for lock/unlock (with your S-PIN), climate and charging. Tiles for the next departure, the charging plan, this week's driving and where the car is parked; each opens its section. Also honk & flash and wake the car
-- **Climate**: start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
+- **Climate**: the forecast at the car for your next departure, with a hint to warm or cool the cabin (and to put climate on the timer); start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
 - **Charging**, in four sections:
-  - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit)
+  - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit). **Plan a trip**: search a destination (or type the km), and see the charge you'll need with a spare margin, whether you need a charging stop, and when to plug in; one tap sets the limit. **Full charge for the next trip**: 100 % until you leave, then back to your usual limit
   - *Timers*: departure timers that charge the battery and warm or cool the cabin by the time you leave (repeating or one-off), plus the minimum charge level
   - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours
-  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session, and CSV export
-- **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps
-- **Trips**: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used)
+  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session (with your night rate when you have one), CSV export, and **battery health**: the battery's usable capacity estimated from your own charges
+- **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps; a **parking note** with an optional photo (level, spot), kept on your phone and marked old once the car moves; **chargers nearby** from OpenStreetMap, with power, plug types and directions
+- **Trips**: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Tag trips as business or private and export a **logbook** as CSV or print it to PDF
+- **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; and a **year in review** with km and consumption per month and your highlights
+- **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
+- **Siri & Shortcuts**: step-by-step recipes for "Hey Siri, car status", a Home Screen widget and voice commands (climate, charging, limit)
+- **Notifications** (optional, needs a little setup on your bridge): charging finished, charging stopped early, left unlocked, battery low
+- **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
+- **Night rate**: an optional cheaper home price and hours, used for every cost in the app
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
 
 An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.
@@ -113,7 +119,11 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 | GET | `/api/vehicles/{vin}/plans` | Charging locations (public), departure timers (extras) |
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics (extras) |
 | GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (extras) |
+| GET | `/api/vehicles/{vin}/summary[?format=text&tz=Europe/Athens]` | The car in one line, for Siri and widgets (uses the same cache) |
 | POST | `/api/vehicles/{vin}/actions/{action}` | See below |
+| GET | `/api/notify` | Whether this bridge offers notifications, and its public VAPID key |
+| POST | `/api/notify/subscribe` | `{subscription, vin, events, name}` with `X-Api-Key` |
+| POST | `/api/notify/status`, `/api/notify/test`, `/api/notify/unsubscribe` | `{endpoint}` |
 
 **Actions through the public API:**
 - `charge_start` / `charge_stop`
@@ -134,6 +144,18 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 - `departure_min_soc` `{minSoc}`
 - `camping_start` `{temperature}` / `camping_stop`
 - `departure_timer` `{id, enabled, time, type, days, oneOffDay, charging, climatisation, targetSoc}`
+
+## Notifications (optional)
+
+Notifications are off unless you set them up on your own bridge. They need somewhere to keep the subscriptions and a key to sign them:
+
+1. In Cloudflare, create a KV namespace (`npx wrangler kv namespace create NOTIFY`, or Storage › KV) and put its id in `worker/wrangler.toml` (the commented `NOTIFY` block).
+2. Run `node worker/scripts/vapid.mjs` and save what it prints as the secret `VAPID_JWK` (`npx wrangler secret put VAPID_JWK`, or the Worker's Variables and secrets).
+3. Uncomment the `[triggers]` block in `wrangler.toml` and push.
+
+Settings then shows **Notifications**. On iPhone they need iOS 16.4 or later and mySkoda on the Home Screen. While they're on, the bridge keeps your API key and this phone's push address so it can look at the car every 15 minutes; that uses up to 4 of the 20 hourly requests, fewer when the app has just looked. Turning them off, or signing out, deletes both.
+
+The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim) and road distance (OSRM) come from free services, asked directly by your phone without any personal data beyond the place.
 
 ## Good to know
 
@@ -162,6 +184,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda) (MIT, end of life): how the extras talk to the older app interface
 - [Ionic Framework](https://ionicframework.com) 8 and [Vue](https://vuejs.org) 3 (MIT)
 - Google Maps (keyless embed) for the parked position
+- [Open-Meteo](https://open-meteo.com) weather (CC BY 4.0), [OpenStreetMap](https://www.openstreetmap.org/copyright) data via Overpass and Nominatim (ODbL), and [OSRM](https://project-osrm.org) routing
 - [Geist](https://vercel.com/font) typeface (SIL Open Font License)
 
 ## Support the developer

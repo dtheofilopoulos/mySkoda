@@ -6,6 +6,15 @@
       <div class="wrap" v-if="S.data">
         <div v-if="!c" class="card empty"><ion-icon :icon="snowOutline" /><div>Climate data isn't available for this car.</div><div class="small">{{ S.data.errors?.climate }}</div></div>
         <template v-else>
+          <div v-if="fc" class="wxcard" :class="fc.advice">
+            <ion-icon :icon="fc.sky === 'rain' ? rainyOutline : fc.sky === 'snow' ? snowOutline : fc.sky === 'clear' ? sunnyOutline : cloudOutline" />
+            <div class="grow">
+              <b>{{ num(fc.c, 0) }} °C {{ nd.assumed ? "tomorrow at " : "at your departure, " }}{{ nd.at.toLocaleString(undefined, { weekday: nd.assumed ? undefined : "short", hour: "numeric", minute: "2-digit" }) }}</b>
+              <span class="muted small">{{ fc.advice === "warm" ? (fc.frost ? "Frost likely: warm the cabin and clear the windows before you go." : "Cold: a warm cabin makes the start nicer and saves range on the road.")
+                : fc.advice === "cool" ? "Hot: cool the cabin before you get in." : "Mild: no need to warm or cool the cabin." }}{{ fc.rain >= 40 ? ` ${fc.rain} % chance of rain.` : "" }}</span>
+            </div>
+            <ion-button v-if="fc.advice && timerToSet" size="small" class="btn soft" @click="climateOnTimer">On the timer</ion-button>
+          </div>
           <div class="card center">
             <h3>Cabin <small>{{ c.updated ? ago(c.updated) : "" }}</small></h3>
             <span class="state" :class="{ on }"><ion-icon :icon="snowOutline" />{{ on ? nice(c.state) : "Off" }}{{ on && c.readyAt ? " · ready " + hhmmOf(c.readyAt) : "" }}</span>
@@ -93,16 +102,25 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { snowOutline, removeOutline, addOutline, thermometerOutline, cloudOutline, flameOutline, lockOpenOutline, batteryHalfOutline, leafOutline, timeOutline } from "ionicons/icons";
+import { snowOutline, removeOutline, addOutline, thermometerOutline, cloudOutline, flameOutline, lockOpenOutline, batteryHalfOutline, leafOutline, timeOutline, rainyOutline, sunnyOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, caps, X, ago } from "../lib/store.js";
+import { weather, forecastAt, nextDeparture } from "../lib/extra.js";
 import { num, nice, hhmmOf, daysText } from "../lib/format.js";
 
 const c = computed(() => S.data?.climate);
+// the forecast at the car for the next departure (Open-Meteo, no Škoda requests)
+const hourly = ref(null);
+watch(() => S.data?.position?.lat, async () => { hourly.value = await weather(); }, { immediate: true });
+const nd = computed(() => (S.tick, nextDeparture()));
+const fc = computed(() => forecastAt(hourly.value, nd.value.at));
+// with a departure timer: switch its climate on, so the car does it by itself
+const timerToSet = computed(() => X() && nd.value.timer && !nd.value.timer.climatisation);
+function climateOnTimer() { const t = nd.value.timer; act("departure_timer", { id: t.id, climatisation: true, enabled: true }, `Climate on the ${t.time} timer`); }
 const temp = computed(() => S.temp ?? c.value?.targetC ?? 21);
 const bump = (dv) => { S.temp = Math.min(30, Math.max(16, temp.value + dv)); };
 const on = computed(() => !!(c.value?.state && !["OFF", "INVALID"].includes(c.value.state)));
@@ -122,4 +140,9 @@ function seat(side, v) {
 <style scoped>
 .state ion-icon { font-size: 15px; }
 .round ion-icon { font-size: 22px; }
+.wxcard { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
+.wxcard > ion-icon { font-size: 28px; color: var(--accent); flex: none; }
+.wxcard.warm > ion-icon { color: #7fd0ff; } .wxcard.cool > ion-icon { color: var(--warn); }
+.wxcard .grow { flex: 1; display: grid; gap: 2px; }
+.wxcard b { font-size: 15px; }
 </style>

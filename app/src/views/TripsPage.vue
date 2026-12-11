@@ -41,9 +41,18 @@
           <ion-list class="inset" lines="full">
             <ion-item v-for="(x, i) in t.tripList" :key="i">
               <ion-label class="ion-text-wrap"><span class="trip-when">{{ tripWhen(x) }}</span><span class="sub">{{ tripRoute(x) }}</span><span class="sub">{{ tripExtra(x) }}</span></ion-label>
-              <b slot="end">{{ x.km ? num(x.km) + " km" : "–" }}</b>
+              <span slot="end" class="end">
+                <button class="chip" :class="markOf(x) === 'business' ? 'acc' : 'off'" @click="toggleMark(x)">{{ markOf(x) === "business" ? "Business" : "Private" }}</button>
+                <b>{{ x.km ? num(x.km) + " km" : "–" }}</b>
+              </span>
             </ion-item>
           </ion-list>
+          <p class="muted small" style="margin:0 var(--s1)">Tap Private or Business on a trip to tag it for your logbook. Tags stay on this phone.</p>
+          <div class="chips" v-if="bizKm"><span class="chip acc">Business {{ num(bizKm) }} km</span><span class="chip off">Private {{ num(totalListKm - bizKm) }} km</span></div>
+          <div class="btnrow">
+            <ion-button class="btn soft" @click="exportCsv"><ion-icon slot="start" :icon="downloadOutline" />Logbook CSV</ion-button>
+            <ion-button class="btn soft" @click="printLog"><ion-icon slot="start" :icon="printOutline" />Print or PDF</ion-button>
+          </div>
         </template>
       </div>
     </ion-content>
@@ -52,10 +61,11 @@
 <script setup>
 import { computed, ref, onMounted } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { chevronBack, chevronForward, warningOutline } from "ionicons/icons";
+import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline } from "ionicons/icons";
+import { markOf, toggleMark, shareFile } from "../lib/extra.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, api, settings, weekDistance } from "../lib/store.js";
+import { S, api, settings, weekDistance, carName, carPlate } from "../lib/store.js";
 import { num, minutes, weekKm, parseWhen } from "../lib/format.js";
 const period = ref("week"), offset = ref(0), loading = ref(false), err = ref("");
 async function load() {
@@ -76,6 +86,26 @@ const fmtDay = (iso) => { const d = new Date(iso + "T12:00:00"); return period.v
 const rangeTxt = computed(() => { const ds = t.value?.days || []; if (!ds.length) return ""; const f = (x) => new Date(x).toLocaleDateString(undefined, { day: "numeric", month: "short" }); return `${f(ds[0].date)} – ${f(ds[ds.length - 1].date)}`; });
 const tripWhen = (x) => { const w = parseWhen(x.start, x.date); return w ? w.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (w.hasTime ? " · " + w.d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") : "Trip"; };
 const tripRoute = (x) => (x.from && x.to ? `${x.from} → ${x.to}` : x.to ? `To ${x.to}` : x.from ? `From ${x.from}` : "");
+// trip logbook: business / private marks stay on this phone
+const totalListKm = computed(() => (t.value?.tripList || []).reduce((a, x) => a + (x.km || 0), 0));
+const bizKm = computed(() => (t.value?.tripList || []).filter((x) => markOf(x) === "business").reduce((a, x) => a + (x.km || 0), 0));
+const rows = () => (t.value?.tripList || []).map((x) => { const w = parseWhen(x.start, x.date);
+  return [w ? w.d.toISOString().slice(0, 10) : x.date || "", w?.hasTime ? w.d.toTimeString().slice(0, 5) : "", x.from || "", x.to || "", x.km ?? "", x.minutes ?? "", x.electric ?? "", markOf(x)]; });
+const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+function exportCsv() {
+  const head = ["date", "time", "from", "to", "km", "minutes", "kwh_per_100km", "purpose"];
+  shareFile(`trip-logbook-${rangeTxt.value.replace(/[^\w]+/g, "-")}.csv`, [head, ...rows()].map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
+}
+function printLog() {
+  const esc = (v) => String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const body = rows().map((r) => `<tr>${r.map((c, i) => `<td${i === 4 ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("");
+  const html = `<!DOCTYPE html><meta charset="utf-8"><title>Trip logbook</title><style>body{font:13px -apple-system,system-ui,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{color:#555;margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#666}td.n{text-align:right}tfoot td{font-weight:700}</style>
+<h1>Trip logbook · ${esc(carName())}${carPlate() ? " · " + esc(carPlate()) : ""}</h1><p>${esc(rangeTxt.value)} · business ${Math.round(bizKm.value)} km · private ${Math.round(totalListKm.value - bizKm.value)} km</p>
+<table><thead><tr><th>Date</th><th>Time</th><th>From</th><th>To</th><th>km</th><th>Min</th><th>kWh/100</th><th>Purpose</th></tr></thead><tbody>${body}</tbody>
+<tfoot><tr><td colspan="4">Total</td><td class="n">${Math.round(totalListKm.value)}</td><td colspan="3"></td></tr></tfoot></table><script>onload=()=>print()<\/script>`;
+  const w = window.open("", "_blank");
+  if (w) { w.document.write(html); w.document.close(); } else shareFile("trip-logbook.html", html, "text/html");
+}
 const tripExtra = (x) => [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
   x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null].filter(Boolean).join(" · ");
 </script>

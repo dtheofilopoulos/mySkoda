@@ -1,0 +1,92 @@
+<template>
+  <div class="sheet">
+    <div class="field-label">Where to</div>
+    <ion-list class="inset" lines="full">
+      <ion-item>
+        <ion-input v-model="q" label="Destination" label-placement="stacked" placeholder="A town or address" :debounce="500" @ionInput="search" autocomplete="off" />
+      </ion-item>
+      <ion-item v-for="r in results" :key="r.place_id" button :detail="false" @click="pick(r)">
+        <ion-icon slot="start" :icon="locationOutline" /><ion-label class="ion-text-wrap">{{ r.name || r.display_name.split(",")[0] }}<span class="sub">{{ r.display_name }}</span></ion-label>
+      </ion-item>
+      <ion-item>
+        <ion-input v-model="km" type="text" inputmode="decimal" label="Distance one way (km)" label-placement="stacked" placeholder="Or type the km" />
+      </ion-item>
+      <ion-item><ion-icon slot="start" :icon="repeatOutline" /><ion-label>Return trip</ion-label><ion-toggle slot="end" v-model="round" aria-label="Return trip" /></ion-item>
+      <ion-item>
+        <ion-icon slot="start" :icon="timeOutline" /><ion-label class="lbl">Leave</ion-label>
+        <input slot="end" class="dt" type="datetime-local" v-model="leave" />
+      </ion-item>
+    </ion-list>
+    <p v-if="routeNote" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
+
+    <template v-if="plan">
+      <div class="field-label">You'll need</div>
+      <div class="card center">
+        <div class="need" :class="plan.tooFar ? 'bad' : plan.enough ? 'ok' : 'warn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div>
+        <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : "" }} · {{ settings.reservePct }} % to spare</div>
+        <div class="chips c" style="margin-top:var(--s3)">
+          <span class="chip" :class="plan.enough ? '' : 'warn'">Now {{ num(plan.soc) }} %</span>
+          <span v-if="plan.enough" class="chip">Enough already</span>
+          <span v-else-if="plan.tooFar" class="chip bad">Needs a charging stop</span>
+          <template v-else>
+            <span class="chip off">{{ num(plan.hours * 60 > 90 ? plan.hours : plan.hours * 60, plan.hours * 60 > 90 ? 1 : 0) }} {{ plan.hours * 60 > 90 ? "h" : "min" }} at {{ num(plan.kw, 1) }} kW</span>
+            <span v-if="plan.startBy" class="chip acc">Plug in by {{ fmt(plan.startBy) }}</span>
+          </template>
+        </div>
+      </div>
+      <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget">Set charge limit to {{ plan.target }} %</ion-button>
+      <p v-if="plan.tooFar" class="notice">More than a full battery. Plan a fast-charging stop on the way: the Location tab lists chargers near the car.</p>
+    </template>
+    <p v-else class="muted small center" style="margin:0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
+    <ion-list class="inset" lines="full">
+      <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
+        <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
+          <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
+        </ion-segment>
+      </ion-item>
+    </ion-list>
+  </div>
+</template>
+<script setup>
+import { computed, ref } from "vue";
+import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
+import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline } from "ionicons/icons";
+import { S, settings, save, act, batteryKwh, dec } from "../../lib/store.js";
+import { planTrip, nextDeparture } from "../../lib/extra.js";
+import { num, distanceM } from "../../lib/format.js";
+
+const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
+const pad = (n) => String(n).padStart(2, "0");
+const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const leave = ref(local(nextDeparture().at));
+const fmt = (d) => d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+
+// places from OpenStreetMap (Nominatim), the road distance from OSRM; both free and keyless
+async function search() {
+  const t = q.value.trim(); results.value = []; if (t.length < 3) return;
+  const p = S.data?.position;
+  const near = p?.lat ? `&viewbox=${p.lon - 3},${p.lat + 2},${p.lon + 3},${p.lat - 2}` : "";
+  try { results.value = (await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(t)}${near}`)).json()).slice(0, 5); } catch {}
+}
+async function pick(r) {
+  results.value = []; q.value = r.name || r.display_name.split(",")[0];
+  const p = S.data?.position, to = { lat: Number(r.lat), lon: Number(r.lon) };
+  if (!p?.lat) { routeNote.value = "The car's position isn't known, so type the distance."; return; }
+  try {
+    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`)).json();
+    const m = j.routes?.[0]?.distance; if (!m) throw new Error();
+    km.value = String(Math.round(m / 1000)); routeNote.value = `By road from where the car is parked: ${km.value} km, about ${Math.round(j.routes[0].duration / 60)} min.`;
+  } catch {
+    km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
+  }
+}
+const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: leave.value ? new Date(leave.value) : null }));
+function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target}%`); }
+</script>
+<style scoped>
+.need { font-size: 48px; font-weight: 700; letter-spacing: -.02em; }
+.need.ok { color: var(--ok); } .need.warn { color: var(--warn); } .need.bad { color: var(--bad); }
+.dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
+.spare { width: 160px; }
+.lbl { flex: 0 0 auto; margin-right: var(--s2); }
+</style>

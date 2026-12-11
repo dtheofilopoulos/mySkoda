@@ -12,6 +12,9 @@
       <DetailsSheet v-else-if="shown === 'details'" />
       <TimerSheet v-else-if="shown === 'timer'" :id="S.modalArg" />
       <ProfileSheet v-else-if="shown === 'profile'" :id="S.modalArg" />
+      <PlanSheet v-else-if="shown === 'plan'" />
+      <ReportsSheet v-else-if="shown === 'reports'" />
+      <ShortcutsSheet v-else-if="shown === 'shortcuts'" />
     </ion-content>
   </ion-modal>
 </template>
@@ -25,10 +28,13 @@ import AboutSheet from "./sheets/AboutSheet.vue";
 import DetailsSheet from "./sheets/DetailsSheet.vue";
 import TimerSheet from "./sheets/TimerSheet.vue";
 import ProfileSheet from "./sheets/ProfileSheet.vue";
+import PlanSheet from "./sheets/PlanSheet.vue";
+import ReportsSheet from "./sheets/ReportsSheet.vue";
+import ShortcutsSheet from "./sheets/ShortcutsSheet.vue";
 // keep the content while the sheet slides away
 const shown = ref(null);
 watch(() => S.modal, (m) => { if (m) shown.value = m; }, { immediate: true });
-const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer",
+const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", shortcuts: "Siri & Shortcuts",
   profile: S.plans?.profiles?.profiles?.find((p) => p.id === S.modalArg)?.name || "Charging location" }[shown.value] || ""));
 </script>
 <style scoped>

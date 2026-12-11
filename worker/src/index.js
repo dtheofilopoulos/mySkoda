@@ -1,3 +1,4 @@
+import { pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
 /**
  * mySkoda bridge for Cloudflare Workers.
  *
@@ -920,6 +921,10 @@ const json = (data, status = 200, headers = {}) =>
 const VIN = /^[A-Z0-9]{11,17}$/i;
 
 export default {
+  // every 15 minutes when notifications are set up: at most 4 of Škoda's 20 hourly requests per car, fewer when the app has just looked
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runChecks(env, async (rec) => summarize(await overviewPublic(new PublicApi(rec.apiKey), null, rec.vin, "normal"))));
+  },
   async fetch(req, env = {}) {
     const cors = corsHeaders(req, env);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -939,6 +944,35 @@ export default {
         return json({ accessToken: api.tokens.accessToken, refreshToken: api.tokens.refreshToken, vehicles: list }, 200, cors);
       }
       if (path === "/api/logout") return json({ ok: true }, 200, cors);
+
+      // opt-in notifications (only when the Worker has a NOTIFY KV namespace and a VAPID_JWK secret)
+      if (path === "/api/notify" && req.method === "GET") return json(pushReady(env) ? { available: true, publicKey: vapidPublic(env), events: EVENTS } : { available: false }, 200, cors);
+      if (path.startsWith("/api/notify/") && req.method === "POST") {
+        if (!pushReady(env)) throw new HttpError(404, "Notifications aren't set up on this bridge.");
+        const b = await req.json().catch(() => ({}));
+        const endpoint = String(b.endpoint || b.subscription?.endpoint || "");
+        if (!/^https:\/\//.test(endpoint)) throw bad("missing subscription");
+        if (path === "/api/notify/subscribe") {
+          const key = (req.headers.get("X-Api-Key") || "").trim();
+          if (!key) throw bad("Notifications use Škoda's official API: add your API key in Settings first.");
+          if (!validSub(b.subscription)) throw bad("invalid subscription");
+          const vin = check(String(b.vin || ""));
+          await pubVehicle(new PublicApi(key), vin, "normal"); // the key works for this car (uses the cache when it can)
+          const rec = await subscribe(env, { subscription: b.subscription, vin, apiKey: key, events: b.events, name: b.name });
+          return json({ ok: true, events: rec.events }, 200, cors);
+        }
+        if (path === "/api/notify/unsubscribe") { await unsubscribe(env, endpoint); return json({ ok: true }, 200, cors); }
+        const rec = await getSub(env, endpoint);
+        if (path === "/api/notify/status") return json(rec ? { subscribed: true, events: rec.events, checked: rec.checked || null, error: rec.error || null } : { subscribed: false }, 200, cors);
+        if (path === "/api/notify/test") {
+          if (!rec) throw new HttpError(404, "This phone isn't subscribed.");
+          const st = await sendPush(env, rec.sub, { title: "mySkoda", body: "Notifications work. You'll hear from your car here.", tag: "test" });
+          if (st === 404 || st === 410) { await unsubscribe(env, endpoint); throw new HttpError(410, "This phone's subscription has expired. Turn notifications on again."); }
+          if (st >= 300) throw new HttpError(502, `The push service answered ${st}.`);
+          return json({ ok: true }, 200, cors);
+        }
+        throw new HttpError(404, "Not found");
+      }
       if (path === "/api/refresh" && req.method === "POST") {
         const t = await refreshTokens((req.headers.get("X-Refresh-Token") || "").trim());
         return json({ accessToken: t.accessToken, refreshToken: t.refreshToken }, 200, cors);
@@ -958,6 +992,13 @@ export default {
       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)$/)) && req.method === "GET") {
         const force = url.searchParams.get("refresh") === "1";
         result = pub ? await overviewPublic(pub, api, check(m[1]), force ? "force" : "normal") : await overview(needOld(), check(m[1]), force);
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/summary$/)) && req.method === "GET") {
+        // one short line for Siri, Shortcuts and Home Screen widgets; uses the same cache as the app
+        const d = pub ? await overviewPublic(pub, api, check(m[1]), "normal") : await overview(needOld(), check(m[1]), false);
+        const tz = /^[A-Za-z_]+(\/[A-Za-z_+-]+){0,2}$/.test(url.searchParams.get("tz") || "") ? url.searchParams.get("tz") : "UTC";
+        const s = summarize(d, tz);
+        if (url.searchParams.get("format") === "text") return new Response(s.text, { status: 200, headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+        result = s;
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/trips$/))) {
         const period = url.searchParams.get("period") === "month" ? "month" : "week";
         const offset = Math.max(0, Math.min(52, parseInt(url.searchParams.get("offset") || "0", 10) || 0));
@@ -985,6 +1026,20 @@ export default {
     }
   },
 };
+
+/** The car in one line: "Elroq · 67 % · 310 km · locked · charging 11 kW (full at 13:15)". */
+export function summarize(d, tz = "UTC") {
+  const c = d?.charging || {}, st = d?.status || {}, cl = d?.climate || {};
+  const soc = c.socPct ?? d?.range?.primary?.socPct ?? null, km = d?.range?.totalKm ?? c.rangeKm ?? null;
+  const charging = c.state === "CHARGING", climate = !!(cl.state && !["OFF", "INVALID"].includes(cl.state));
+  const hhmm = (iso) => { try { return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz }); } catch { return ""; } };
+  const parts = [d?.vehicle?.name || d?.vehicle?.title || "Car", soc != null ? `${soc} %` : null, km != null ? `${km} km` : null,
+    st.locked === true ? "locked" : st.locked === false ? "unlocked" : null,
+    charging ? `charging${c.powerKw ? ` ${c.powerKw} kW` : ""}${c.fullAt ? ` (full at ${hhmm(c.fullAt)})` : ""}` : (c.plug === "CONNECTED" ? "plugged in" : null),
+    climate ? "climate on" : null];
+  return { text: parts.filter(Boolean).join(" · "), socPct: soc, rangeKm: km, locked: st.locked ?? null, charging, pluggedIn: c.plug === "CONNECTED",
+    climateOn: climate, targetPct: c.targetPct ?? null, position: d?.position?.address || null, updated: st.updated || c.updated || null };
+}
 
 function check(vin) {
   if (!VIN.test(vin)) throw bad("invalid VIN");

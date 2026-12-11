@@ -27,6 +27,18 @@
 
         <p v-if="notice" class="notice">{{ notice.text }}<template v-if="notice.settings"> <button class="linkish" @click="openModal('settings')">Settings</button>.</template></p>
 
+        <div v-if="ready" class="card ready">
+          <h3><ion-icon :icon="alarmOutline" />Ready to leave? <small>{{ ready.label }}</small></h3>
+          <div class="chips">
+            <span v-for="c in ready.checks" :key="c.t" class="chip" :class="c.k">{{ c.t }}</span>
+          </div>
+          <p v-if="ready.wx" class="wx"><ion-icon :icon="ready.wx.sky === 'rain' ? rainyOutline : ready.wx.sky === 'snow' ? snowOutline : ready.wx.sky === 'clear' ? sunnyOutline : cloudOutline" />
+            {{ num(ready.wx.c, 0) }} °C at departure{{ ready.wx.rain >= 40 ? ` · ${ready.wx.rain} % chance of rain` : "" }}{{ ready.wx.frost ? " · frost likely" : "" }}</p>
+          <ion-button v-if="ready.wx?.advice && !climateOn && cl" class="btn" expand="block" size="small" @click="act('ac_start', { temperature: Number(temp) }, `Climate at ${temp} °C`)">
+            {{ ready.wx.advice === "warm" ? "Warm" : "Cool" }} the cabin now
+          </ion-button>
+        </div>
+
         <button class="checks" :class="{ attn: attention }" @click="openModal('details')" aria-label="Car details">
           <span class="checks-h">
             <ion-icon :icon="attention ? warningOutline : checkmarkCircle" />
@@ -68,16 +80,17 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, rainyOutline, sunnyOutline, cloudOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek } from "../lib/store.js";
+import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
 import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL } from "../lib/format.js";
 
 const router = useRouter();
@@ -147,6 +160,31 @@ const ctls = computed(() => {
 const extraBtns = computed(() => has("HONK_AND_FLASH") || X());
 
 // widgets: equal tiles that open their section; an odd one out ("Parked") spans the row
+const monthName = new Date().toLocaleDateString(undefined, { month: "long" });
+
+// "Ready to leave?": shown in the 3 hours before a departure timer, or before a full-charge trip
+const hourly = ref(null);
+watch(() => S.data?.position?.lat, async () => { hourly.value = await weather(); }, { immediate: true });
+const ready = computed(() => {
+  S.tick;
+  const nd = S.plans ? nextDeparture() : null;
+  const at = tripMode.v.until ? new Date(tripMode.v.until) : nd && !nd.assumed ? nd.at : null;
+  if (!at) return null;
+  const mins = (at - Date.now()) / 60000;
+  if (mins < 0 || mins > 180) return null;
+  const t = nd?.timer, want = tripMode.v.until ? 100 : t?.targetSoc ?? null, soc = pct.value;
+  const checks = [];
+  if (st.value.locked != null) checks.push({ t: st.value.locked ? "Locked" : "Unlocked", k: st.value.locked ? "" : "warn" });
+  if (soc != null) checks.push({ t: want ? `${num(soc)} % of ${want} %` : `${num(soc)} % charged`, k: want && soc < want ? "warn" : "" });
+  if (charging.value) checks.push({ t: "Still charging", k: "off" });
+  else if (plugged.value) checks.push({ t: "Unplug before you go", k: "off" });
+  if (t?.climatisation) checks.push({ t: climateOn.value ? "Cabin warming up" : "Climate starts before you leave", k: climateOn.value ? "" : "off" });
+  const open = ["doors", "windows", "trunk", "bonnet", "sunroof"].filter((k) => st.value[k] === "OPEN");
+  if (open.length) checks.push({ t: `${open.join(", ")} open`, k: "warn" });
+  return { label: at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (mins < 60 ? ` · in ${Math.round(mins)} min` : ` · in ${Math.round(mins / 60 * 10) / 10} h`),
+    checks, wx: forecastAt(hourly.value, at) };
+});
+
 const widgets = computed(() => {
   const out = [], c = ch.value, pos = d.value?.position;
   const dep = S.plans?.departure;
@@ -171,6 +209,7 @@ const widgets = computed(() => {
     const ow = odoWeek();
     out.push({ icon: speedometerOutline, l: "Odometer", v: mileage.value != null ? `${num(mileage.value)} km` : "–", s: ow && ow.km ? `${num(ow.km)} km this week` : "Total distance", go: () => openModal("details") });
   }
+  out.push({ icon: barChartOutline, l: "Reports", v: monthName, s: "Costs, savings, efficiency", go: () => openModal("reports") });
   out.push({ icon: locationOutline, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
     v: pos?.address ? pos.address.split(",")[0] : pos?.lat != null ? "On the map" : "–",
     s: pos?.address?.includes(",") ? pos.address.split(",").slice(1).join(",").trim() : pos ? "" : "No position while driving", go: () => router.push("/location") });
@@ -183,4 +222,7 @@ const widgets = computed(() => {
 .ctl ion-list.inset { box-shadow: none; border-radius: 0; }
 .ctl ion-list.inset:only-child { border-radius: var(--r); }
 .ctl-extra { border-top: 1px solid var(--line); }
+.ready h3 ion-icon { color: var(--accent); font-size: 18px; }
+.wx { display: flex; align-items: center; gap: 6px; margin: var(--s3) 0 var(--s2); color: var(--muted); font-size: 14px; }
+.wx ion-icon { font-size: 18px; color: var(--accent); }
 </style>

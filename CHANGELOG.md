@@ -6,6 +6,19 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ### Added
 - **New app icon:** an original compact electric SUV, seen from the front: a frosted glass body with a full-width light bar and a glowing charging-bolt emblem at its centre, and the battery cells, motor and seats glowing through it, over a light grid.
+- **Plan a trip:** pick a destination or type the distance, and see the charge you need (with a spare margin), whether you'd need a charging stop, and when to plug in. One tap sets the charge limit.
+- **Full charge for the next trip:** charges to 100 % until your next departure, then sets your usual limit back.
+- **Battery health:** an estimate of the battery's usable capacity, measured from your own charges.
+- **Night rate:** an optional cheaper home price and its hours; charging costs use it.
+- **Reports:** each month's driving, energy, cost, consumption, savings against a petrol car and CO₂ saved, plus a year in review with charts and highlights.
+- **Trip logbook:** tag trips as business or private, then export a CSV or print it to PDF.
+- **Ready to leave?:** before a departure timer, one card checks lock, charge, cable, climate and doors, with the weather when you set off.
+- **Weather on Climate:** the forecast at the car for your next departure, with a hint to warm or cool the cabin.
+- **Location:** a parking note with an optional photo, and public chargers nearby with power, plug types and directions.
+- **Service date to your calendar** from Car details.
+- **Siri & Shortcuts:** recipes for a car-status shortcut, a Home Screen widget and voice commands, backed by a new one-line `summary` address on the bridge.
+- **Notifications (optional):** charging finished, charging stopped early, left unlocked and battery low, once the bridge is set up for them (see the README).
+- **Back up and restore** logs, notes and settings as one file.
 - **Support the developer** in About and the README: a Bitcoin address for donations, with buttons to copy it or open it in a wallet, and a QR code in the README.
 
 ### Changed

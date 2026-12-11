@@ -12,7 +12,8 @@ export function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return
 
 // ------------------------------------------------------------------ settings (kept on this device only)
 export const settings = reactive(Object.assign(
-  { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false },
+  { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false, notifyEvents: [],
+    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15 },
   safeJson(localStorage.getItem(KEY))
 ));
 delete settings.token; delete settings.session; delete settings.demo; delete settings.tab;
@@ -132,7 +133,18 @@ function signedOut(msg) {
   if (settings.apiKey && settings.vin) { extrasOff(msg); return; }
   signOutAll(msg);
 }
+/** Signing out also asks the bridge to forget this phone's notifications (and with them the key). */
+function forgetPush() {
+  const url = bridgeUrl();
+  if (!url || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.getRegistration().then((r) => r?.pushManager?.getSubscription()).then((sub) => {
+    if (!sub) return;
+    fetch(url + "/api/notify/unsubscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    sub.unsubscribe().catch(() => {});
+  }).catch(() => {});
+}
 export function signOutAll(msg = "") {
+  forgetPush();
   settings.apiKey = ""; settings.access = ""; settings.refresh = ""; save();
   S.vehicles = []; S.data = null; clearCarCaches();
   api = null; S.modal = null; S.welcomeMsg = msg;

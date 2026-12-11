@@ -1,0 +1,166 @@
+<template>
+  <div class="sheet">
+    <ion-segment :value="view" @ionChange="(e) => (view = e.detail.value)">
+      <ion-segment-button value="month"><ion-label>Month</ion-label></ion-segment-button>
+      <ion-segment-button value="year"><ion-label>Last 12 months</ion-label></ion-segment-button>
+    </ion-segment>
+
+    <!-- one month -->
+    <template v-if="view === 'month'">
+      <div class="pager">
+        <ion-button fill="clear" @click="off = Math.min(11, off + 1)" :disabled="off >= 11" aria-label="Earlier"><ion-icon slot="icon-only" :icon="chevronBack" /></ion-button>
+        <b class="grow center">{{ monthName(off) }}</b>
+        <ion-button fill="clear" @click="off = Math.max(0, off - 1)" :disabled="off === 0" aria-label="Later"><ion-icon slot="icon-only" :icon="chevronForward" /></ion-button>
+      </div>
+      <div v-if="loading && !cur" class="skeleton"></div>
+      <template v-else>
+        <div class="stats">
+          <div class="stat"><b>{{ cur.km == null ? "–" : num(cur.km) }}</b><span>km</span></div>
+          <div class="stat"><b>{{ num(cur.kwh) }}<small>kWh</small></b><span>charged</span></div>
+          <div class="stat"><b>{{ cur.cost == null ? "–" : money(cur.cost) }}</b><span>energy cost</span></div>
+        </div>
+        <ion-list class="inset" lines="full">
+          <ion-item v-if="cur.cons"><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Consumption</ion-label><span slot="end" class="val">{{ num(cur.cons, 1) }} kWh/100 km</span></ion-item>
+          <ion-item v-if="cur.per100 != null"><ion-icon slot="start" :icon="cashOutline" /><ion-label>Cost per 100 km</ion-label><span slot="end" class="val">{{ money(cur.per100) }}</span></ion-item>
+          <ion-item v-if="cur.minutes"><ion-icon slot="start" :icon="timeOutline" /><ion-label>Driving time</ion-label><span slot="end" class="val">{{ minutes(cur.minutes) }}</span></ion-item>
+          <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charging sessions</ion-label><span slot="end" class="val">{{ cur.sessions }}{{ cur.dcShare ? ` · ${num(cur.dcShare)} % fast` : "" }}</span></ion-item>
+          <ion-item v-if="cur.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label class="ion-text-wrap">{{ cur.petrol >= (cur.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}<span class="sub">A petrol car would have cost {{ money(cur.petrol) }}</span></ion-label><span slot="end" class="val" :class="cur.petrol >= (cur.cost || 0) ? 'ok' : 'warn'">{{ cur.petrol >= (cur.cost || 0) ? money(cur.petrol - (cur.cost || 0)) : money((cur.cost || 0) - cur.petrol) }}</span></ion-item>
+          <ion-item v-if="cur.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(cur.co2) }} kg</span></ion-item>
+        </ion-list>
+        <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Switch on Extras in Settings for Škoda's full trip and charging history.</p>
+      </template>
+    </template>
+
+    <!-- the year -->
+    <template v-else>
+      <div v-if="loading" class="skeleton"></div>
+      <template v-else>
+        <div class="stats">
+          <div class="stat"><b>{{ num(year.km) }}</b><span>km</span></div>
+          <div class="stat"><b>{{ num(year.kwh) }}<small>kWh</small></b><span>charged</span></div>
+          <div class="stat"><b>{{ year.cost ? money(year.cost) : "–" }}</b><span>energy cost</span></div>
+        </div>
+        <div class="card">
+          <h3>Kilometres per month</h3>
+          <div class="bars">
+            <div v-for="m in months" :key="m.key" class="b" :title="`${m.label}: ${num(m.km)} km`">
+              <i :style="{ height: (100 * (m.km || 0)) / maxKm + '%' }" :class="{ top: m.key === year.busiest?.key }"></i><span>{{ m.label.slice(0, 1) }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-if="months.some((m) => m.cons)" class="card">
+          <h3>Consumption <small>kWh/100 km</small></h3>
+          <div class="bars">
+            <div v-for="m in months" :key="m.key" class="b" :title="`${m.label}: ${m.cons ? num(m.cons, 1) : '–'} kWh/100 km`">
+              <i class="eff" :style="{ height: m.cons ? (100 * m.cons) / maxCons + '%' : '0' }"></i><span>{{ m.label.slice(0, 1) }}</span>
+            </div>
+          </div>
+          <p v-if="year.winter && year.summer" class="muted small" style="margin:0">Winter {{ num(year.winter, 1) }} vs summer {{ num(year.summer, 1) }} kWh/100 km: heating the cabin and a cold battery cost range.</p>
+        </div>
+        <div class="h">Highlights</div>
+        <ion-list class="inset" lines="full">
+          <ion-item v-if="year.busiest"><ion-icon slot="start" :icon="trophyOutline" /><ion-label>Busiest month</ion-label><span slot="end" class="val">{{ year.busiest.label }} · {{ num(year.busiest.km) }} km</span></ion-item>
+          <ion-item v-if="year.longest"><ion-icon slot="start" :icon="navigateOutline" /><ion-label class="ion-text-wrap">Longest trip<span class="sub">{{ year.longest.where }}</span></ion-label><span slot="end" class="val">{{ num(year.longest.km) }} km</span></ion-item>
+          <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charging sessions</ion-label><span slot="end" class="val">{{ year.sessions }}{{ year.dcShare ? ` · ${num(year.dcShare)} % fast` : "" }}</span></ion-item>
+          <ion-item v-if="year.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label>{{ year.petrol >= (year.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}</ion-label><span slot="end" class="val" :class="year.petrol >= (year.cost || 0) ? 'ok' : 'warn'">{{ year.petrol >= (year.cost || 0) ? money(year.petrol - (year.cost || 0)) : money((year.cost || 0) - year.petrol) }}</span></ion-item>
+          <ion-item v-if="year.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(year.co2) }} kg</span></ion-item>
+        </ion-list>
+      </template>
+    </template>
+
+    <div class="h">Compared with a petrol car</div>
+    <ion-list class="inset" lines="full">
+      <ion-item><ion-input v-model="settings.petrolPrice" type="text" inputmode="decimal" label="Petrol price per litre" label-placement="stacked" @ionChange="save" /></ion-item>
+      <ion-item><ion-input v-model="settings.petrolL100" type="text" inputmode="decimal" label="Petrol car's litres per 100 km" label-placement="stacked" @ionChange="save" /></ion-item>
+    </ion-list>
+    <p class="muted small" style="margin:0 var(--s1)">CO₂ counts 2.31 kg per litre of petrol and 0.3 kg per kWh of electricity (a European grid average). Costs use your prices in Settings.</p>
+  </div>
+</template>
+<script setup>
+import { computed, ref, onMounted } from "vue";
+import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput } from "@ionic/vue";
+import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline } from "ionicons/icons";
+import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec } from "../../lib/store.js";
+import { sessionCost } from "../../lib/extra.js";
+import { num, minutes } from "../../lib/format.js";
+
+const view = ref("month"), off = ref(0), loading = ref(true), hist = ref([]), trips = ref({});
+const monthStart = (o) => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - o); return d; };
+const keyOf = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const monthName = (o) => monthStart(o).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+// Škoda's trips per month (extras), cached on the phone: past months don't change
+const cacheKey = () => "myskoda.tripmonth." + settings.vin;
+async function loadTrips() {
+  const cache = safeJson(localStorage.getItem(cacheKey()));
+  const want = [...Array(12).keys()];
+  const todo = want.filter((o) => o <= 1 || !cache[keyOf(o)]);
+  const run = async (o) => { try { cache[keyOf(o)] = await api.trips(settings.vin, "month", o); } catch {} };
+  for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(run));
+  try { localStorage.setItem(cacheKey(), JSON.stringify(cache)); } catch {}
+  trips.value = cache;
+}
+onMounted(async () => {
+  try {
+    if (X()) {
+      const h = S.history?.months >= 12 ? S.history.data : await api.history(settings.vin, 12);
+      if (!(S.history?.months >= 12)) S.history = { key: `${settings.vin}|12`, months: 12, data: h };
+      hist.value = h.sessions || [];
+      await loadTrips();
+    } else {
+      // without extras: the app's own charging log, sized with the battery capacity
+      const cap = batteryKwh();
+      hist.value = chargeSessions().filter((s) => s.end && s.socEnd > s.soc0 && cap).map((s) => ({
+        start: new Date(s.start).toISOString(), minutes: Math.round((s.end - s.start) / 60000), type: s.type || "AC", kwh: ((s.socEnd - s.soc0) * cap.kwh) / 100 }));
+    }
+  } finally { loading.value = false; }
+});
+
+// kilometres per month from the app's odometer log (used when Škoda has no trip data)
+function odoKm(o) {
+  const log = safeJson(localStorage.getItem("myskoda.odo." + settings.vin)).log || [];
+  const a = monthStart(o).getTime(), b = monthStart(o - 1).getTime();
+  const inside = log.filter((e) => e.t >= a && e.t < b), before = [...log].reverse().find((e) => e.t < a);
+  if (!inside.length) return null;
+  return Math.max(0, inside[inside.length - 1].km - (before || inside[0]).km);
+}
+function monthData(o) {
+  const k = keyOf(o), t = trips.value[k];
+  const ss = hist.value.filter((x) => String(x.start).slice(0, 7) === k || keyOfDate(x.start) === k);
+  const kwh = ss.reduce((a, x) => a + (x.kwh || 0), 0), dcK = ss.filter((x) => x.type === "DC").reduce((a, x) => a + (x.kwh || 0), 0);
+  const costs = ss.map(sessionCost), cost = costs.some((c) => c != null) ? costs.reduce((a, c) => a + (c || 0), 0) : null;
+  const tKm = t ? Math.max(Number(t.totalKm) || 0, (t.days || []).reduce((a, d) => a + (Number(d.km) || 0), 0)) : 0;
+  const km = tKm || odoKm(o);
+  const cons = t?.avgElectric > 3 ? t.avgElectric : km && kwh ? (100 * kwh) / km : null;
+  const pp = dec(settings.petrolPrice), pl = dec(settings.petrolL100);
+  const petrol = km && pp > 0 && pl > 0 ? (km * pl * pp) / 100 : null;
+  const co2 = km && pl > 0 ? (km * pl * 2.31) / 100 - kwh * 0.3 : null;
+  const longest = (t?.tripList || []).reduce((a, x) => ((x.km || 0) > (a?.km || 0) ? x : a), null);
+  return { key: k, label: monthStart(o).toLocaleDateString(undefined, { month: "short" }), km, kwh, cost, sessions: ss.length, dcShare: kwh ? (100 * dcK) / kwh : 0,
+    cons, per100: cost != null && km ? (100 * cost) / km : null, petrol, co2: co2 != null ? Math.max(0, co2) : null, minutes: t?.totalMinutes || null, longest, month: monthStart(o).getMonth() };
+}
+const keyOfDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const cur = computed(() => (loading.value ? null : monthData(off.value)));
+const months = computed(() => [...Array(12).keys()].reverse().map(monthData));
+const maxKm = computed(() => Math.max(1, ...months.value.map((m) => m.km || 0)));
+const maxCons = computed(() => Math.max(1, ...months.value.map((m) => m.cons || 0)));
+const year = computed(() => {
+  const ms = months.value, sum = (f) => ms.reduce((a, m) => a + (m[f] || 0), 0);
+  const kwh = sum("kwh"), dcK = ms.reduce((a, m) => a + (m.kwh * m.dcShare) / 100, 0);
+  const busiest = ms.reduce((a, m) => ((m.km || 0) > (a?.km || 0) ? m : a), null);
+  const longestM = ms.filter((m) => m.longest).reduce((a, m) => ((m.longest.km || 0) > (a?.longest.km || 0) ? m : a), null);
+  const avg = (sel) => { const xs = ms.filter((m) => sel(m.month) && m.cons); return xs.length ? xs.reduce((a, m) => a + m.cons, 0) / xs.length : null; };
+  const anyPetrol = ms.some((m) => m.petrol != null), anyCost = ms.some((m) => m.cost != null);
+  return { km: sum("km"), kwh, cost: anyCost ? sum("cost") : null, sessions: sum("sessions"), dcShare: kwh ? (100 * dcK) / kwh : 0,
+    busiest: busiest?.km ? busiest : null, petrol: anyPetrol ? sum("petrol") : null, co2: ms.some((m) => m.co2 != null) ? sum("co2") : null,
+    longest: longestM ? { km: longestM.longest.km, where: [longestM.longest.from, longestM.longest.to].filter(Boolean).join(" → ") || longestM.label } : null,
+    winter: avg((m) => m === 11 || m <= 1), summer: avg((m) => m >= 5 && m <= 7) };
+});
+</script>
+<style scoped>
+.pager { display: flex; align-items: center; }
+.grow { flex: 1; }
+.val.ok { color: var(--ok); font-weight: 600; }
+.bars .b i.top { background: linear-gradient(135deg, var(--ok), #3fd0ff); }
+.bars .b i.eff { background: linear-gradient(180deg, var(--warn), var(--accent)); }
+</style>

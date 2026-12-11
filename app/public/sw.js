@@ -20,3 +20,18 @@ self.addEventListener("fetch", (e) => {
   // the page, config and icons: ask GitHub first (cheap "not modified"), cached copy when offline
   e.respondWith(fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
+
+// Opt-in notifications from the bridge (charged, charging stopped, left unlocked, battery low)
+self.addEventListener("push", (e) => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
+    icon: "icon-192.png", badge: "icon-192.png", data: { url: "./#/home" } }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
+    const w = ws.find((c) => c.url.startsWith(self.registration.scope));
+    return w ? w.focus() : self.clients.openWindow(e.notification.data?.url || "./");
+  }));
+});

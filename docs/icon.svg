@@ -9,6 +9,8 @@
     <linearGradient id="cellTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe0a8"/><stop offset="1" stop-color="#ffa448"/></linearGradient>
     <linearGradient id="cellFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset="1" stop-color="#b9500f"/></linearGradient>
     <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3fd0ff" stop-opacity=".4"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#3fd0ff" stop-opacity=".4"/></linearGradient>
+    <linearGradient id="vol" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#020814" stop-opacity=".55"/><stop offset=".2" stop-color="#020814" stop-opacity="0"/><stop offset=".8" stop-color="#020814" stop-opacity="0"/><stop offset="1" stop-color="#020814" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="bonnet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fdcff" stop-opacity=".30"/><stop offset="1" stop-color="#3fa8ff" stop-opacity=".08"/></linearGradient>
     <linearGradient id="grid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fd0ff" stop-opacity=".55"/><stop offset="1" stop-color="#3fd0ff" stop-opacity="0"/></linearGradient>
     <linearGradient id="tyre" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a1426"/><stop offset=".5" stop-color="#14243e"/><stop offset="1" stop-color="#0a1426"/></linearGradient>
     <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -36,7 +38,10 @@
     <rect x="198" y="168" width="26" height="12" rx="5"/><rect x="288" y="168" width="26" height="12" rx="5"/>
     <path d="M192 212 Q211 196 230 212" stroke-opacity=".55"/>
   </g>
-  <path d="M122 222 Q256 210 390 222 Q414 226 426 248 Q440 274 440 312 Q440 352 424 368 L88 368 Q72 352 72 312 Q72 274 86 248 Q98 226 122 222 Z" fill="url(#skin)"/>
+  <path d="M124 223 Q256 212 388 223 Q408 225 416 238 L428 268 Q440 280 440 300 L438 334 Q436 358 420 368 L92 368 Q76 358 74 334 L72 300 Q72 280 84 268 L96 238 Q104 225 124 223 Z" fill="url(#skin)"/>
+  <path d="M124 223 Q256 212 388 223 Q408 225 416 238 L428 268 Q440 280 440 300 L438 334 Q436 358 420 368 L92 368 Q76 358 74 334 L72 300 Q72 280 84 268 L96 238 Q104 225 124 223 Z" fill="url(#vol)"/>
+  <path d="M150 226 Q256 216 362 226 L394 266 Q256 258 118 266 Z" fill="url(#bonnet)"/>
+  <path d="M118 266 Q256 258 394 266 L400 330 Q256 324 112 330 Z" fill="#0b2347" fill-opacity=".35"/>
   <g filter="url(#soft)">
     <path d="M240 356 Q214 366 196 376 M272 356 Q298 366 316 376" stroke="#ffb35c" stroke-width="2" fill="none"/>
     <rect x="236" y="342" width="40" height="17" rx="7" fill="url(#cellFront)" stroke="#ffd08a" stroke-width="1.2"/>
@@ -44,15 +49,21 @@
     <path d="M150 376 L362 376 L368 384 L368 393 L144 393 L144 384 Z" fill="#ff8a2a" opacity=".18"/>
     <path d="M156.0,376 L182.3,376 L176.3,384 L150.0,384 Z" fill="url(#cellTop)"/><path d="M186.3,376 L212.6,376 L206.6,384 L180.3,384 Z" fill="url(#cellTop)"/><path d="M216.6,376 L242.9,376 L236.9,384 L210.6,384 Z" fill="url(#cellTop)"/><path d="M246.9,376 L273.1,376 L267.1,384 L240.9,384 Z" fill="url(#cellTop)"/><path d="M277.1,376 L303.4,376 L297.4,384 L271.1,384 Z" fill="url(#cellTop)"/><path d="M307.4,376 L333.7,376 L327.7,384 L301.4,384 Z" fill="url(#cellTop)"/><path d="M337.7,376 L364.0,376 L358.0,384 L331.7,384 Z" fill="url(#cellTop)"/><rect x="150.0" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/><rect x="180.3" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/><rect x="210.6" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/><rect x="240.9" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/><rect x="271.1" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/><rect x="301.4" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/><rect x="331.7" y="384" width="26.3" height="9" rx="1.5" fill="url(#cellFront)"/>
   </g>
+  <g fill="none" stroke="#e6f6ff" stroke-opacity=".8" stroke-linecap="round" filter="url(#soft)">
+    <path d="M100 238 Q110 232 140 229" stroke-width="2.4"/><path d="M412 238 Q402 232 372 229" stroke-width="2.4"/>
+    <path d="M98 244 L88 268" stroke-width="1.6" stroke-opacity=".5"/><path d="M414 244 L424 268" stroke-width="1.6" stroke-opacity=".5"/>
+  </g>
   <g fill="none" stroke="url(#neon)" stroke-linejoin="round" stroke-linecap="round" filter="url(#glow)">
-    <path d="M122 222 Q256 210 390 222 Q414 226 426 248 Q440 274 440 312 Q440 352 424 368 L88 368 Q72 352 72 312 Q72 274 86 248 Q98 226 122 222 Z" stroke-width="3.5"/>
+    <path d="M124 223 Q256 212 388 223 Q408 225 416 238 L428 268 Q440 280 440 300 L438 334 Q436 358 420 368 L92 368 Q76 358 74 334 L72 300 Q72 280 84 268 L96 238 Q104 225 124 223 Z" stroke-width="3.5"/>
     <path d="M184 156 Q256 146 328 156 Q346 159 354 172 L388 222 Q256 212 124 222 L158 172 Q166 159 184 156 Z" stroke-width="3"/>
     <path d="M112 224 Q100 218 92 230 L98 240 Q108 238 120 236 Z M400 224 Q412 218 420 230 L414 240 Q404 238 392 236 Z" stroke-width="2.5"/>
   </g>
   <g fill="none" stroke="#7fd8ff" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M122 222 Q256 210 390 222 Q414 226 426 248 Q440 274 440 312 Q440 352 424 368 L88 368 Q72 352 72 312 Q72 274 86 248 Q98 226 122 222 Z" transform="translate(256 292) scale(.955 .93) translate(-256 -292)"/>
+    <path d="M124 223 Q256 212 388 223 Q408 225 416 238 L428 268 Q440 280 440 300 L438 334 Q436 358 420 368 L92 368 Q76 358 74 334 L72 300 Q72 280 84 268 L96 238 Q104 225 124 223 Z" transform="translate(256 292) scale(.955 .93) translate(-256 -292)"/>
     <path d="M184 156 Q256 146 328 156 Q346 159 354 172 L388 222 Q256 212 124 222 L158 172 Q166 159 184 156 Z" transform="translate(256 190) scale(.92) translate(-256 -190)"/>
-    <path d="M196 228 Q206 252 214 268 M316 228 Q306 252 298 268" stroke-opacity=".8" stroke-width="2"/>
+    <path d="M206 230 Q214 248 222 262 M306 230 Q298 248 290 262" stroke-opacity=".7" stroke-width="1.8"/>
+    <path d="M150 226 L118 266 M362 226 L394 266" stroke-opacity=".9" stroke-width="1.8"/>
+    <path d="M118 266 Q256 258 394 266" stroke-opacity=".55" stroke-width="1.4"/>
     <path d="M80 330 Q256 322 432 330" stroke-opacity=".7"/>
   </g>
   <g filter="url(#glow)">

@@ -7,7 +7,7 @@ import { distanceM } from "./format.js";
 export const inGreece = (p) => p && p.lat > 34.5 && p.lat < 42 && p.lon > 19 && p.lon < 30;
 
 // ---------------------------------------------------------------- zip (one JSON file inside)
-export async function unzipFirst(buf) {
+async function unzipFirst(buf) {
   const v = new DataView(buf), u8 = new Uint8Array(buf);
   // end of central directory → the first entry's sizes and where its data starts
   let eocd = -1;
@@ -46,7 +46,7 @@ function energyPrice(t) {
   }
   return best;
 }
-export function parseStatic(json) {
+function parseStatic(json) {
   const tariffs = {}, locs = [];
   walk(json, (o) => {
     if (Array.isArray(o.elements) && o.id != null && (o.currency || o.elements.some((e) => e.price_components))) { tariffs[o.id] = { price: energyPrice(o), currency: o.currency || "EUR", text: (o.tariff_alt_text || []).find((x) => x.language === "en")?.text || (o.tariff_alt_text || [])[0]?.text || null }; return false; }
@@ -64,7 +64,7 @@ export function parseStatic(json) {
       types: [...new Set(conns.map((c) => (c.std === "IEC_62196_T2_COMBO" ? "CCS" : c.std === "CHADEMO" ? "CHAdeMO" : /T2/.test(c.std || "") ? "Type 2" : null)).filter(Boolean))] };
   }).filter((s) => isFinite(s.lat) && isFinite(s.lon) && s.evses.length);
 }
-export function parseDynamic(json) {
+function parseDynamic(json) {
   const st = {};
   walk(json, (o) => {
     const uid = o.evse_uid || o.uid || o.evse_id;
@@ -87,19 +87,19 @@ async function getZip(kind, maxAge) {
     return buf;
   } catch { if (hit) return hit.arrayBuffer(); throw new Error("Greece's charger registry isn't answering right now."); }
 }
-export async function stations() {
+async function stations() {
   if (mem.stations && Date.now() - mem.at < 6 * 36e5) return mem.stations;
   mem.stations = parseStatic(JSON.parse(await unzipFirst(await getZip("static", 24 * 36e5))));
   mem.at = Date.now();
   return mem.stations;
 }
-export async function liveStatus() {
+async function liveStatus() {
   if (Date.now() - mem.statusAt < 5 * 60e3) return mem.status;
   try { mem.status = parseDynamic(JSON.parse(await unzipFirst(await getZip("dynamic", 9 * 60e3)))); mem.statusAt = Date.now(); } catch { /* keep the last */ }
   return mem.status;
 }
 /** Free and total charging points of a station, with live status where the registry has it. */
-export function freeOf(s, status) {
+function freeOf(s, status) {
   let free = 0, known = 0;
   for (const e of s.evses) { const x = status[e.uid] || status[e.id] || e.status; if (x && x !== "UNKNOWN") known++; if (x === "AVAILABLE") free++; }
   return { free, total: s.evses.length, known };
@@ -110,7 +110,7 @@ export const NETWORKS = [
   { id: "ppc", label: "PPC blue (ΔΕΗ blue)", match: /ΔΕΗ|\bDEI\b|\bPPC\b|blue/i },
   { id: "eko", label: "EKO Charge&Go", match: /EKO|ΕΚΟ|Charge\s*&\s*Go|\bHEC\b|ELPE|ΕΛΠΕ/i },
 ];
-export function networkOf(s) {
+function networkOf(s) {
   const hay = `${s.op} ${s.party} ${s.name}`;
   return (NETWORKS.find((n) => n.match.test(hay)) || {}).id || null;
 }

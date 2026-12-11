@@ -1,5 +1,5 @@
 <template>
-  <div v-if="A.celebrate" class="celebrate" @click.self="close">
+  <div v-if="A.celebrate && !S.modal" class="celebrate" @click.self="close">
     <canvas ref="cv" class="confetti"></canvas>
     <div class="box">
       <template v-if="A.celebrate.first">
@@ -30,7 +30,7 @@ const cv = ref(null);
 const close = () => { A.celebrate = null; };
 const see = () => { A.celebrate = null; S.modal = "medals"; };
 // a short burst of confetti, unless the phone asks for less motion
-watch(() => A.celebrate, async (v) => {
+watch(() => A.celebrate && !S.modal && A.celebrate, async (v) => {
   if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   await nextTick(); const c = cv.value; if (!c) return;
   const g = c.getContext("2d"), W = (c.width = innerWidth * 2), H = (c.height = innerHeight * 2);

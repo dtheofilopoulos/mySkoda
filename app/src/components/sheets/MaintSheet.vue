@@ -10,7 +10,7 @@
         <ion-item v-for="r in m.reminders" :key="r.id">
           <ion-icon slot="start" :icon="alarmOutline" :color="dueOf(r).over ? 'danger' : dueOf(r).soon ? 'warning' : undefined" />
           <ion-label class="ion-text-wrap">{{ r.what }}<span class="sub">{{ every(r) }} · {{ dueTxt(r) }}</span></ion-label>
-          <ion-button slot="end" size="small" class="soft" @click="done(r)">Done</ion-button>
+          <span slot="end" class="end"><ion-button size="small" class="soft" @click="done(r)">Done</ion-button><button class="x" @click="deleteReminder(r.id)" :aria-label="`Remove ${r.what}`">×</button></span>
         </ion-item>
       </ion-list>
       <p v-else class="muted" style="margin:0">Reminders by date or km, whichever comes first, like tyres every 6 months. Škoda's own service date is in Car details.</p>
@@ -29,7 +29,7 @@
         <ion-item v-for="e in m.log" :key="e.id">
           <ion-icon slot="start" :icon="constructOutline" />
           <ion-label class="ion-text-wrap">{{ e.what || "Service" }}<span class="sub">{{ [day(e.date), e.km != null ? num(e.km) + " km" : null, e.note || null].filter(Boolean).join(" · ") }}</span></ion-label>
-          <span slot="end" class="val">{{ e.cost != null ? money(e.cost) : "" }}</span>
+          <span slot="end" class="end"><span class="val">{{ e.cost != null ? money(e.cost) : "" }}</span><button class="x" @click="deleteService(e.id)" :aria-label="`Remove ${e.what}`">×</button></span>
         </ion-item>
       </ion-list>
       <p v-if="m.log.length && total" class="muted small" style="margin:0 var(--s1)">{{ money(total) }} in total.</p>
@@ -51,7 +51,7 @@ import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonInput, IonSegment, I
 import { alarmOutline, constructOutline } from "ionicons/icons";
 import { S, toast, money } from "../../lib/store.js";
 import { num, day } from "../../lib/format.js";
-import { maint, garage, saveReminder, logService, dueOf, PRESETS } from "../../lib/garage.js";
+import { maint, garage, saveReminder, logService, dueOf, PRESETS, deleteReminder, deleteService } from "../../lib/garage.js";
 
 const tab = ref("due");
 const m = computed(() => (garage.maint, maint()));
@@ -72,4 +72,6 @@ function addLog() { logService({ ...ne, what: ne.what.trim() }); Object.assign(n
 <style scoped>
 .dt { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; } .chips .chip { border: 0; cursor: pointer; }
+.end { display: inline-flex; align-items: center; gap: var(--s2); }
+.x { background: none; border: 0; color: var(--muted); font-size: 20px; cursor: pointer; padding: 0 2px; }
 </style>

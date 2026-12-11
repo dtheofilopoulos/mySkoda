@@ -1,7 +1,6 @@
 // Achievements: medal families in bronze, silver, gold (and platinum), driver points and levels, the medals you're
 // closest to, a weekly challenge, personal bests, trip scores, your own goals. All from data the app already has.
 import { S, settings, safeJson, chargeSessions } from "./store.js";
-import { savedTrips } from "./plans.js";
 import { docs, maint } from "./garage.js";
 import { markOf } from "./extra.js";
 
@@ -13,7 +12,7 @@ const month = (d) => new Date(d).getMonth();
 const fmt = (v) => (Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1));
 
 /** Every family: a value from your data and the thresholds for each metal (lower is better where noted). */
-export function families(o, ctx = {}) {
+function families(o, ctx = {}) {
   const trips = o.trips || [], days = o.days || [], temps = ctx.temps || {}, hist = ctx.history || [];
   const local = chargeSessions().filter((s) => s.end);
   const odo = S.data?.odometer?.km ?? o.pace?.odo ?? 0;

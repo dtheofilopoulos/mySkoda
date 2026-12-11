@@ -5,7 +5,7 @@ import { S, settings, save, toast } from "./store.js";
 // ---------------------------------------------------------------- badge
 /** The service worker reads this to badge the icon from notifications too. */
 async function badgePref(on) { try { await (await caches.open("myskoda-prefs")).put("badge", new Response(on ? "1" : "0")); } catch {} }
-export function updateBadge() {
+function updateBadge() {
   if (!navigator.setAppBadge) return;
   const soc = S.data?.charging?.socPct ?? S.data?.range?.primary?.socPct;
   if (settings.badge && soc != null) navigator.setAppBadge(Math.round(soc)).catch(() => {});
@@ -52,7 +52,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------------------------------------------------------------- privacy mode: blur where the car is, plate and VIN
-export function applyPrivacy() { document.documentElement.classList.toggle("privacy", !!settings.privacy); }
+function applyPrivacy() { document.documentElement.classList.toggle("privacy", !!settings.privacy); }
 watch(() => settings.privacy, applyPrivacy, { immediate: true });
 watch(() => S.rev, updateBadge);
 badgePref(settings.badge !== false);

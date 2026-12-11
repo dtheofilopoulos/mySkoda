@@ -1,6 +1,6 @@
 // Keeps the app available offline. Car data is never cached.
-const CACHE = "myskoda-1.9.2";
-const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest"];
+const CACHE = "myskoda-2.0.0";
+const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest", "manifest-car.webmanifest", "car-icon.svg", "car-apple-touch-icon.png", "car-icon-192.png", "car-icon-512.png", "car-icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "myskoda-prefs").map((k) => caches.delete(k)))));
@@ -28,8 +28,11 @@ self.addEventListener("push", (e) => {
   // battery % on the app icon, when the bridge sent it and the person wants it
   const badge = typeof m.soc === "number" && self.navigator.setAppBadge ? caches.open("myskoda-prefs").then((c) => c.match("badge")).then((r) => (r ? r.text() : "1"))
     .then((on) => (on === "1" ? self.navigator.setAppBadge(Math.round(m.soc)) : null)).catch(() => {}) : Promise.resolve();
-  e.waitUntil(Promise.all([badge, self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
-    icon: "icon-192.png", badge: "icon-192.png", data: { url: "./#/home" } })]));
+  // the icon picked in Settings (bolt or car)
+  const icon = caches.open("myskoda-prefs").then((c) => c.match("icon")).then((r) => (r ? r.text() : "")).catch(() => "")
+    .then((v) => (v === "car" ? "car-icon-192.png" : "icon-192.png"));
+  e.waitUntil(Promise.all([badge, icon.then((ic) => self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
+    icon: ic, badge: ic, data: { url: "./#/home" } }))]));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

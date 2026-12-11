@@ -112,15 +112,13 @@ import { defineAsyncComponent } from "vue";
 const ReachMap = defineAsyncComponent(() => import("../components/ReachMap.vue"));
 import { alarmOutline } from "ionicons/icons";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
-import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, mapOutline, shareOutline } from "ionicons/icons";
+import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, shareOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import { S, act, has, ago, carName, toast, settings, safeJson, money } from "../lib/store.js";
 import { num, distanceM } from "../lib/format.js";
 const p = computed(() => S.data?.position);
 const ll = computed(() => `${p.value?.lat},${p.value?.lon}`);
-const gUrl = computed(() => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ll.value)}&travelmode=walking`);
-const aUrl = computed(() => `https://maps.apple.com/?daddr=${encodeURIComponent(ll.value)}&dirflg=w`);
 const dist = ref("");
 // parking note (this phone only)
 const note = computed(() => parkingCurrent());

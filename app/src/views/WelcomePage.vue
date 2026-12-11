@@ -9,7 +9,7 @@
     </ion-header>
     <ion-content :scroll-events="true">
       <form class="welcome" @submit.prevent="connect" autocomplete="on">
-        <img class="logo" :src="'icon.svg'" alt="" />
+        <img class="logo" :src="iconFile('icon.svg')" alt="" />
         <h1>Connect your car</h1>
         <p class="muted">mySkoda uses Škoda's official API. In the MyŠkoda app (version 8.16 or later), create an API key for your car, then paste it here with the car's VIN.</p>
         <ion-button class="btn soft" expand="block" href="https://go.skoda.eu/api-keys" target="_blank"><ion-icon slot="start" :icon="keyOutline" />Create an API key in MyŠkoda</ion-button>
@@ -46,7 +46,7 @@ import { useRouter } from "vue-router";
 import { IonPage, IonHeader, IonToolbar, IonButtons, IonButton, IonIcon, IonContent, IonList, IonItem, IonInput, IonLabel, IonToggle } from "@ionic/vue";
 import { keyOutline, personCircleOutline, sunnyOutline, moonOutline } from "ionicons/icons";
 import InstallHint from "../components/InstallHint.vue";
-import { S, settings, save, toast, hasBridge, newApi, makeApi, saveLast, start, setTheme } from "../lib/store.js";
+import { S, settings, save, toast, hasBridge, newApi, makeApi, saveLast, start, setTheme, iconFile } from "../lib/store.js";
 
 const router = useRouter();
 const dark = computed(() => (S.themeNow || "dark") === "dark");

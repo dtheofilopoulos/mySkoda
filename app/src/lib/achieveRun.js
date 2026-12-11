@@ -7,7 +7,9 @@ import { medals, newSince, markSeen, bests, settleLastWeek, summary } from "./ac
 
 export const A = reactive({ m: null, o: null, celebrate: null, summary: summary(), busy: false });
 
-export async function runAchievements(force = false) {
+// catchUp: data that was there all along just became visible (like charging history after signing in to Škoda ID),
+// so what it unlocks is shown as "already earned", not as something new.
+export async function runAchievements(force = false, catchUp = false) {
   if (A.busy || !S.data || !settings.vin) return;
   const key = "myskoda.achat." + settings.vin;
   if (!force && Date.now() - Number(localStorage.getItem(key) || 0) < 12 * 36e5 && A.m) return;
@@ -20,14 +22,15 @@ export async function runAchievements(force = false) {
     const score = safeJson(localStorage.getItem("myskoda.score." + settings.vin)).v || null;
     const won = settleLastWeek(o);
     const m = medals(o, { temps, history: all.history, score });
-    const fresh = newSince(m), beaten = bests(o);
+    const fresh = newSince(m), beaten = catchUp ? [] : bests(o);
     if (!fresh.first && fresh.medals.length) {
       const k = "myskoda.medallog." + settings.vin, log = safeJson(localStorage.getItem(k)).list || [];
       for (const f of fresh.medals) log.push({ id: f.id, title: f.title, icon: f.icon, tier: f.tier, at: Date.now() });
       localStorage.setItem(k, JSON.stringify({ list: log.slice(-300) }));
     }
     A.o = o; A.m = m;
-    if (fresh.first) A.celebrate = m.count ? { first: true, medals: m.fam.filter((f) => f.reached).map((f) => ({ ...f, tier: f.tier })), level: m.level, title: m.title } : null;
+    if (catchUp && !fresh.first) A.celebrate = fresh.medals.length ? { first: true, medals: fresh.medals, level: m.level, title: m.title } : null;
+    else if (fresh.first) A.celebrate = m.count ? { first: true, medals: m.fam.filter((f) => f.reached).map((f) => ({ ...f, tier: f.tier })), level: m.level, title: m.title } : null;
     else if (fresh.medals.length || fresh.levelUp || beaten.length || won) A.celebrate = { medals: fresh.medals, levelUp: fresh.levelUp, title: m.title, bests: beaten, won };
     markSeen(m); A.summary = summary();
     localStorage.setItem(key, String(Date.now()));

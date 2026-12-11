@@ -4,20 +4,47 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+## [2.0.0] – 2026-12-12
+
+The biggest update yet. Everything new is optional.
+
 ### Added
-- **Saved trips:** save a trip from Plan a trip, with a date or as a favourite. **Trips › Planned** lists them with whether the car is ready ("Ready", "Charge to 90 %", "Needs a stop"), worked out again with today's battery. A saved trip in the next day and a half shows on the dashboard with a one-tap charge limit, and joins Ready to leave? in its last 3 hours.
-- **Notifications work out of the box:** no Cloudflare setup any more. Turn them on in Settings › Notifications.
+**Plan and go**
+- **Trips opens on Planned**, with a big "Where to?" and your saved trips (with a date, or as favourites) showing whether the car is ready ("Ready", "Charge to 90 %", "Needs a stop"). Saved trips can **charge themselves**: the limit goes up the evening before and back 3 hours after you leave.
+- **Charging stops on the way** for long trips: fast chargers (50 kW and up) where your battery gets low, your networks first, and **directions in Apple Maps or Google Maps** with the stop as a waypoint.
+- **Greece's national charger registry** (ΜΥΦΑΗ): near the car and on the way, live free points and prices per kWh for PPC blue, EKO Charge&Go and every other network, and **your networks** marked and put first.
+- **Reach map**: how far you can go, and there and back, on today's battery. **Favourite chargers**, and **sharing the parked spot** with your note and photo.
 
-### Removed
-- The Siri & Shortcuts screen: setting up shortcuts took too many steps. Its `summary` address on the bridge is gone too.
+**Stay informed**
+- **Notifications** for charging finished, stopped early, started, or slower than usual; plug in tonight; battery low, or too low to get home; left unlocked, unlocked at night, left open; the car moving at night or in Away mode; storm or hail coming; cabin ready; service due; API key expiring; documents expiring; a Sunday summary. A **parking reminder** 10 minutes before your ticket runs out.
+- **Charge limit by weekday** (like 100 % on Fridays), run by your bridge even with the app closed.
+- **One-tap scenes** on the dashboard: Winter start, Cool down, Road trip, Overnight. **Climate timers** you can edit, **night hours sent to the car's home charging**, and a **frost check** for your next departure.
+- **Live charging view**: power and battery % for the session, and a countdown to your limit.
 
-### Fixed
-- **Charging history works again:** it comes from the charging service the MyŠkoda app uses now, because Škoda's older address stopped returning sessions (that was the "HTTP 500"). Each session shows the battery % it went from and to, average power counts only the time it was really charging, and Battery health learns from your history straight away. The CSV export has the new columns. If Škoda still needs your OK to share charging data, the app says where to give it.
-- **Charging history when Škoda's servers have trouble:** a plain message instead of "HTTP 500", with a Try again button, and if Škoda only fails on the date range, the bridge asks again without one.
+**Your car, your data**
+- **Insights**: real range against the official figure, temperature and speed effects, charging speed by battery %, home vs fast charging, charging losses, rush hour, personal records, parked drain in €, next month's forecast, totals since new, and Škoda's **driving score**.
+- **Achievements**: 28 medal families in bronze, silver, gold and platinum, levels, the medals you're closest to, a **weekly challenge** from your own habits, **your own goals**, celebrations, personal bests, an eco score and tip for every trip, a **monthly story** to swipe and share, anniversaries, and a fact of the day.
+- **Reports**: this month against last month and last year, a **monthly energy budget**, and a **home charging statement** (PDF) for your employer or tax. Trip **costs** in the logbook, and **split a trip's cost**.
+- **Car documents** with photos and expiry reminders, and a **maintenance log** with reminders by date or km. The **software update** status, the car's **equipment** and your **Škoda Club** points in Car details.
+- **Sync your devices**, end-to-end encrypted with a sync code. **Read-only links** for family, a **Home Assistant** setup, and a **calendar feed** of trips, service, documents and maintenance.
+- **More than one car**: add another with its VIN and key, and switch from the car's name at the top.
+
+**On your iPhone**
+- **Face ID lock**, **privacy mode** (blurs where the car is, the plate and the VIN), and the **battery % on the app icon**.
+- **Read the status aloud** from the dashboard.
+- A clearer **dashboard**: the car, the check line, one "now" card, controls, scenes, then tiles.
 
 ### Changed
-- The test notification is titled "Test notification" (iPhone already shows the app's name).
-- The car's name and number plate at the top sit a little below the status bar, with the page close underneath.
+- **A new app icon**, a charging bolt, or keep the car: pick one in Settings › Appearance. On iPhone, the icon on your Home Screen changes once you add the app to it again.
+- **Charging history** comes from the charging service the MyŠkoda app uses now; Škoda's older address had stopped returning sessions (the "HTTP 500"). Each session shows the battery % it went from and to, average power counts only the time spent charging, and Battery health learns from your history straight away. If Škoda first needs your OK to share charging data, the app says where to give it.
+- **Notifications need no setup**: the bridge keeps its data in a Durable Object that Cloudflare creates on deploy, and makes its own push key.
+- The car's name and plate sit a little below the status bar, with the page close underneath. Notifications move to their own screen.
+
+### Removed
+- The Siri & Shortcuts screen: setting up shortcuts took too many steps.
+
+### Privacy
+- The bridge now keeps data **only for what you turn on** (notifications and scheduled limits, read-only links, the calendar feed, and encrypted sync). The README lists exactly what, and switching each off deletes it.
 
 ## [1.9.2] – 2026-12-11
 
@@ -90,5 +117,6 @@ The first consolidated release of mySkoda: a web companion app for the Škoda El
 ### Privacy
 - The API key stays on your device; your password and S-PIN are never saved; the bridge keeps no personal data.
 
+[2.0.0]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v2.0.0
 [1.9.2]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v1.9.2
 [1.9.1]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v1.9.1

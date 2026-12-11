@@ -26,9 +26,13 @@
         <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Battery percent on the app icon" /></ion-item>
       <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away</span></ion-label>
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label>Directions in</ion-label>
+      <ion-item><ion-icon slot="start" :icon="appsOutline" /><ion-label class="ion-text-wrap">App icon<span class="sub">For when you add mySkoda to your Home Screen</span></ion-label>
+        <div slot="end" class="icons">
+          <button v-for="o in ['bolt', 'car']" :key="o" :class="['ico', { on: (settings.appIcon || 'bolt') === o }]" :aria-label="o === 'bolt' ? 'Charging bolt' : 'Car'" @click="setIcon(o)"><img :src="o === 'car' ? 'car-icon-192.png' : 'icon-192.png'" alt="" /></button>
+        </div></ion-item>
+      <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label class="nowrap">Directions in</ion-label>
         <ion-segment slot="end" class="seg2" :value="settings.mapsApp || 'apple'" @ionChange="(e) => { settings.mapsApp = e.detail.value; save(); }">
-          <ion-segment-button value="apple"><ion-label>Apple Maps</ion-label></ion-segment-button><ion-segment-button value="google"><ion-label>Google Maps</ion-label></ion-segment-button>
+          <ion-segment-button value="apple"><ion-label>Apple</ion-label></ion-segment-button><ion-segment-button value="google"><ion-label>Google</ion-label></ion-segment-button>
         </ion-segment></ion-item>
       <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
         <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
@@ -107,16 +111,16 @@
 <script setup>
 import { computed, reactive, ref } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline } from "ionicons/icons";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";
 import { badgeSupported, setBadge, faceSupported, enableLock, disableLock } from "../../lib/device.js";
 import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
-import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow } from "../../lib/store.js";
+import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow, applyAppIcon } from "../../lib/store.js";
+function setIcon(o) { settings.appIcon = o; save(); applyAppIcon(); toast("On iPhone: Share › Add to Home Screen to use it (then remove the old icon)."); }
 import { day } from "../../lib/format.js";
-import { ago } from "../../lib/store.js";
 
 const f = reactive({ name: settings.carName, plate: settings.plate, vin: settings.vin, vinTxt: settings.vin, key: "", priceAc: settings.priceAc, priceDc: settings.priceDc, night: settings.nightPrice, nightStart: settings.nightStart || "00:00", nightEnd: settings.nightEnd || "07:00",
   batt: settings.batteryKwh, official: settings.officialKm, budget: settings.monthBudget, email: settings.email, pw: "" });
@@ -189,10 +193,15 @@ function saveAll() {
 async function logout() { await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
 </script>
 <style scoped>
-.seg2 { width: 230px; }
+.seg2 { width: 170px; }
 .hours { display: flex; align-items: center; gap: 6px; }
 .hours input { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }
 .chips.pad { padding: var(--s3) 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chips.pad .chip { border: 0; cursor: pointer; }
 .note { margin: 0 var(--s1) var(--s2); }
+.nowrap { white-space: nowrap; flex: 0 0 auto; margin-right: 12px; }
+.icons { display: flex; gap: 10px; }
+.ico { padding: 0; border: 2px solid transparent; border-radius: 14px; background: none; line-height: 0; }
+.ico img { width: 48px; height: 48px; border-radius: 11px; }
+.ico.on { border-color: var(--accent); }
 </style>

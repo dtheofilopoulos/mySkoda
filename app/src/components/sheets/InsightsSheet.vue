@@ -329,13 +329,6 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .bars.short .b span { font-size: 10px; }
 .fun { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); font-size: 14px; }
 .fun span { display: inline-block; width: 26px; }
-.badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
-.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: var(--s3) var(--s2); border-radius: var(--r-sm); background: var(--surface); }
-.badge:not(.got) b { color: var(--muted); }
-.badge b { font-size: 12px; line-height: 1.2; }
-.badge small { font-size: 10px; color: var(--muted); line-height: 1.25; }
-.badge.got { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
-.badge.got small { color: var(--ok); font-weight: 600; }
 .u { font-size: 11px; font-weight: 500; color: var(--muted); }
 .achv { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; margin-top: var(--s4); }
 .achv .lv { width: 52px; height: 52px; border-radius: 16px; background: var(--grad); color: #fff; display: grid; place-content: center; text-align: center; flex: none; }

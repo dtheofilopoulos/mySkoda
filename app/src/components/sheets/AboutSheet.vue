@@ -1,7 +1,7 @@
 <template>
   <div class="sheet">
     <div class="about-head">
-      <img :src="'icon.svg'" alt="" />
+      <img :src="iconFile('icon.svg')" alt="" />
       <div><b>mySkoda</b><span class="muted small">Your Škoda, in the browser</span><br /><span class="works">Works with Škoda Connect</span></div>
     </div>
     <ion-list class="inset" lines="full">
@@ -40,7 +40,7 @@
     </div>
     <div class="btnrow links">
       <ion-button class="btn soft" :href="REPO" target="_blank">GitHub</ion-button>
-      <ion-button class="btn soft" :href="REPO + '/blob/main/CHANGELOG.md'" target="_blank">What's new</ion-button>
+      <ion-button class="btn soft" @click="S.modal = 'whatsnew'">What's new</ion-button>
       <ion-button class="btn soft" :href="REPO + '/issues/new'" target="_blank">Report issue</ion-button>
     </div>
     <p class="small muted center" style="margin:0">Unofficial project, not affiliated with or endorsed by Škoda Auto a.s. Use at your own risk. MIT licence.</p>
@@ -50,7 +50,7 @@
 import { ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
 import { logoBitcoin, copyOutline, checkmark } from "ionicons/icons";
-import { S, settings, VERSION, REPO, keyHint, carName, checkForUpdate, applyUpdate, toast } from "../../lib/store.js";
+import { S, settings, VERSION, REPO, keyHint, carName, checkForUpdate, applyUpdate, toast, iconFile } from "../../lib/store.js";
 const updating = ref(false);
 // donations, thank you
 const BTC = "bc1qykrusqhkp6dhryfcvj2xvygavrala2yufl9a2n";

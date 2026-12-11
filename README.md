@@ -8,7 +8,7 @@ It works in any browser and can be installed on a phone's home screen.<br>
 Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-1.9.2-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.0.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -22,22 +22,27 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 ## Features
 
-- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range in health colours with the charge limit marked, and what the charger is doing (power, and when it reaches your limit). A single check line flags anything open, unlocked, a warning light or service due, and opens the full car details. Switches for lock/unlock (with your S-PIN), climate and charging. Tiles for the next departure, the charging plan, this week's driving and where the car is parked; each opens its section. Also honk & flash and wake the car
-- **Climate**: the forecast at the car for your next departure, with a hint to warm or cool the cabin (and to put climate on the timer); start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, climate timers
+- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range in health colours with the charge limit marked, and what the charger is doing (power, and when it reaches your limit). A single check line flags anything open, unlocked, a warning light or service due, and opens the full car details. Switches for lock/unlock (with your S-PIN), climate and charging. One "now" card shows the single most useful thing (Ready to leave?, your next saved trip, frost before a departure, your monthly story, an anniversary). **One-tap scenes**: Winter start, Cool down, Road trip, Overnight. Tiles for planning a trip, the charging plan, your week, reports, achievements and insights, and where the car is parked. Also honk & flash, wake, and **read the status aloud**
+- **Climate**: the forecast at the car for your next departure, with a hint to warm or cool the cabin (and to put climate on the timer); start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, and **climate timers you can edit**
 - **Charging**, in four sections:
-  - *Now*: charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit). **Plan a trip**: search a destination (or type the km), and see the charge you'll need with a spare margin, whether you need a charging stop, and when to plug in; one tap sets the limit. Save trips with a date or as favourites: they're listed in Trips › Planned with whether the car is ready, and an upcoming one shows on the dashboard. **Full charge for the next trip**: 100 % until you leave, then back to your usual limit
+  - *Now*: a **live charging view** while it charges (power and % for the session, and a countdown to your limit), charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit). **Plan a trip**: search a destination (or type the km), and see the charge you'll need with a spare margin, whether you need a charging stop, and when to plug in; one tap sets the limit. Save trips with a date or as favourites: they're listed in Trips › Planned with whether the car is ready, and an upcoming one shows on the dashboard. **Full charge for the next trip**: 100 % until you leave, then back to your usual limit
   - *Timers*: departure timers that charge the battery and warm or cool the cabin by the time you leave (repeating or one-off), plus the minimum charge level
-  - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours
+  - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours, with one tap to use your night hours from Settings
   - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session (with your night rate when you have one), CSV export, and **battery health**: the battery's usable capacity estimated from your own charges
-- **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps; a **parking note** with an optional photo (level, spot), kept on your phone and marked old once the car moves; **chargers nearby** from OpenStreetMap, with power, plug types and directions
-- **Trips**: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Tag trips as business or private and export a **logbook** as CSV or print it to PDF
-- **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; and a **year in review** with km and consumption per month and your highlights
-- **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, savings and CO₂ in everyday terms, and achievements
+- **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps; a **parking note** with an optional photo (level, spot), kept on your phone and marked old once the car moves; **chargers nearby**, in Greece from the national registry with live free points and prices per kWh (PPC blue, EKO Charge&Go and every other network), elsewhere from OpenStreetMap; **favourite chargers**; a **reach map** of how far you can go on today's battery; a **parking reminder** before your ticket runs out; and **share the parked spot** with your note and photo
+- **Trips** opens on **Planned**: "Where to?", your saved trips with whether the car is ready, **charging stops on the way** (your networks first) and directions in Apple Maps or Google Maps. Saved trips can **charge themselves** the evening before. *Driven*: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Each trip has an **eco score with a tip** and its cost, which you can **split**. Tag trips as business or private and export a **logbook** as CSV or print it to PDF
+- **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; this month against last month and last year, a **monthly energy budget**, a **home charging statement** (PDF), a **monthly story** to swipe and share, and a **year in review**
+- **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, charging speed by battery %, home vs fast charging and charging losses, rush hour, personal records, next month's forecast, totals since new, Škoda's driving score, and savings and CO₂ in everyday terms
+- **Achievements**: 28 medal families in bronze, silver, gold and platinum, levels, the medals you're closest to, a weekly challenge, your own goals, celebrations and personal bests; share any medal as a picture
 - **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
-- **Notifications** (opt-in in Settings): charging finished, charging stopped early, left unlocked, battery low
+- **Notifications** (opt-in in Settings): charging finished, stopped early, started or slow; plug in tonight; battery low or too low to get home; left unlocked, unlocked at night, left open; car moving at night or in Away mode; storm or hail; cabin ready; service, API key and documents expiring; a Sunday summary
+- **Charge limit by weekday**, run by the bridge even with the app closed
+- **Car documents** (insurance, registration, inspection) with photos and expiry reminders, and a **maintenance log** with reminders by date or km
+- **Sync your devices** (end-to-end encrypted), **read-only links** for family, a **Home Assistant** setup, a **calendar feed**, and **more than one car**
+- **Face ID lock**, **privacy mode** for screenshots, and the **battery % on the app icon**
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
-- **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions)
+- **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points
 
 An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.
 
@@ -88,7 +93,18 @@ Its commands start and stop charging and climate, set the charge limit and curre
   - **The bridge caches each answer**, shared by all your devices: 8 minutes for normal refreshes and 90 seconds for pull-to-refresh. These double when half the hour's requests are used up and quadruple when three quarters are.
   - **The last 5 requests of the hour are kept for commands** and the check right after each one. Refreshes then show the last data with a note.
   - **The app only refreshes while it's on screen:** every 5 minutes, and when you come back to it after 2 minutes or more. After a command it checks the car twice, after 25 seconds and after 2 minutes.
-- **The API key stays on your iPhone.** The bridge files its short cache under a hash of the key and keeps nothing else.
+- **The API key stays on your iPhone** unless you switch on something that needs the bridge to act for you. By default the bridge files its short cache under a hash of the key and keeps nothing else.
+- **What the bridge keeps, only if you turn it on** (each can be switched off, which deletes it):
+
+  | Feature | What the bridge keeps |
+  |---|---|
+  | Notifications, scheduled charge limits, parking reminder | Your API key, the car's VIN, this phone's push address, your notification choices and night hours, the service and document dates you gave it, your scheduled limits, the last few readings it compared |
+  | Read-only links (family, Home Assistant) | Your API key, the VIN, the link's name and whether it shows the location |
+  | Calendar feed | The titles and dates of your saved trips, service, documents and maintenance |
+  | Device sync | Your synced data, **encrypted on your phone** with your sync code: the bridge can't read it |
+
+  All of it lives in your own Cloudflare account (a Durable Object), never anywhere else. Signing out switches off notifications, links and the calendar feed on the bridge; synced data stays for your other devices until you turn sync off everywhere.
+- **Your other data stays on your phone:** logs, saved trips, notes and photos, documents, maintenance, medals. Backups and device sync never include the API key or your sign-in.
 - **Your password is never stored.** It is only used for the extras: it goes through the bridge to Škoda once, at sign-in.
 - **Your S-PIN is never stored.** You type it each time you lock, unlock or start auxiliary heating.
 - This is for personal use with your own car, as Škoda's public API terms require.

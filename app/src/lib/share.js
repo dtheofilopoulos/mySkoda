@@ -19,7 +19,7 @@ function calEvents() {
   return out;
 }
 export const calUrl = () => (settings.calToken ? `${bridgeUrl().replace(/^https:/, "webcal:")}/api/cal/${settings.calToken}.ics` : "");
-export async function calUpload() {
+async function calUpload() {
   if (!settings.calToken || !bridgeUrl()) return;
   await fetch(`${bridgeUrl()}/api/cal/${settings.calToken}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: `${carName()} · mySkoda`, events: calEvents() }) });
 }

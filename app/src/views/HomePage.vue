@@ -13,7 +13,7 @@
           </div>
           <div class="hero-img">
             <img v-if="d.vehicle?.render && !imgFailed" :src="d.vehicle.render" alt="" @error="imgFailed = true" />
-            <ion-icon v-else :icon="carSportOutline" />
+            <Illus v-else name="car" />
           </div>
           <div class="hero-nums">
             <button class="pct tap" @click="router.push('/charging')" :aria-label="`Battery ${num(pct)} percent, open Charging`">{{ num(pct) }}<small>%</small></button>
@@ -111,6 +111,7 @@
 </template>
 
 <script setup>
+import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";

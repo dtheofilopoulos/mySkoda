@@ -37,7 +37,7 @@
               </ion-item>
             </ion-list>
           </template>
-          <p v-if="!planned.upcoming.length && !planned.favourites.length" class="muted small center" style="margin:0">Plan a trip and save it, with a date or as a favourite. It shows here with whether the car is ready.</p>
+          <div v-if="!planned.upcoming.length && !planned.favourites.length" class="empty" style="padding-top:var(--s4)"><Illus name="road" /><div>Plan a trip and save it, with a date or as a favourite. It shows here with whether the car is ready.</div></div>
         </template>
 
         <template v-else>
@@ -98,6 +98,7 @@
   </ion-page>
 </template>
 <script setup>
+import Illus from "../components/Illus.vue";
 import { computed, ref, onMounted } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";

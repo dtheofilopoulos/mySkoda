@@ -18,6 +18,7 @@
     </div>
 
     <ion-button class="btn soft" expand="block" @click="add"><ion-icon slot="start" :icon="addOutline" />Add a rule</ion-button>
+    <div v-if="!rules.length" class="empty" style="padding:var(--s2) 0 0"><Illus name="calendar" /><div>Start with one of these:</div></div>
     <div v-if="!rules.length" class="chips c">
       <button class="chip" @click="preset('weekend')">Weekend: 100 % Fri, 80 % Mon</button>
       <button class="chip" @click="preset('workweek')">Workdays 70 %, weekends 90 %</button>
@@ -26,6 +27,7 @@
   </div>
 </template>
 <script setup>
+import Illus from "../Illus.vue";
 import { ref } from "vue";
 import { IonButton, IonIcon, IonSegment, IonSegmentButton, IonLabel } from "@ionic/vue";
 import { addOutline } from "ionicons/icons";

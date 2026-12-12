@@ -71,11 +71,11 @@ onMounted(() => { if (!A.o) runAchievements(true); });
 .deck { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: var(--s3); scrollbar-width: none; }
 .deck::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; scroll-snap-align: center; min-height: 400px; border-radius: 24px; padding: var(--s6) var(--s5); display: grid; align-content: center; gap: var(--s3); color: #fff; }
-.s1 { background: linear-gradient(160deg, #3f6fe0, #1b2f6b); } .s2 { background: linear-gradient(160deg, #13a06b, #0b3a3a); } .s3 { background: linear-gradient(160deg, #6a4fe0, #22184f); }
-.s4 { background: linear-gradient(160deg, #c98a12, #3d2a08); } .s5 { background: linear-gradient(160deg, #1a8fb8, #0b2533); }
+.s1 { background: linear-gradient(160deg, var(--c1), color-mix(in srgb, var(--c1) 30%, #050a18)); } .s2 { background: linear-gradient(160deg, var(--c2), color-mix(in srgb, var(--c2) 30%, #050a18)); } .s3 { background: linear-gradient(160deg, var(--c3), color-mix(in srgb, var(--c3) 30%, #050a18)); }
+.s4 { background: linear-gradient(160deg, var(--c4), color-mix(in srgb, var(--c4) 30%, #050a18)); } .s5 { background: linear-gradient(160deg, var(--c5), color-mix(in srgb, var(--c5) 30%, #050a18)); }
 .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
 .huge { font-size: 64px; line-height: 1; letter-spacing: -.02em; } .huge small { font-size: 22px; opacity: .8; } .big { font-size: 28px; line-height: 1.15; }
-.slide .muted { color: rgba(255, 255, 255, .7); } .slide .ok { color: #9dffd5; } .slide .warn { color: #ffd59a; }
+.slide .muted { color: rgba(255, 255, 255, .7); } .slide .ok { color: color-mix(in srgb, var(--ok) 45%, #fff); } .slide .warn { color: color-mix(in srgb, var(--warn) 45%, #fff); }
 .mrow { display: flex; flex-wrap: wrap; gap: var(--s3); } .mm { display: grid; justify-items: center; gap: 4px; width: 80px; } .mm small { font-size: 11px; text-align: center; }
 .dots { display: flex; justify-content: center; gap: 6px; } .dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--surface2); } .dots i.on { background: var(--accent); width: 18px; }
 </style>

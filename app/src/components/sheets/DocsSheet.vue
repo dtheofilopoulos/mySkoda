@@ -10,6 +10,7 @@
         </ion-item>
       </ion-list>
       <ion-button class="btn soft" expand="block" @click="open(null)"><ion-icon slot="start" :icon="addOutline" />Add a document</ion-button>
+      <div v-if="!list.length" class="empty" style="padding:var(--s2) 0 0"><Illus name="folder" /><div>Keep insurance, registration and inspection here, with a photo and a reminder before they expire.</div></div>
       <div v-if="!list.length" class="chips c">
         <button v-for="n in ['Insurance', 'Registration', 'Inspection (KTEO)', 'Road tax', 'Driving licence']" :key="n" class="chip" @click="open(null, n)">{{ n }}</button>
       </div>
@@ -37,6 +38,7 @@
   </div>
 </template>
 <script setup>
+import Illus from "../Illus.vue";
 import { ref, computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonInput, IonTextarea } from "@ionic/vue";
 import { documentTextOutline, addOutline, cameraOutline } from "ionicons/icons";

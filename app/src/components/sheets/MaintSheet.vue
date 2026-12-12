@@ -13,7 +13,7 @@
           <span slot="end" class="end"><ion-button size="small" class="soft" @click="done(r)">Done</ion-button><button class="x" @click="deleteReminder(r.id)" :aria-label="`Remove ${r.what}`">×</button></span>
         </ion-item>
       </ion-list>
-      <p v-else class="muted" style="margin:0">Reminders by date or km, whichever comes first, like tyres every 6 months. Škoda's own service date is in Car details.</p>
+      <div v-else class="empty" style="padding:var(--s2) 0"><Illus name="calendar" /><div>Reminders by date or km, whichever comes first, like tyres every 6 months. Škoda's own service date is in Car details.</div></div>
       <div class="field-label">Add a reminder</div>
       <div class="chips"><button v-for="p in PRESETS.filter((p) => !m.reminders.some((r) => r.what === p.what))" :key="p.what" class="chip off" @click="addPreset(p)">{{ p.what }}</button></div>
       <ion-list class="inset" lines="full">
@@ -46,6 +46,7 @@
   </div>
 </template>
 <script setup>
+import Illus from "../Illus.vue";
 import { ref, reactive, computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonInput, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { alarmOutline, constructOutline } from "ionicons/icons";

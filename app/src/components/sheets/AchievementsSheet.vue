@@ -116,9 +116,9 @@ onMounted(() => { if (!A.m) runAchievements(true); });
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
 .medalCard { display: grid; justify-items: center; gap: 3px; padding: var(--s3) var(--s2); border-radius: var(--r-sm); background: var(--surface); border: 0; color: var(--text); font: inherit; cursor: pointer; text-align: center; }
 .medalCard b { font-size: 12px; line-height: 1.2; } .medalCard small { font-size: 10px; color: var(--muted); }
-.medalCard.gold small { color: #e0a82e; } .medalCard.silver small { color: #a7b2c2; } .medalCard.bronze small { color: #c98a5a; } .medalCard.platinum small { color: #8fb3ff; }
+.medalCard.gold small { color: var(--gold); } .medalCard.silver small { color: var(--silver); } .medalCard.bronze small { color: var(--bronze); } .medalCard.platinum small { color: var(--platinum); }
 .pips { display: flex; gap: 3px; } .pips i { width: 6px; height: 6px; border-radius: 3px; background: var(--surface2); }
-.pips i.on.bronze { background: #c98a5a; } .pips i.on.silver { background: #b8c2d0; } .pips i.on.gold { background: #f0c040; } .pips i.on.platinum { background: #8fb3ff; }
+.pips i.on.bronze { background: var(--bronze); } .pips i.on.silver { background: var(--silver); } .pips i.on.gold { background: var(--gold); } .pips i.on.platinum { background: var(--platinum); }
 .center { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .detail .dt { font-size: 22px; margin-top: var(--s2); }
 </style>

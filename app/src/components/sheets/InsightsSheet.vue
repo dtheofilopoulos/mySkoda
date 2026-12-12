@@ -321,7 +321,7 @@ const tripLine = (t) => [t.start ? day(t.start) : t.date, [t.from, t.to].filter(
 .hb .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .hb .bar { height: 14px; background: var(--surface2); border-radius: 7px; overflow: hidden; }
 .hb .bar i { display: block; height: 100%; border-radius: 7px; background: linear-gradient(90deg, var(--accent), var(--warn)); }
-.hb .bar i.best { background: linear-gradient(90deg, var(--ok), #3fd0ff); }
+.hb .bar i.best { background: var(--grad-ok); }
 .heat { display: grid; grid-template-columns: 18px repeat(8, 1fr); gap: 3px; }
 .heat i { aspect-ratio: 1.6; border-radius: 4px; background: var(--accent); }
 .heat .hl, .heat .dl { font-size: 10px; color: var(--muted); text-align: center; }

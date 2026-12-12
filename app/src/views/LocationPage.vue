@@ -90,7 +90,7 @@
                 <button slot="end" class="starbtn" :class="{ on: isFav(c) }" @click.prevent.stop="toggleFav(c)" :aria-label="isFav(c) ? 'Remove from saved' : 'Save this charger'"><ion-icon :icon="isFav(c) ? star : starOutline" /></button>
               </ion-item>
             </ion-list>
-            <div v-else class="empty muted small">{{ chErr || emptyText }}</div>
+            <div v-else class="empty small"><Illus :name="filter === 'saved' ? 'star' : 'charger'" /><div>{{ chErr || emptyText }}</div></div>
             <ion-button v-if="list.length > 6" class="btn soft" expand="block" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${list.length}` }}</ion-button>
             <ion-button v-if="chErr" class="btn soft" expand="block" @click="findChargers">Try again</ion-button>
           </div>
@@ -101,6 +101,7 @@
   </ion-page>
 </template>
 <script setup>
+import Illus from "../components/Illus.vue";
 import { computed, ref, onMounted, watch } from "vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";

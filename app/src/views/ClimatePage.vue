@@ -157,8 +157,8 @@ function seat(side, v) {
 .state ion-icon { font-size: 15px; }
 .round ion-icon { font-size: 22px; }
 .wxcard { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
-.wxcard > ion-icon { font-size: 28px; color: var(--accent); flex: none; }
-.wxcard.warm > ion-icon { color: #7fd0ff; } .wxcard.cool > ion-icon { color: var(--warn); }
+.wxcard > ion-icon { box-sizing: content-box; font-size: 20px; padding: 8px; border-radius: 10px; background: var(--acc-bg); color: var(--accent); flex: none; }
+.wxcard.warm > ion-icon { color: var(--cold); background: color-mix(in srgb, var(--cold) 16%, transparent); } .wxcard.cool > ion-icon { color: var(--warn); background: var(--warn-bg); }
 .wxcard .grow { flex: 1; display: grid; gap: 2px; }
 .wxcard b { font-size: 15px; }
 .tedit { display: grid; gap: var(--s3); padding: var(--s3) 0; width: 100%; }

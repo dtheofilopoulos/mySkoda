@@ -9,7 +9,7 @@
     <div v-if="loading" class="skeleton" style="margin-top:var(--s4)"></div>
     <div v-else-if="err" class="empty"><ion-icon :icon="warningOutline" /><div>{{ err }}</div>
       <ion-button class="btn soft" size="small" style="margin-top:var(--s3)" @click="load(true)">Try again</ion-button></div>
-    <div v-else-if="!ss.length" class="empty"><ion-icon :icon="flashOutline" /><div>No charging sessions in this period.</div></div>
+    <div v-else-if="!ss.length" class="empty"><Illus name="charger" /><div>No charging sessions in this period.</div></div>
     <template v-else>
       <div class="stats" style="margin-top:var(--s4)">
         <div class="stat"><b>{{ num(tot) }}<small>kWh</small></b><span>charged</span></div>
@@ -66,6 +66,7 @@
 </template>
 
 <script setup>
+import Illus from "../Illus.vue";
 import { computed, ref, onMounted, watch } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { warningOutline, flashOutline, downloadOutline, pulseOutline } from "ionicons/icons";

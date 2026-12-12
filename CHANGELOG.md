@@ -12,6 +12,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
 
 ### Changed
+- **One look across the app**: every list row has its icon in a tinted rounded square, like the dashboard tiles. Blue means something to open or do; green, amber and red only say how something is. Charts, badge metals and the monthly story use one shared palette in both light and dark.
+- **Drawings instead of blank space**: empty lists (charging history, planned trips, chargers, documents, charge-limit rules, maintenance) show a small drawing and what to do next, and the dashboard shows a drawn car when Škoda's picture of your car doesn't load.
 - **Medals are now called badges**, and the Achievements screen is called Badges, everywhere in the app.
 - **Chargers near the car**, simpler: they load by themselves when you open Location (and again once the car has moved), nearest first, in one list with your saved ones. Filters for Fast, Free now and My networks, each with a count. Every charger shows how far it is, whether points are free, its power and price; tap it for directions or the star to save it. "Updated …" at the top refreshes it.
 - **The reach map** uses CARTO's map style: dark in dark mode and light in light mode, sharp on iPhone screens, and still free with no account.

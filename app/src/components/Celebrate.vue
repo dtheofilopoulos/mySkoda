@@ -34,7 +34,7 @@ watch(() => A.celebrate && !S.modal && A.celebrate, async (v) => {
   if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   await nextTick(); const c = cv.value; if (!c) return;
   const g = c.getContext("2d"), W = (c.width = innerWidth * 2), H = (c.height = innerHeight * 2);
-  const cols = ["#ffd760", "#4d8dff", "#2fd6a0", "#ff8a5c", "#d6dde8"];
+  const css = getComputedStyle(document.documentElement), cols = ["--gold", "--c1", "--c2", "--c3", "--c5"].map((v) => css.getPropertyValue(v).trim() || "#fff");
   const ps = Array.from({ length: 140 }, () => ({ x: W / 2, y: H * 0.35, vx: (Math.random() - 0.5) * 34, vy: -Math.random() * 38 - 8, r: Math.random() * 10 + 6, c: cols[Math.floor(Math.random() * 5)], a: Math.random() * 6 }));
   let t = 0;
   const step = () => { g.clearRect(0, 0, W, H); for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += 1.4; p.vx *= 0.99; p.a += 0.2; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.c; g.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); g.restore(); }

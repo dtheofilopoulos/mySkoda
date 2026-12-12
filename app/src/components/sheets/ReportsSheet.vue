@@ -197,7 +197,7 @@ const year = computed(() => {
 .pager { display: flex; align-items: center; }
 .grow { flex: 1; }
 .val.ok { color: var(--ok); font-weight: 600; }
-.bars .b i.top { background: linear-gradient(135deg, var(--ok), #3fd0ff); }
+.bars .b i.top { background: var(--grad-ok); }
 .bars .b i.eff { background: linear-gradient(180deg, var(--warn), var(--accent)); }
 .cmp { display: grid; gap: 6px; font-size: 14px; }
 .cmp-h, .cmp-r { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: var(--s2); }

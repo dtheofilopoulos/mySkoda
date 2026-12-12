@@ -12,6 +12,10 @@
   --ok-bg: rgba(15, 148, 108, .12); --warn-bg: rgba(178, 106, 0, .12); --bad-bg: rgba(210, 58, 85, .12); --acc-bg: rgba(59, 110, 240, .12);
   --shadow: 0 1px 2px rgba(15, 26, 48, .06), 0 8px 24px rgba(15, 26, 48, .06);
   --hero: linear-gradient(160deg, #ffffff 0%, #e9f0fd 100%);
+  /* one chart palette, used in that order; badge metals; cold for temperatures */
+  --c1: #3b6ef0; --c2: #0f946c; --c3: #7a5af0; --c4: #b26a00; --c5: #0d8fc0;
+  --bronze: #b8743f; --silver: #8d99ab; --gold: #c99716; --platinum: #5f86e8; --cold: #0d8fc0;
+  --grad-ok: linear-gradient(90deg, var(--ok), var(--c5));
 }
 :root.ion-palette-dark {
   --bg: #08101f; --surface: #12203a; --surface2: #1a2b4a; --line: #26395e;
@@ -21,6 +25,9 @@
   --ok-bg: rgba(63, 224, 173, .14); --warn-bg: rgba(255, 192, 77, .14); --bad-bg: rgba(255, 102, 128, .14); --acc-bg: rgba(110, 155, 255, .16);
   --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 30px rgba(0, 0, 0, .25);
   --hero: radial-gradient(120% 90% at 85% 0%, rgba(63, 208, 255, .14), transparent 60%), linear-gradient(160deg, #15264a 0%, #0f1b33 100%);
+  --c1: #6e9bff; --c2: #3fe0ad; --c3: #a48bff; --c4: #ffc04d; --c5: #3fd0ff;
+  --bronze: #d39a6a; --silver: #b8c2d0; --gold: #f0c040; --platinum: #8fb3ff; --cold: #7fd0ff;
+  --grad-ok: linear-gradient(90deg, var(--ok), var(--c5));
 }
 
 /* Ionic, mapped onto the palette */
@@ -288,3 +295,14 @@ button.chip { cursor: pointer; }
 /* 16 px or more, or iOS zooms in when a field is focused */
 input, select, textarea, .slot input[type="time"] { font-size: 16px !important; }
 .h .cnt { margin-left: var(--s2); text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+/* ---------- one icon style: line icons in a tinted rounded square, blue for things to open or do,
+   green / amber / red only when the icon says something about status ---------- */
+ion-item > ion-icon[slot="start"] { box-sizing: content-box; font-size: 18px; padding: 7px; border-radius: 10px; background: var(--acc-bg); color: var(--accent); margin-inline-end: 14px; flex: none; }
+ion-item > ion-icon[slot="start"][color="success"], .ic-badge.ok { background: var(--ok-bg); color: var(--ok); }
+ion-item > ion-icon[slot="start"][color="warning"], .ic-badge.warn { background: var(--warn-bg); color: var(--warn); }
+ion-item > ion-icon[slot="start"][color="danger"], .ic-badge.bad { background: var(--bad-bg); color: var(--bad); }
+ion-item > ion-icon[slot="start"][color="medium"], .ic-badge.off { background: var(--surface2); color: var(--muted); }
+ion-item > .ic-badge[slot="start"] { margin-inline-end: 14px; }
+/* empty states: a drawing, a line of text, maybe a button */
+.empty .illus { width: 120px; height: 90px; margin-bottom: var(--s1); }

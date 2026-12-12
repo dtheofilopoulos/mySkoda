@@ -19,6 +19,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **A splash screen** while the app opens, with the app icon and "Architected and designed by Dionysios Theofilopoulos". It shows straight away, stays just under a second, and covers the app getting ready.
 
 ### Changed
+- **Reports look the part**: the trip logbook and the home charging statement share one design, with your car from the dashboard, its name, plate, model, VIN and odometer, the key figures in boxes (trips, km, business and private, driving time, energy cost; sessions, kWh, cost, average price), readable dates, "–" for what Škoda didn't record, and when the report was made. The shared file has the car picture inside it, so it looks the same anywhere.
+- **Your car on Reports, Insights and the monthly story**, as on the dashboard; the shared story picture has it too.
 - **Notifications that read at a glance, on the Apple Watch too**: the key fact comes first, in the title (like "Charged · 100 % · 367 km", "Battery low · 18 % · 60 km", "Unlocked · El Rocky"), with the details underneath. Left unlocked and open at the same time is one alert instead of two.
 - **Switching tabs is quicker**: behind the splash, the app builds each tab once, so the first visit to Climate, Charging, Location or Trips opens like a return visit. Those tabs only ask for your location, load maps and chargers, or fetch trips once you actually open them.
 - **The tab you're on** shows a filled icon in the accent colour, so it stands out from the outlined ones. Trips now uses a map icon.
@@ -29,6 +31,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ### Fixed
 - **Reports had no way back**: the trip logbook and the home charging statement opened in a separate window with no Close button (from the Home Screen there was no way out). They now open inside the app, with Close, Share and Print or PDF at the top, and a wide table scrolls sideways on the phone instead of being cut off.
+- **"As a story" for a month you didn't drive** showed "0 km, 0 trips on 0 days"; it's only offered for months with driving now.
 - **The cold was counted twice** in trip plans: in winter this week's average already includes it, and the forecast added it again. Now the forecast only adds what's colder than your recent driving (and takes a little off when it's milder).
 - **Early bird, Night owl and Weekend warrior** never counted trips where Škoda sends only the time of day; they now do.
 - **Badges › Next up**: it read awkwardly ("Bronze Planted a forest · 0.4 trees to Bronze Planted a forest"). Now the badge's name comes first, with the level you're working towards underneath ("Planted a forest · Bronze · 0.4 trees to go"), and the percentages line up.

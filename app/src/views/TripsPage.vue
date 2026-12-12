@@ -147,13 +147,17 @@ function exportCsv() {
   shareFile(`trip-logbook-${rangeTxt.value.replace(/[^\w]+/g, "-")}.csv`, [head, ...rows()].map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
 }
 function printLog() {
-  const esc = (v) => String(v).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  const body = rows().map((r) => `<tr>${r.map((c, i) => `<td${i === 4 ? ' class="n"' : ""}>${esc(c)}</td>`).join("")}</tr>`).join("");
-  const html = `<!DOCTYPE html><meta charset="utf-8"><title>Trip logbook</title><style>body{font:13px -apple-system,system-ui,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{color:#555;margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#666}td.n{text-align:right}tfoot td{font-weight:700}</style>
-<h1>Trip logbook · ${esc(carName())}${carPlate() ? " · " + esc(carPlate()) : ""}</h1><p>${esc(rangeTxt.value)} · business ${Math.round(bizKm.value)} km · private ${Math.round(totalListKm.value - bizKm.value)} km</p>
-<table><thead><tr><th>Date</th><th>Time</th><th>From</th><th>To</th><th>km</th><th>Min</th><th>kWh/100</th><th>Purpose</th><th>Cost</th></tr></thead><tbody>${body}</tbody>
-<tfoot><tr><td colspan="4">Total</td><td class="n">${Math.round(totalListKm.value)}</td><td colspan="4"></td></tr></tfoot></table><script>onload=()=>print()<\/script>`;
-  openReport(html, "Trip logbook", `trip-logbook-${rangeTxt.value.replace(/[^\w]+/g, "-")}.html`);
+  const list = t.value?.tripList || [], dash = (v) => (v == null || v === "" ? "–" : v);
+  const rowsP = list.map((x) => { const w = parseWhen(x.start, x.date), c = tripCost(x), m = markOf(x);
+    return [w ? w.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : dash(x.date), w?.hasTime ? w.d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–",
+      dash(x.from), dash(x.to), x.km ? num(x.km) : "–", x.minutes != null ? minutes(x.minutes) : "–", x.electric != null ? num(x.electric, 1) : "–", m === "business" ? "Business" : "Private", c != null ? money(c) : "–"]; });
+  const costs = list.map(tripCost).filter((c) => c != null), mins = list.reduce((a, x) => a + (x.minutes || 0), 0);
+  openReport({ title: "Trip logbook", period: rangeTxt.value, file: `Trip logbook ${rangeTxt.value.replace(/[^\w ]+/g, " ").trim()}.html`,
+    stats: [["Trips", num(list.length)], ["Distance", `${num(Math.round(totalListKm.value))} km`], ["Business", `${num(Math.round(bizKm.value))} km`], ["Private", `${num(Math.round(totalListKm.value - bizKm.value))} km`],
+      ...(mins ? [["Driving", minutes(mins)]] : []), ...(costs.length ? [["Energy", money(costs.reduce((a, c) => a + c, 0))]] : [])],
+    head: [["Date"], ["Time"], ["From"], ["To"], ["km", 1], ["Time driven", 1], ["kWh/100", 1], ["Purpose"], ["Cost", 1]], rows: rowsP,
+    foot: ["Total", "", "", "", num(Math.round(totalListKm.value)), mins ? minutes(mins) : "", "", "", costs.length ? money(costs.reduce((a, c) => a + c, 0)) : ""],
+    source: "Trips as recorded by Škoda. Costs at your average price per kWh." });
 }
 const tripExtra = (x) => [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
   x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd} %` : null, tripCost(x) != null ? `≈${money(tripCost(x))}` : null].filter(Boolean).join(" · ");

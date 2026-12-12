@@ -311,3 +311,6 @@ ion-content .wrap > .card, ion-content .wrap > ion-list.inset, ion-content .wrap
 
 /* the reach map in dark mode: OpenStreetMap's map with its colours turned round */
 [data-theme="dark"] .reach .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+
+/* the dashboard's car at the top of Reports and Insights */
+.sheet-car { max-width: 300px !important; margin: calc(-1 * var(--s2)) auto 0 !important; }

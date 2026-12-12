@@ -1,5 +1,6 @@
 <template>
   <div class="sheet">
+    <CarPic class="sheet-car" />
     <div v-if="loading" class="skeleton"></div>
     <div v-if="loading" class="skeleton"></div>
     <template v-else-if="o">
@@ -251,6 +252,7 @@
 </template>
 
 <script setup>
+import CarPic from "../CarPic.vue";
 import { fuelType } from "../../lib/fuel.js";
 import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon } from "@ionic/vue";

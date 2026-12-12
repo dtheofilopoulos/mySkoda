@@ -3,7 +3,7 @@
     <div v-if="!st" class="skeleton" style="height:420px"></div>
     <template v-else>
       <div ref="deck" class="deck" @scroll="onScroll">
-        <section class="slide s1"><span class="eyebrow">Your {{ st.month }}</span><b class="huge">{{ num(st.km) }}<small> km</small></b><span>with {{ carName() }}{{ st.minutes ? `, ${minutes(st.minutes)} at the wheel` : "" }}</span><span class="muted">{{ st.trips }} trips on {{ st.daysDriven }} days</span></section>
+        <section class="slide s1"><img v-if="pic" class="car" :src="pic" alt="" @error="pic = null" /><span class="eyebrow">Your {{ st.month }}</span><b class="huge">{{ num(st.km) }}<small> km</small></b><span>with {{ carName() }}{{ st.minutes ? `, ${minutes(st.minutes)} at the wheel` : "" }}</span><span class="muted">{{ st.trips }} trips on {{ st.daysDriven }} days</span></section>
         <section class="slide s2"><span class="eyebrow">Energy</span><b class="huge">{{ st.cons ? num(st.cons, 1) : "–" }}<small> kWh/100</small></b><span>{{ num(st.kwh) }} kWh charged{{ st.cost != null ? ` for ${money(st.cost)}` : "" }}</span>
           <span v-if="st.vsPrev != null" :class="st.vsPrev <= 0 ? 'ok' : 'warn'">{{ st.vsPrev <= 0 ? "▼" : "▲" }} {{ num(Math.abs(st.vsPrev), 1) }} kWh/100 on the month before</span></section>
         <section v-if="st.best" class="slide s3"><span class="eyebrow">Your best trip</span><b class="big">{{ st.best.route }}</b><span>{{ num(st.best.km, 1) }} km at {{ num(st.best.electric, 1) }} kWh/100</span><span class="muted">{{ day(st.best.start || st.best.date) }}</span>
@@ -21,6 +21,7 @@
   </div>
 </template>
 <script setup>
+import { carPicture } from "../../lib/report.js";
 import { fuelPrice, co2PerLitre, fuelType } from "../../lib/fuel.js";
 import { ref, computed, onMounted } from "vue";
 import { IonButton, IonIcon } from "@ionic/vue";
@@ -60,15 +61,19 @@ async function share() {
   const line = (label, value, y) => { g.fillStyle = "#9fb0c8"; g.font = "500 40px -apple-system, system-ui, sans-serif"; g.fillText(label, 90, y); g.fillStyle = "#fff"; g.font = "700 96px -apple-system, system-ui, sans-serif"; g.fillText(value, 90, y + 100); };
   line("Driven", `${num(s.km)} km`, 320); line("Efficiency", s.cons ? `${num(s.cons, 1)} kWh/100` : "–", 560);
   line(s.co2 != null ? "CO₂ saved" : "Charged", s.co2 != null ? `${num(s.co2)} kg` : `${num(s.kwh)} kWh`, 800);
+  // the car from the dashboard, top right (only when it's readable here, so the picture can still be shared)
+  if (pic.value?.startsWith("data:")) { try { const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = pic.value; }); const w = 470, h = (im.height / im.width) * w; g.drawImage(im, 1080 - 60 - w, 250 - h / 2 + 40, w, h); } catch {} }
   if (A.m) { g.fillStyle = "#ffd760"; g.font = "600 44px -apple-system, system-ui, sans-serif"; g.fillText(`Level ${A.m.level} · ${A.m.title} · ${s.medals.length} new badge${s.medals.length === 1 ? "" : "s"}`, 90, 1080); }
   g.fillStyle = "#6f7f99"; g.font = "500 36px -apple-system, system-ui, sans-serif"; g.fillText("mySkoda", 90, 1260);
   const blob = await new Promise((ok) => c.toBlob(ok, "image/png")), file = new File([blob], `my-${s.month}.png`, { type: "image/png" });
   try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: file.name }); a.click(); } }
   catch (e) { if (e?.name !== "AbortError") toast("Couldn't share", "bad"); }
 }
-onMounted(() => { if (!A.o) runAchievements(true); });
+const pic = ref(null);
+onMounted(() => { if (!A.o) runAchievements(true); carPicture().then((d) => { pic.value = d; }); });
 </script>
 <style scoped>
+.s1 .car { width: 78%; justify-self: center; margin: calc(-1 * var(--s3)) 0 var(--s2); filter: drop-shadow(0 12px 18px rgba(0,0,0,.35)); }
 .deck { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: var(--s3); scrollbar-width: none; }
 .deck::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; scroll-snap-align: center; min-height: 400px; border-radius: 24px; padding: var(--s6) var(--s5); display: grid; align-content: center; gap: var(--s3); color: #fff; }

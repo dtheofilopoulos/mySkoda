@@ -8,7 +8,7 @@
         <div class="grow">
           <b class="lv-title">{{ m.title }}</b>
           <div class="track"><i :style="{ width: (100 * m.into) / m.need + '%' }"></i></div>
-          <span class="muted small">{{ m.points }} points · {{ m.need - m.into }} to level {{ m.level + 1 }} · {{ m.count }} of {{ m.total }} medals</span>
+          <span class="muted small">{{ m.points }} points · {{ m.need - m.into }} to level {{ m.level + 1 }} · {{ m.count }} of {{ m.total }} badges</span>
         </div>
       </div>
 
@@ -52,15 +52,15 @@
           </button>
         </div>
       </template>
-      <p class="muted small" style="margin:var(--s3) var(--s1) 0">Medals come from your trips, charging and the app's own logs. Bronze is worth 10 points, silver 25, gold 50 and platinum 100.</p>
+      <p class="muted small" style="margin:var(--s3) var(--s1) 0">Badges come from your trips, charging and the app's own logs. Bronze is worth 10 points, silver 25, gold 50 and platinum 100.</p>
     </template>
 
     <!-- one family -->
     <template v-else>
-      <button class="linkish" @click="sel = null">‹ All medals</button>
+      <button class="linkish" @click="sel = null">‹ All badges</button>
       <div class="card center detail">
         <Medal :icon="sel.icon" :tier="sel.tier" :next-tier="sel.nextTier" :progress="sel.progress" :size="120" ref="big" />
-        <b class="dt">{{ sel.title }}</b><span class="muted">{{ sel.tier ? `${TIER_LABEL[sel.tier]} medal` : "Not earned yet" }}</span>
+        <b class="dt">{{ sel.title }}</b><span class="muted">{{ sel.tier ? `${TIER_LABEL[sel.tier]} badge` : "Not earned yet" }}</span>
         <span v-if="sel.next != null" class="small">{{ togoText(sel) }}</span>
       </div>
       <ion-list class="inset" lines="full">
@@ -70,7 +70,7 @@
           <span slot="end" class="small" :class="i < sel.reached ? 'okt' : 'muted'">{{ i < sel.reached ? "Earned" : i === sel.reached ? Math.round(sel.progress * 100) + " %" : "" }}</span>
         </ion-item>
       </ion-list>
-      <ion-button v-if="sel.tier" class="btn" expand="block" @click="share(sel)"><ion-icon slot="start" :icon="shareOutline" />Share this medal</ion-button>
+      <ion-button v-if="sel.tier" class="btn" expand="block" @click="share(sel)"><ion-icon slot="start" :icon="shareOutline" />Share this badge</ion-button>
     </template>
   </div>
 </template>

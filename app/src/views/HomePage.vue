@@ -57,7 +57,7 @@
         </div>
 
         <button v-if="storyDue && !ready && !frost" class="card storyb" @click="openStory">
-          <span class="ic-badge"><ion-icon :icon="bookOutline" /></span><span class="grow"><b>Your {{ storyMonth }} story</b><span class="muted small">Kilometres, best trip, medals and more. Swipe through.</span></span><span class="muted">›</span>
+          <span class="ic-badge"><ion-icon :icon="bookOutline" /></span><span class="grow"><b>Your {{ storyMonth }} story</b><span class="muted small">Kilometres, best trip, badges and more. Swipe through.</span></span><span class="muted">›</span>
         </button>
         <div v-if="anniv && !ready && !frost && !trip" class="card anniv">
           <span class="ic-badge"><ion-icon :icon="giftOutline" /></span><div><b>{{ anniv.title }}</b><span class="muted small">{{ anniv.sub }}</span></div>
@@ -245,7 +245,7 @@ const anniv = computed(() => {
   if (yrs < 1) return null;
   const ann = new Date(start); ann.setFullYear(now.getFullYear());
   if (Math.abs(now - ann) > 3 * 864e5) return null;
-  return { title: `${yrs} year${yrs > 1 ? "s" : ""} with ${carName()}`, sub: `${mileage.value != null ? num(mileage.value) + " km together" : ""}${A.summary ? ` · ${A.summary.count} medals` : ""}` };
+  return { title: `${yrs} year${yrs > 1 ? "s" : ""} with ${carName()}`, sub: `${mileage.value != null ? num(mileage.value) + " km together" : ""}${A.summary ? ` · ${A.summary.count} badges` : ""}` };
 });
 
 // one-tap scenes
@@ -308,7 +308,7 @@ const widgets = computed(() => {
     out.push({ icon: speedometerOutline, l: "Odometer", v: mileage.value != null ? `${num(mileage.value)} km` : "–", s: ow && ow.km ? `${num(ow.km)} km this week` : "Total distance", go: () => openModal("details") });
   }
   out.push({ icon: barChartOutline, l: "Reports", v: monthName, s: "Costs, savings, efficiency", go: () => openModal("reports") });
-  out.push({ icon: trophyOutline, l: "Achievements", v: A.summary ? `Level ${A.summary.level}` : "Medals", s: A.summary?.next || (A.summary ? `${A.summary.count} medals · ${A.summary.title}` : "Bronze, silver and gold"), go: () => openModal("medals") });
+  out.push({ icon: trophyOutline, l: "Badges", v: A.summary ? `Level ${A.summary.level}` : "Badges", s: A.summary?.next || (A.summary ? `${A.summary.count} badges · ${A.summary.title}` : "Bronze, silver and gold"), go: () => openModal("medals") });
   out.push({ icon: sparklesOutline, l: "Insights", v: A.o?.range ? `${num(A.o.range.typical)} km real range` : "Real range", s: factOfDay.value || "Weather, speed, habits", go: () => openModal("insights") });
   out.push({ icon: locationOutline, private: true, l: d.value?.connection?.inMotion ? "Driving" : "Parked", wide: out.length % 2 === 0,
     v: pos?.address ? pos.address.split(",")[0] : pos?.lat != null ? "On the map" : "–",

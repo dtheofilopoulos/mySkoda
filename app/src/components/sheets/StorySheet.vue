@@ -8,7 +8,7 @@
           <span v-if="st.vsPrev != null" :class="st.vsPrev <= 0 ? 'ok' : 'warn'">{{ st.vsPrev <= 0 ? "▼" : "▲" }} {{ num(Math.abs(st.vsPrev), 1) }} kWh/100 on the month before</span></section>
         <section v-if="st.best" class="slide s3"><span class="eyebrow">Your best trip</span><b class="big">{{ st.best.route }}</b><span>{{ num(st.best.km, 1) }} km at {{ num(st.best.electric, 1) }} kWh/100</span><span class="muted">{{ day(st.best.start || st.best.date) }}</span>
           <span v-if="st.longest && st.longest !== st.best" class="muted">Longest: {{ num(st.longest.km) }} km, {{ st.longest.route }}</span></section>
-        <section class="slide s4"><span class="eyebrow">Medals this month</span>
+        <section class="slide s4"><span class="eyebrow">Badges this month</span>
           <div v-if="st.medals.length" class="mrow"><div v-for="(f, i) in st.medals.slice(0, 6)" :key="i" class="mm"><Medal :icon="f.icon" :tier="f.tier" :size="64" /><small>{{ f.title }}</small></div></div>
           <span v-else class="muted">None this month. {{ A.m?.nextUp?.[0] ? `Closest: ${togoText(A.m.nextUp[0])}.` : "" }}</span>
           <span v-if="A.m">Level {{ A.m.level }} · {{ A.m.title }}</span></section>
@@ -59,7 +59,7 @@ async function share() {
   const line = (label, value, y) => { g.fillStyle = "#9fb0c8"; g.font = "500 40px -apple-system, system-ui, sans-serif"; g.fillText(label, 90, y); g.fillStyle = "#fff"; g.font = "700 96px -apple-system, system-ui, sans-serif"; g.fillText(value, 90, y + 100); };
   line("Driven", `${num(s.km)} km`, 320); line("Efficiency", s.cons ? `${num(s.cons, 1)} kWh/100` : "–", 560);
   line(s.co2 != null ? "CO₂ saved" : "Charged", s.co2 != null ? `${num(s.co2)} kg` : `${num(s.kwh)} kWh`, 800);
-  if (A.m) { g.fillStyle = "#ffd760"; g.font = "600 44px -apple-system, system-ui, sans-serif"; g.fillText(`Level ${A.m.level} · ${A.m.title} · ${s.medals.length} new medal${s.medals.length === 1 ? "" : "s"}`, 90, 1080); }
+  if (A.m) { g.fillStyle = "#ffd760"; g.font = "600 44px -apple-system, system-ui, sans-serif"; g.fillText(`Level ${A.m.level} · ${A.m.title} · ${s.medals.length} new badge${s.medals.length === 1 ? "" : "s"}`, 90, 1080); }
   g.fillStyle = "#6f7f99"; g.font = "500 36px -apple-system, system-ui, sans-serif"; g.fillText("mySkoda", 90, 1260);
   const blob = await new Promise((ok) => c.toBlob(ok, "image/png")), file = new File([blob], `my-${s.month}.png`, { type: "image/png" });
   try { if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] }); else { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: file.name }); a.click(); } }

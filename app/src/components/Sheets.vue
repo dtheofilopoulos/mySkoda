@@ -56,7 +56,7 @@ import WhatsNewSheet from "./sheets/WhatsNewSheet.vue";
 // keep the content while the sheet slides away
 const shown = ref(null);
 watch(() => S.modal, (m) => { if (m) shown.value = m; }, { immediate: true });
-const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Achievements", story: "Your month", whatsnew: "What's new",
+const title = computed(() => ({ settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Badges", story: "Your month", whatsnew: "What's new",
   profile: S.plans?.profiles?.profiles?.find((p) => p.id === S.modalArg)?.name || "Charging location" }[shown.value] || ""));
 </script>
 <style scoped>

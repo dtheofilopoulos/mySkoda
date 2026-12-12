@@ -33,7 +33,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Trips** opens on **Planned**: "Where to?", your saved trips with whether the car is ready, **charging stops on the way** (your networks first) and directions in Apple Maps or Google Maps. Saved trips can **charge themselves** the evening before. *Driven*: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Each trip has an **eco score with a tip** and its cost, which you can **split**. Tag trips as business or private and export a **logbook** as CSV or print it to PDF
 - **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; this month against last month and last year, a **monthly energy budget**, a **home charging statement** (PDF), a **monthly story** to swipe and share, and a **year in review**
 - **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, charging speed by battery %, home vs fast charging and charging losses, rush hour, personal records, next month's forecast, totals since new, Škoda's driving score, and savings and CO₂ in everyday terms
-- **Achievements**: 28 medal families in bronze, silver, gold and platinum, levels, the medals you're closest to, a weekly challenge, your own goals, celebrations and personal bests; share any medal as a picture
+- **Badges**: 28 badges in bronze, silver, gold and platinum, levels, the badges you're closest to, a weekly challenge, your own goals, celebrations and personal bests; share any badge as a picture
 - **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
 - **Notifications** (opt-in in Settings): charging finished, stopped early, started or slow; plug in tonight; battery low or too low to get home; left unlocked, unlocked at night, left open; car moving at night or in Away mode; storm or hail; cabin ready; service, API key and documents expiring; a Sunday summary
 - **Charge limit by weekday**, run by the bridge even with the app closed
@@ -104,7 +104,7 @@ Its commands start and stop charging and climate, set the charge limit and curre
   | Device sync | Your synced data, **encrypted on your phone** with your sync code: the bridge can't read it |
 
   All of it lives in your own Cloudflare account (a Durable Object), never anywhere else. Signing out switches off notifications, links and the calendar feed on the bridge; synced data stays for your other devices until you turn sync off everywhere.
-- **Your other data stays on your phone:** logs, saved trips, notes and photos, documents, maintenance, medals. Backups and device sync never include the API key or your sign-in.
+- **Your other data stays on your phone:** logs, saved trips, notes and photos, documents, maintenance, badges. Backups and device sync never include the API key or your sign-in.
 - **Your password is never stored.** It is only used for the extras: it goes through the bridge to Škoda once, at sign-in.
 - **Your S-PIN is never stored.** You type it each time you lock, unlock or start auxiliary heating.
 - This is for personal use with your own car, as Škoda's public API terms require.

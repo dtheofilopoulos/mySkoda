@@ -238,7 +238,7 @@
       <!-- achievements live on their own screen -->
       <button class="card achv" @click="S.modal = 'medals'">
         <span class="lv"><b>{{ A.m?.level ?? "–" }}</b><small>level</small></span>
-        <span class="grow"><b>Achievements</b><span class="muted small">{{ A.m ? `${A.m.count} of ${A.m.total} medals · ${A.m.title}` : "Bronze, silver, gold and platinum medals" }}</span></span>
+        <span class="grow"><b>Badges</b><span class="muted small">{{ A.m ? `${A.m.count} of ${A.m.total} badges · ${A.m.title}` : "Bronze, silver, gold and platinum badges" }}</span></span>
         <span class="muted">›</span>
       </button>
       <p class="muted small cap" style="margin-top:var(--s4)">

@@ -12,6 +12,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
 
 ### Changed
+- **Medals are now called badges**, and the Achievements screen is called Badges, everywhere in the app.
 - **Chargers near the car**, simpler: they load by themselves when you open Location (and again once the car has moved), nearest first, in one list with your saved ones. Filters for Fast, Free now and My networks, each with a count. Every charger shows how far it is, whether points are free, its power and price; tap it for directions or the star to save it. "Updated …" at the top refreshes it.
 - **The reach map** uses CARTO's map style: dark in dark mode and light in light mode, sharp on iPhone screens, and still free with no account.
 - **Pit stops only** in the trip planner (on by default): charging stops right by the road, like motorway service areas, so you don't leave your route. Turn it off to also see chargers a short detour away. Every stop now says whether it's right by the road or how far off it is, measured to the road itself.

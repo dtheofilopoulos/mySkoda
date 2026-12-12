@@ -31,7 +31,7 @@ const groups = [
     { e: carOutline, t: "Parking reminder", s: "A nudge 10 minutes before your ticket runs out.", go: "/location" } ] },
   { t: "Your car, your data", items: [
     { e: barChartOutline, t: "Insights and reports", s: "Real range, weather and speed effects, charging speed by %, records, next month's forecast.", go: "insights" },
-    { e: trophyOutline, t: "Achievements", s: "Bronze to platinum medals, levels, a weekly challenge and your own goals.", go: "medals" },
+    { e: trophyOutline, t: "Badges", s: "Bronze to platinum badges, levels, a weekly challenge and your own goals.", go: "medals" },
     { e: documentTextOutline, t: "Documents and maintenance", s: "Insurance and inspection with photos and reminders, plus a service log.", go: "details" },
     { e: syncOutline, t: "Sync, family links, calendar, Home Assistant", s: "End-to-end encrypted sync between your devices, and read-only links.", go: "share" } ] },
   { t: "On your iPhone", items: [

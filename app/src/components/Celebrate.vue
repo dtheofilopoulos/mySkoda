@@ -3,11 +3,11 @@
     <canvas ref="cv" class="confetti"></canvas>
     <div class="box">
       <template v-if="A.celebrate.first">
-        <b class="t">You've already earned {{ A.celebrate.medals.length }} medal{{ A.celebrate.medals.length === 1 ? "" : "s" }}</b>
+        <b class="t">You've already earned {{ A.celebrate.medals.length }} badge{{ A.celebrate.medals.length === 1 ? "" : "s" }}</b>
         <span class="muted">Level {{ A.celebrate.level }} · {{ A.celebrate.title }}</span>
       </template>
       <template v-else>
-        <b class="t">{{ A.celebrate.levelUp ? `Level ${A.celebrate.levelUp}!` : A.celebrate.medals.length ? "New medal" + (A.celebrate.medals.length > 1 ? "s" : "") : A.celebrate.won ? "Challenge won" : "New personal best" }}</b>
+        <b class="t">{{ A.celebrate.levelUp ? `Level ${A.celebrate.levelUp}!` : A.celebrate.medals.length ? "New badge" + (A.celebrate.medals.length > 1 ? "s" : "") : A.celebrate.won ? "Challenge won" : "New personal best" }}</b>
         <span v-if="A.celebrate.levelUp" class="muted">{{ A.celebrate.title }}</span>
       </template>
       <div class="row">
@@ -15,7 +15,7 @@
       </div>
       <p v-if="A.celebrate.won" class="small">This week's challenge: {{ A.celebrate.won.title }} ✓</p>
       <p v-for="b in A.celebrate.bests || []" :key="b.label" class="small">{{ b.label }}: <b>{{ b.text }}</b> <span class="muted">(was {{ b.was }})</span></p>
-      <ion-button class="btn" expand="block" @click="see">See your medals</ion-button>
+      <ion-button class="btn" expand="block" @click="see">See your badges</ion-button>
       <button class="linkish" @click="close">Later</button>
     </div>
   </div>

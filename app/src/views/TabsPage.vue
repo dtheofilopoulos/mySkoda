@@ -24,6 +24,6 @@ if (!api) start();
 // tapping the tab you're on scrolls it back to the top
 function top(tab) {
   if (!route.path.startsWith("/" + tab)) return;
-  document.querySelector("ion-router-outlet .ion-page:not(.ion-page-hidden) ion-content")?.scrollToTop(300);
+  document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden) > ion-content")?.scrollToTop(300);
 }
 </script>

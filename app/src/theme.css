@@ -315,12 +315,9 @@ ion-content .wrap > .card, ion-content .wrap > ion-list.inset, ion-content .wrap
 /* the dashboard's car at the top of Reports and Insights */
 .sheet-car { max-width: 300px !important; margin: calc(-1 * var(--s2)) auto 0 !important; }
 
-/* swiping between tabs: the new one slides in from the side you swiped towards */
-@keyframes swipe-r { from { transform: translateX(36px); opacity: .55; } to { transform: none; opacity: 1; } }
-@keyframes swipe-l { from { transform: translateX(-36px); opacity: .55; } to { transform: none; opacity: 1; } }
-.swipe-from-right { animation: swipe-r .24s cubic-bezier(.2, .8, .2, 1); }
-.swipe-from-left { animation: swipe-l .24s cubic-bezier(.2, .8, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .swipe-from-right, .swipe-from-left { animation: none; } }
+/* swiping between tabs: the page scrolls up and down by itself and leaves sideways swipes to the app */
+ion-router-outlet ion-content::part(scroll) { touch-action: pan-y; }
+ion-router-outlet ion-content .wrap { will-change: transform; }
 
 /* Larger Text from the iPhone's settings (set in main.js): the content grows, bars and tabs stay put */
 .wrap, .sheet { zoom: var(--ts, 1); }

@@ -18,7 +18,7 @@ const sideways = (el) => { // an element that scrolls sideways by itself
 };
 const tabs = () => [...document.querySelectorAll("ion-tab-bar ion-tab-button")];
 // what moves: the page's content (its cards), not the header, the background or the tab bar
-const page = () => { const c = document.querySelector("ion-router-outlet .ion-page:not(.ion-page-hidden) ion-content"); return c?.querySelector(":scope > .wrap") || c?.querySelector(".wrap") || null; };
+const page = () => { const c = document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden) > ion-content"); return c?.querySelector(":scope > .wrap") || null; };
 
 export function enableSwipe() {
   let s = null;
@@ -29,35 +29,49 @@ export function enableSwipe() {
     if (t.clientX < EDGE || t.clientX > w - EDGE || !e.target.closest?.("ion-router-outlet") || e.target.closest(SKIP) || sideways(e.target)) return;
     s = { x: t.clientX, y: t.clientY, at: performance.now(), dir: null, el: page() };
   }, { passive: true });
+  // the content follows your finger one to one (with a little resistance past the first and last tab)
+  const z = (el) => parseFloat(getComputedStyle(el).zoom) || 1;
+  const put = (el, x, ms = 0, ease = "cubic-bezier(.2, .8, .2, 1)") => {
+    el.style.transition = ms ? `transform ${ms}ms ${ease}, opacity ${ms}ms ${ease}` : "none";
+    el.style.transform = x ? `translate3d(${x / z(el)}px, 0, 0)` : "";
+    el.style.opacity = x ? String(Math.max(0.35, 1 - Math.abs(x) / (window.innerWidth * 1.4))) : "";
+  };
   document.addEventListener("touchmove", (e) => {
     if (!s) return;
     const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (!s.dir) { if (Math.abs(dx) < LOCK && Math.abs(dy) < LOCK) return; s.dir = Math.abs(dx) > Math.abs(dy) * 1.4 ? "x" : "y"; }
+    if (!s.dir) { if (Math.abs(dx) < LOCK && Math.abs(dy) < LOCK) return; s.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; }
     if (s.dir !== "x" || !s.el) return;
     const i = tabs().findIndex((b) => b.classList.contains("tab-selected")), n = tabs().length;
     const edge = (dx > 0 && i <= 0) || (dx < 0 && i >= n - 1);
-    s.el.style.transition = "none";
-    s.el.style.transform = `translateX(${Math.max(-60, Math.min(60, dx * (edge ? 0.12 : 0.3)))}px)`;
+    put(s.el, edge ? dx * 0.25 : dx);
   }, { passive: true });
   document.addEventListener("touchend", (e) => {
     if (!s) return;
     const st = s; s = null;
-    if (st.el) { st.el.style.transition = "transform .2s ease-out"; st.el.style.transform = ""; }
-    if (st.dir !== "x") return;
+    if (st.dir !== "x" || !st.el) { if (st.el) put(st.el, 0, 200); return; }
     const t = e.changedTouches[0], dx = t.clientX - st.x, v = Math.abs(dx) / Math.max(1, performance.now() - st.at);
-    if (Math.abs(dx) < GO && !(Math.abs(dx) > 40 && v > FAST)) return;
     const bs = tabs(), i = bs.findIndex((b) => b.classList.contains("tab-selected")), j = i + (dx < 0 ? 1 : -1);
-    if (i < 0 || j < 0 || j >= bs.length) return;
-    bs[j].click();
-    // the new tab slides in from the side you swiped towards
-    requestAnimationFrame(() => {
-      const el = page(); if (!el) return;
-      el.classList.remove("swipe-from-left", "swipe-from-right"); void el.offsetWidth;
-      el.classList.add(dx < 0 ? "swipe-from-right" : "swipe-from-left");
-      setTimeout(() => el.classList.remove("swipe-from-left", "swipe-from-right"), 300);
-    });
+    if ((Math.abs(dx) < GO && !(Math.abs(dx) > 40 && v > FAST)) || i < 0 || j < 0 || j >= bs.length) { put(st.el, 0, 260); return; }
+    // carry on the way you swiped: the content leaves, the next tab's content comes in from the other side
+    const w = window.innerWidth, out = dx < 0 ? -w : w, old = st.el;
+    put(old, out, 170, "cubic-bezier(.4, 0, 1, 1)");
+    setTimeout(() => {
+      bs[j].click();
+      // wait for the next tab's page to show (a frame or two), then bring its content in
+      let tries = 0;
+      const enter = () => {
+        const el = page();
+        if ((!el || el === old) && tries++ < 30) return requestAnimationFrame(enter);
+        put(old, 0);
+        if (!el || el === old) return;
+        put(el, -out * 0.6); void el.offsetWidth;
+        requestAnimationFrame(() => put(el, 0, 280));
+        setTimeout(() => { el.style.transition = ""; }, 340);
+      };
+      requestAnimationFrame(enter);
+    }, 150);
   }, { passive: true });
-  document.addEventListener("touchcancel", () => { if (s?.el) s.el.style.transform = ""; s = null; }, { passive: true });
+  document.addEventListener("touchcancel", () => { if (s?.el) put(s.el, 0, 200); s = null; }, { passive: true });
 }
 
 /** A sideways swipe on one element (like the month in Reports): cb(-1) for left, cb(1) for right. */

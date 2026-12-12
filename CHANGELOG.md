@@ -12,7 +12,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Charging**: "To 80 %" no longer gets cut off.
 - **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
 
+### Added
+- **A heads-up before you usually leave**: the app learns from your trips when you normally set off on each weekday, and 20 minutes before, a notification gives the battery, the range and the temperature (tap it to warm or cool the cabin). It's under Notifications › Your day, and it's on if you already have notifications.
+
 ### Changed
+- **The car is the app icon again**, with the charging bolt as the option in Settings › Appearance.
 - **The number on the app icon** now counts the notifications you haven't seen yet (opening the app clears it), instead of showing the battery %, which looked like a stuck count.
 - **How fresh the numbers are**, at the top of the dashboard: "Live" with a pulsing dot when the car reported in the last 15 minutes, "Checking the car…" while it updates, otherwise when the car last reported.
 - **Leave now** on the dashboard: one tap warms or cools the cabin when it's cold or hot outside, and opens directions for a saved trip in the next 12 hours.

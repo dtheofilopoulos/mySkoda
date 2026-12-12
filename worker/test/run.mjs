@@ -463,6 +463,17 @@ await t("more notifications: night, open, moved, cabin, slow charging, plug-in r
   r = run(st, { odo: 1682, socPct: 64, rangeKm: 250 }, "2026-12-13T17:30:00Z"); // Sunday 19:30 Athens
   assert.equal(r.out.find((m) => m.tag === "weekly").body, "182 km this week. Rocky is at 64 %, 250 km range.");
 });
+await t("a heads-up before your usual departure, once a day", async () => {
+  // Friday (4) usually around 08:10 Athens = 06:10 UTC: due from 07:50 to 08:00 local
+  const rec = { events: ["leaveSoon"], prefs: { tz: "Europe/Athens", habits: { 4: "08:10" } } };
+  assert.equal(dueJobs(rec, Date.parse("2026-12-11T05:45:00Z")).length, 0, "too early");
+  const j = dueJobs(rec, Date.parse("2026-12-11T05:52:00Z"));
+  assert.deepEqual(j.map((x) => [x.kind, x.time, x.day]), [["leave", "08:10", "2026-12-11"]]);
+  rec.leaveDay = "2026-12-11";
+  assert.equal(dueJobs(rec, Date.parse("2026-12-11T05:57:00Z")).length, 0, "not twice");
+  assert.equal(dueJobs({ ...rec, leaveDay: null }, Date.parse("2026-12-12T05:52:00Z")).length, 0, "not on Saturday");
+  assert.equal(dueJobs({ ...rec, events: [] }, Date.parse("2026-12-11T05:52:00Z")).length, 0, "only when switched on");
+});
 await t("scheduled charge limits and the parking reminder", async () => {
   const rec = { prefs: { tz: "Europe/Athens" }, limits: [{ id: "fri", days: [4], time: "18:00", limit: 100, label: "Weekend" }, { id: "trip", at: "2026-12-12T18:00:00Z", limit: 90 }],
     parking: { endsAt: "2026-12-11T16:00:00Z" } };

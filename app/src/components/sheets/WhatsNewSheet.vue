@@ -35,7 +35,7 @@ const groups = [
     { e: documentTextOutline, t: "Documents and maintenance", s: "Insurance and inspection with photos and reminders, plus a service log.", go: "details" },
     { e: syncOutline, t: "Sync, family links, calendar, Home Assistant", s: "End-to-end encrypted sync between your devices, and read-only links.", go: "share" } ] },
   { t: "On your iPhone", items: [
-    { e: appsOutline, t: "A new app icon", s: "A charging bolt, or keep the car. Pick it in Settings, then add the app to your Home Screen again.", go: "settings" },
+    { e: appsOutline, t: "A new app icon", s: "Keep the car or pick a charging bolt in Settings, then add the app to your Home Screen again.", go: "settings" },
     { e: lockClosedOutline, t: "Face ID lock and privacy mode", s: "Lock the app, or blur where the car is for screenshots.", go: "settings" },
     { e: notificationsOutline, t: "Count on the app icon", s: "How many notifications you haven't seen yet.", go: "settings" } ] },
 ];

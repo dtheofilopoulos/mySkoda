@@ -1,6 +1,6 @@
 // Keeps the app available offline. Car data is never cached.
 const CACHE = "myskoda-2.0.0";
-const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest", "manifest-car.webmanifest", "car-icon.svg", "car-apple-touch-icon.png", "car-icon-192.png", "car-icon-512.png", "car-icon-maskable-512.png"];
+const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest", "manifest-bolt.webmanifest", "bolt-icon.svg", "bolt-apple-touch-icon.png", "bolt-icon-192.png", "bolt-icon-512.png", "bolt-icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "myskoda-prefs").map((k) => caches.delete(k)))));
@@ -45,7 +45,7 @@ self.addEventListener("push", (e) => {
   }).catch(() => {}) : Promise.resolve();
   // the icon picked in Settings (bolt or car)
   const icon = caches.open("myskoda-prefs").then((c) => c.match("icon")).then((r) => (r ? r.text() : "")).catch(() => "")
-    .then((v) => (v === "car" ? "car-icon-192.png" : "icon-192.png"));
+    .then((v) => (v === "bolt" ? "bolt-icon-192.png" : "icon-192.png"));
   e.waitUntil(Promise.all([badge, icon.then((ic) => self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
     icon: ic, badge: ic, data: { url: "./#/home" } }))]));
 });

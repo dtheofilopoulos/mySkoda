@@ -15,7 +15,7 @@
         <div class="h">{{ g }}</div>
         <ion-list class="inset" lines="full">
           <ion-item v-for="e in EVENT_LABELS.filter((x) => x.group === g)" :key="e.id">
-            <ion-label class="ion-text-wrap">{{ e.label }}<span class="sub">{{ e.sub }}</span></ion-label>
+            <ion-label class="ion-text-wrap">{{ e.label }}<span class="sub">{{ e.id === "leaveSoon" ? (habitsText() ? `You usually leave ${habitsText()}. A heads-up 20 minutes before, with the battery and the weather` : "Learning when you usually leave from your trips: it needs a few weeks of driving") : e.sub }}</span></ion-label>
             <ion-toggle slot="end" :key="e.id + rev" :checked="eventOn(e.id)" @ionChange="pick(e.id, $event.detail.checked)" :aria-label="e.label" />
           </ion-item>
         </ion-list>
@@ -48,6 +48,7 @@
   </div>
 </template>
 <script setup>
+import { habitsText } from "../../lib/habits.js";
 import { ref } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonToggle, IonButton, IonRange } from "@ionic/vue";
 import { notificationsOutline, moonOutline, flashOutline, shieldOutline } from "ionicons/icons";

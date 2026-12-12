@@ -1208,7 +1208,7 @@ export function snapshot(d) {
   const s = summarize(d), st = d?.status || {}, c = d?.charging || {}, cl = d?.climate || {}, p = d?.position || {};
   const open = [["doors", "doors"], ["windows", "windows"], ["trunk", "boot"], ["bonnet", "bonnet"], ["sunroof", "sunroof"]].filter(([k]) => st[k] === "OPEN").map(([, n]) => n);
   return { ...s, open, lat: p.lat ?? null, lon: p.lon ?? null, address: p.address ?? null, inMotion: p.state === "IN_MOTION" || !!d?.connection?.inMotion,
-    powerKw: c.powerKw ?? null, chargeType: c.type ?? null, readyAt: cl.readyAt ?? null, targetC: cl.targetC ?? null, odo: d?.odometer?.km ?? null, keyExpiresAt: d?.keyExpiresAt ?? null };
+    powerKw: c.powerKw ?? null, chargeType: c.type ?? null, readyAt: cl.readyAt ?? null, targetC: cl.targetC ?? null, outsideC: cl.outsideC ?? null, odo: d?.odometer?.km ?? null, keyExpiresAt: d?.keyExpiresAt ?? null };
 }
 /** Škoda's driving score: 0–100 with what it's made of. */
 export function normDrivingScore(j) {

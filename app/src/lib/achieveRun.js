@@ -3,6 +3,8 @@
 import { reactive } from "vue";
 import { S, settings, safeJson } from "./store.js";
 import { loadAll, flatten, pastTemps, compute } from "./insights.js";
+import { updateHabits } from "./habits.js";
+import { syncNotify } from "./notify.js";
 import { medals, newSince, markSeen, bests, settleLastWeek, summary } from "./achieve.js";
 
 export const A = reactive({ m: null, o: null, celebrate: null, summary: summary(), busy: false });
@@ -16,7 +18,9 @@ export async function runAchievements(force = false, catchUp = false) {
   A.busy = true;
   try {
     const all = await loadAll();
-    const { days } = flatten(all.months);
+    const { days, trips } = flatten(all.months);
+    // when you usually leave, for the heads-up notification
+    if (trips.length && updateHabits(trips)) syncNotify();
     const temps = days.length ? await pastTemps(S.data?.position?.lat, S.data?.position?.lon, days[0].date) : {};
     const o = { ...compute({ months: all.months, history: all.history, temps }), temps, extras: all.extras };
     const score = safeJson(localStorage.getItem("myskoda.score." + settings.vin)).v || null;

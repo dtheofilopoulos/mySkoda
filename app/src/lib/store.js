@@ -14,7 +14,7 @@ export function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return
 export const settings = reactive(Object.assign(
   { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false, notifyEvents: [],
     nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15,
-    nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], networks: [], shares: [], calToken: "", cars: [], syncId: "", syncKey: "", mapsApp: "", appIcon: "bolt", goals: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
+    nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], networks: [], shares: [], calToken: "", cars: [], syncId: "", syncKey: "", mapsApp: "", appIcon: "car", goals: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
   safeJson(localStorage.getItem(KEY))
 ));
 delete settings.token; delete settings.session; delete settings.demo; delete settings.tab;
@@ -423,13 +423,13 @@ export function setTheme(t) { settings.theme = t; save(); applyTheme(); }
 export function openModal(name, arg = null) { S.modalArg = arg; S.modal = name; }
 export const ago = (iso) => (S.tick, rel(iso));
 
-// The app icon picked in Settings ("bolt" or "car"): file names for that set, and the page's icon links switched
+// The app icon picked in Settings ("car", the default, or "bolt"): file names for that set, and the page's icon links switched
 // to match, so Add to Home Screen uses it. (A Home Screen icon that's already there doesn't change on iPhone.)
-export const iconFile = (name) => (settings.appIcon === "car" ? "car-" + name : name);
+export const iconFile = (name) => (settings.appIcon === "bolt" ? "bolt-" + name : name);
 export function applyAppIcon() {
-  caches.open("myskoda-prefs").then((c) => c.put("icon", new Response(settings.appIcon === "car" ? "car" : "bolt"))).catch(() => {});
+  caches.open("myskoda-prefs").then((c) => c.put("icon", new Response(settings.appIcon === "bolt" ? "bolt" : "car"))).catch(() => {});
   document.querySelectorAll('link[rel~="icon"],link[rel="apple-touch-icon"],link[rel="manifest"]').forEach((l) => {
-    const base = l.getAttribute("href").replace(/^car-/, "").replace(/^manifest-car/, "manifest");
-    l.setAttribute("href", settings.appIcon === "car" ? (base.startsWith("manifest") ? "manifest-car.webmanifest" : "car-" + base) : base);
+    const base = l.getAttribute("href").replace(/^bolt-/, "").replace(/^manifest-bolt/, "manifest");
+    l.setAttribute("href", settings.appIcon === "bolt" ? (base.startsWith("manifest") ? "manifest-bolt.webmanifest" : "bolt-" + base) : base);
   });
 }

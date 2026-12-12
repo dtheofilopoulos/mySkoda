@@ -28,7 +28,7 @@
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="appsOutline" /><ion-label class="ion-text-wrap">App icon<span class="sub">For when you add mySkoda to your Home Screen</span></ion-label>
         <div slot="end" class="icons">
-          <button v-for="o in ['bolt', 'car']" :key="o" :class="['ico', { on: (settings.appIcon || 'bolt') === o }]" :aria-label="o === 'bolt' ? 'Charging bolt' : 'Car'" @click="setIcon(o)"><img :src="o === 'car' ? 'car-icon-192.png' : 'icon-192.png'" alt="" /></button>
+          <button v-for="o in ['car', 'bolt']" :key="o" :class="['ico', { on: (settings.appIcon || 'car') === o }]" :aria-label="o === 'bolt' ? 'Charging bolt' : 'Car'" @click="setIcon(o)"><img :src="o === 'bolt' ? 'bolt-icon-192.png' : 'icon-192.png'" alt="" /></button>
         </div></ion-item>
       <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label class="nowrap">Directions in</ion-label>
         <ion-segment slot="end" class="seg2" :value="settings.mapsApp || 'apple'" @ionChange="(e) => { settings.mapsApp = e.detail.value; save(); }">

@@ -21,6 +21,8 @@ export const EVENT_LABELS = [
   { id: "service", group: "Reminders", label: "Service due", sub: "A month before the inspection date" },
   { id: "key", group: "Reminders", label: "API key expiring", sub: "Two weeks and two days before" },
   { id: "docs", group: "Reminders", label: "Documents expiring", sub: "Two weeks before, from Car documents" },
+  { id: "leaveSoon", group: "Your day", label: "Before you usually leave", sub: "20 minutes before, with the battery and the weather. Learned from your trips" },
+  { id: "tripStop", group: "Your day", label: "Charging stop coming up", sub: "On a saved trip: when your planned stop is near, or if you can skip it" },
   { id: "weekly", group: "Reminders", label: "Sunday summary", sub: "The week's kilometres, Sunday evening" },
 ];
 export const N = reactive({ available: false, checked: false, on: false, busy: false, error: "", lastCheck: null, limits: [] });
@@ -55,7 +57,9 @@ export async function checkNotify() {
   } catch { N.available = false; }
   N.checked = true;
 }
-const events = () => (settings.notifyEvents?.length ? settings.notifyEvents : ["charged", "stopped", "unlocked", "open", "moved", "unlockedNight", "service", "key"]);
+const events = () => (settings.notifyEvents?.length ? settings.notifyEvents : ["charged", "stopped", "unlocked", "open", "moved", "unlockedNight", "service", "key", "leaveSoon", "tripStop"]);
+// new kinds that are on for everyone who already has notifications: added once
+if (settings.notifyEvents?.length && !settings.addedDay) { settings.notifyEvents = [...new Set([...settings.notifyEvents, "leaveSoon", "tripStop"])]; settings.addedDay = true; save(); }
 
 /** Everything the bridge works with: your preferences, dates to remind you of, scheduled limits, the parking reminder. */
 function payload(sub) {
@@ -66,7 +70,7 @@ function payload(sub) {
   const park = safeJson(localStorage.getItem("myskoda.parkend." + settings.vin));
   return { subscription: sub.toJSON(), vin: settings.vin, events: events(), name: carName(),
     prefs: { tz, nightFrom: settings.nightFrom || "23:00", nightTo: settings.nightTo || "06:00", plugPct: Number(settings.plugPct) || 40, plugAt: settings.plugAt || "20:00",
-      away: !!settings.away, home: home ? { lat: home.lat, lon: home.lon } : null },
+      away: !!settings.away, home: home ? { lat: home.lat, lon: home.lon } : null, habits: settings.habits || {} },
     facts: { serviceDue: m?.inspectionDays != null ? new Date(Date.now() + m.inspectionDays * 864e5).toISOString().slice(0, 10) : null, docs },
     limits: [...(settings.limitRules || []), ...tripRules()], parking: park?.endsAt && Date.parse(park.endsAt) > Date.now() ? park : null };
 }

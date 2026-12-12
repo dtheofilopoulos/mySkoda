@@ -1,23 +1,42 @@
 // Things the bridge keeps for you on request: the calendar feed, read-only links (family, Home Assistant).
 // Each is opt-in, has its own random address, and is deleted from the bridge when you switch it off.
 import { S, settings, save, bridgeUrl, api, carName } from "./store.js";
-import { savedTrips } from "./plans.js";
+import { savedTrips, planFor } from "./plans.js";
 import { docs, maint, dueOf } from "./garage.js";
 
 const token = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 // ---------------------------------------------------------------- calendar feed
+const DAY = 24 * 60;
 function calEvents() {
-  const out = [], vin = settings.vin;
-  for (const t of savedTrips().upcoming) out.push({ id: `trip-${t.id}`, title: `${carName()}: ${t.name}`, start: t.when, end: new Date(Date.parse(t.when) + 2 * 36e5).toISOString(),
-    note: `${Math.round(t.km * (t.round ? 2 : 1))} km${t.round ? " return" : ""}. Planned in mySkoda.` });
+  const out = [], vin = settings.vin, car = carName();
+  for (const t of savedTrips().upcoming) {
+    const p = planFor(t), leave = Date.parse(t.when), km = Math.round(t.km * (t.round ? 2 : 1));
+    const need = !p ? null : p.tooFar ? "Too far for one charge: plan a stop on the way." : p.enough ? `The battery is enough (${p.soc} % now, about ${p.needPct} % needed).` : `Charge to ${p.target} % before you leave (${p.soc} % now).`;
+    out.push({ id: `trip-${t.id}`, title: `${car}: ${t.name}`, start: t.when, end: new Date(leave + Math.max(60, Math.round((t.mins || km) * (t.round ? 2 : 1))) * 60e3).toISOString(),
+      location: t.name, alarm: 30,
+      note: [`${km} km${t.round ? " there and back" : ""}.`, need, t.stop ? `Charging stop: ${t.stop.name}.` : null, "Planned in mySkoda."].filter(Boolean).join("\n") });
+    // when it needs charging: the evening before (or 3 hours before a trip within the day), a reminder to plug in
+    if (p && !p.enough && !p.tooFar) {
+      const eve = new Date(leave); eve.setDate(eve.getDate() - 1); eve.setHours(20, 0, 0, 0);
+      const at = eve.getTime() > Date.now() ? eve.getTime() : leave - 3 * 36e5;
+      if (at > Date.now() - 36e5) out.push({ id: `plug-${t.id}`, title: `${car}: plug in for ${t.name}`, start: new Date(at).toISOString(), end: new Date(at + 15 * 60e3).toISOString(), alarm: 0,
+        note: t.auto ? `mySkoda sets the charge limit to ${p.target} % for you.` : `Charge to ${p.target} %: set the limit in mySkoda › Charging.` });
+    }
+  }
   const m = S.data?.maintenance;
-  if (m?.inspectionDays != null) out.push({ id: `service-${vin}`, allDay: true, title: `${carName()}: service due`, start: new Date(Date.now() + m.inspectionDays * 864e5).toISOString().slice(0, 10),
-    note: m.inspectionKm != null ? `Or in ${m.inspectionKm} km, whichever comes first.` : "" });
-  for (const d of docs()) if (d.expires) out.push({ id: `doc-${d.id}`, allDay: true, title: `${carName()}: ${d.name} expires`, start: d.expires, note: d.number || "" });
-  for (const r of maint().reminders) { const u = dueOf(r); if (u.date) out.push({ id: `maint-${r.id}`, allDay: true, title: `${carName()}: ${r.what}`, start: u.date.toISOString().slice(0, 10), note: "Maintenance reminder from mySkoda" }); }
+  if (m?.inspectionDays != null) out.push({ id: `service-${vin}`, allDay: true, title: `${car}: service due`, start: new Date(Date.now() + m.inspectionDays * 864e5).toISOString().slice(0, 10), alarm: 14 * DAY,
+    note: [m.inspectionKm != null ? `Or in ${m.inspectionKm} km, whichever comes first.` : null, m.partner?.name ? `Service partner: ${m.partner.name}.` : null].filter(Boolean).join(" ") });
+  if (m?.oilDays != null) out.push({ id: `oil-${vin}`, allDay: true, title: `${car}: oil service due`, start: new Date(Date.now() + m.oilDays * 864e5).toISOString().slice(0, 10), alarm: 14 * DAY,
+    note: m.oilKm != null ? `Or in ${m.oilKm} km.` : "" });
+  for (const d of docs()) if (d.expires) out.push({ id: `doc-${d.id}`, allDay: true, title: `${car}: ${d.name} expires`, start: d.expires, alarm: 30 * DAY, note: d.number || "" });
+  for (const r of maint().reminders) { const u = dueOf(r); if (u.date) out.push({ id: `maint-${r.id}`, allDay: true, title: `${car}: ${r.what}`, start: u.date.toISOString().slice(0, 10), alarm: 7 * DAY, note: "" }); }
   return out;
 }
+/** The feed's https address, for calendars that subscribe by link (Outlook, Google). */
+export const calHttps = () => (settings.calToken ? `${bridgeUrl()}/api/cal/${settings.calToken}.ics` : "");
+export const outlookUrl = (work) => `https://outlook.${work ? "office" : "live"}.com/calendar/0/addfromweb?url=${encodeURIComponent(calHttps())}&name=${encodeURIComponent(`${carName()} · mySkoda`)}`;
+export const googleCalUrl = () => `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(calUrl())}`;
 export const calUrl = () => (settings.calToken ? `${bridgeUrl().replace(/^https:/, "webcal:")}/api/cal/${settings.calToken}.ics` : "");
 async function calUpload() {
   if (!settings.calToken || !bridgeUrl()) return;

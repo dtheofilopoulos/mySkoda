@@ -5,8 +5,8 @@ import { reactive } from "vue";
 import { S, settings, carName, carPlate } from "./store.js";
 import { num } from "./format.js";
 
-export const R = reactive({ html: "", title: "", file: "" });
-export function closeReport() { R.html = ""; }
+export const R = reactive({ html: "", title: "", file: "", pdf: null, pdfErr: false });
+export function closeReport() { R.html = ""; R.pdf = null; }
 
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const asData = (blob) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ok(null); r.readAsDataURL(blob); });
@@ -60,5 +60,12 @@ ${(r.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join("")}
 <div class="wrap"><table><thead><tr>${r.head.map((h, i) => cell(h[0], i, "th")).join("")}</tr></thead><tbody>${r.rows.map((row) => `<tr>${row.map((c, i) => cell(c, i)).join("")}</tr>`).join("")}</tbody>
 ${r.foot ? `<tfoot><tr>${r.foot.map((c, i) => cell(c, i)).join("")}</tr></tfoot>` : ""}</table></div>
 ${r.after || ""}<footer><span>Made with mySkoda · ${esc(made)}</span><span>${esc(r.source || "")}</span></footer></html>`;
-  R.html = html; R.title = r.title; R.file = r.file;
+  R.html = html; R.title = r.title; R.file = r.file.replace(/\.html$/, ".pdf"); R.pdf = null; R.pdfErr = false;
+  // the PDF is made straight away, so Share can hand it over the moment you tap (the phone only allows sharing right after a tap)
+  const meta = { pic, car: `${carName()}${plate ? " · " + plate : ""}`, made,
+    meta: [model, vin ? "VIN " + vin : null, odo != null ? `Odometer ${num(odo)} km` : null].filter(Boolean) };
+  const mine = R.html;
+  import("./pdf.js").then((m) => m.makePdf({ ...r, sig: /class="sig"/.test(r.after || "") }, meta))
+    .then((b) => { if (R.html === mine) R.pdf = b; })
+    .catch(() => { if (R.html === mine) R.pdfErr = true; });
 }

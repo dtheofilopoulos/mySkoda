@@ -1096,7 +1096,8 @@ export default {
           const b = await req.json().catch(() => ({}));
           if (b.remove) { await env.NOTIFY.delete("cal:" + sm2[1]); return json({ ok: true }, 200, cors); }
           const events = (Array.isArray(b.events) ? b.events : []).slice(0, 200).map((e) => ({ id: String(e.id || "").slice(0, 60), title: String(e.title || "").slice(0, 120),
-            start: e.start, end: e.end || null, allDay: !!e.allDay, note: String(e.note || "").slice(0, 300) })).filter((e) => e.id && !isNaN(Date.parse(e.start)));
+            start: e.start, end: e.end || null, allDay: !!e.allDay, note: String(e.note || "").slice(0, 400),
+            location: e.location ? String(e.location).slice(0, 120) : null, alarm: Number.isFinite(Number(e.alarm)) && e.alarm !== null ? Math.max(0, Math.min(43200, Math.round(Number(e.alarm)))) : null })).filter((e) => e.id && !isNaN(Date.parse(e.start)));
           await env.NOTIFY.put("cal:" + sm2[1], JSON.stringify({ name: String(b.name || "Car").slice(0, 40), events }));
           return json({ ok: true, count: events.length }, 200, cors);
         }
@@ -1195,7 +1196,7 @@ export default {
   },
 };
 
-/** Saved trips and service dates as a calendar the iPhone can subscribe to. */
+/** Saved trips, when to plug in, service, documents and upkeep as a calendar to subscribe to (Apple, Outlook, Google). */
 export function icsFeed(c) {
   const esc = (t) => String(t || "").replace(/\\/g, "\\\\").replace(/[,;]/g, (m) => "\\" + m).replace(/\n/g, "\\n");
   const dt = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -1207,6 +1208,9 @@ export function icsFeed(c) {
     else lines.push(`DTSTART:${dt(e.start)}`, `DTEND:${dt(e.end || new Date(Date.parse(e.start) + 36e5).toISOString())}`);
     lines.push(`SUMMARY:${esc(e.title)}`);
     if (e.note) lines.push(`DESCRIPTION:${esc(e.note)}`);
+    if (e.location) lines.push(`LOCATION:${esc(e.location)}`);
+    // a reminder, minutes before (Outlook, Apple and Google calendars all show it)
+    if (e.alarm != null) lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(e.title)}`, `TRIGGER:-PT${e.alarm}M`, "END:VALARM");
     lines.push("END:VEVENT");
   }
   lines.push("END:VCALENDAR");

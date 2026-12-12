@@ -45,7 +45,7 @@
     </ion-list>
     <div class="btnrow">
       <ion-button v-if="ss.length > 8" class="btn soft" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${ss.length}` }}</ion-button>
-      <ion-button class="btn soft" @click="csv"><ion-icon slot="start" :icon="downloadOutline" />Export CSV</ion-button>
+      <ion-button class="btn soft" @click="pdf"><ion-icon slot="start" :icon="documentTextOutline" />History as PDF</ion-button>
     </div>
   </template>
   <div class="h">Battery health</div>
@@ -69,10 +69,11 @@
 import Illus from "../Illus.vue";
 import { computed, ref, onMounted, watch } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { warningOutline, flashOutline, downloadOutline, pulseOutline } from "ionicons/icons";
+import { warningOutline, flashOutline, documentTextOutline, pulseOutline } from "ionicons/icons";
 import { S, api, settings, price, money, batteryKwh, openModal } from "../../lib/store.js";
-import { sessionCost, hasNightTariff, capacityEstimates, batteryHealth, shareFile } from "../../lib/extra.js";
+import { sessionCost, hasNightTariff, capacityEstimates, batteryHealth } from "../../lib/extra.js";
 import { num, minutes } from "../../lib/format.js";
+import { openReport } from "../../lib/report.js";
 
 const months = ref(S.history?.months || 6), showAll = ref(false), loading = ref(false), err = ref("");
 async function load(again = false) {
@@ -105,10 +106,19 @@ const cap = computed(() => batteryKwh());
 const maxM = computed(() => Math.max(1, ...(hist.value.months || []).map((m) => m.kwh)));
 const list = computed(() => (showAll.value ? ss.value : ss.value.slice(0, 8)));
 const fmt = (iso) => `${new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-function csv() {
-  const rows = [["start", "end", "kwh", "minutes", "charging_minutes", "type", "battery_start_pct", "battery_end_pct", "avg_kw", "cost"],
-    ...ss.value.map((x) => [x.start, x.end ?? "", x.kwh, x.minutes, x.activeMinutes ?? "", x.type, x.socStart ?? "", x.socEnd ?? "", kwOf(x)?.toFixed(1) ?? "", costOf(x)?.toFixed(2) ?? ""])];
-  shareFile(`charging-sessions-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r) => r.join(",")).join("\n"), "text/csv");
+function pdf() {
+  const xs = ss.value, kwh = xs.reduce((a, x) => a + (x.kwh || 0), 0), costs = xs.map(costOf).filter((c) => c != null);
+  const d = (iso) => new Date(iso), dates = xs.map((x) => d(x.start)).sort((a, b) => a - b);
+  const f = (x) => x.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const period = dates.length ? `${f(dates[0])} – ${f(dates[dates.length - 1])}` : "";
+  const ac = xs.filter((x) => x.type !== "DC").reduce((a, x) => a + (x.kwh || 0), 0);
+  openReport({ title: "Charging history", period, file: `Charging history ${new Date().toISOString().slice(0, 10)}.html`,
+    stats: [["Sessions", num(xs.length)], ["Energy", `${num(kwh, 1)} kWh`], ["AC", `${num(ac, 1)} kWh`], ["DC", `${num(kwh - ac, 1)} kWh`], ...(costs.length ? [["Cost", money(costs.reduce((a, c) => a + c, 0))]] : [])],
+    head: [["Date"], ["Start"], ["Type"], ["kWh", 1], ["Battery", 1], ["Time", 1], ["Average kW", 1], ["Cost", 1]],
+    rows: xs.map((x) => [d(x.start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), d(x.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), x.type || "AC",
+      num(x.kwh || 0, 1), x.socStart != null && x.socEnd != null ? `${x.socStart} → ${x.socEnd} %` : "–", chargeMin(x) ? minutes(chargeMin(x)) : "–", kwOf(x) ? num(kwOf(x), 1) : "–", costOf(x) != null ? money(costOf(x)) : "–"]),
+    foot: ["Total", "", "", num(kwh, 1), "", "", "", costs.length ? money(costs.reduce((a, c) => a + c, 0)) : ""],
+    source: "Sessions as recorded by Škoda. Costs use your prices per kWh." });
 }
 </script>
 <style scoped>

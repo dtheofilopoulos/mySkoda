@@ -88,8 +88,7 @@
           <p class="muted small" style="margin:0 var(--s1)">Tap Private or Business on a trip to tag it for your logbook. Tags stay on this phone.</p>
           <div class="chips" v-if="bizKm"><span class="chip acc">Business {{ num(bizKm) }} km</span><span class="chip off">Private {{ num(totalListKm - bizKm) }} km</span></div>
           <div class="btnrow">
-            <ion-button class="btn soft" @click="exportCsv"><ion-icon slot="start" :icon="downloadOutline" />Logbook CSV</ion-button>
-            <ion-button class="btn soft" @click="printLog"><ion-icon slot="start" :icon="printOutline" />Print or PDF</ion-button>
+            <ion-button class="btn soft" @click="printLog"><ion-icon slot="start" :icon="documentTextOutline" />Logbook as PDF</ion-button>
           </div>
         </template>
         </template>
@@ -102,11 +101,11 @@ import Illus from "../components/Illus.vue";
 import { computed, ref, onMounted } from "vue";
 import { onIonViewWillEnter } from "@ionic/vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
+import { chevronBack, chevronForward, warningOutline, documentTextOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
 import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
 import { A } from "../lib/achieveRun.js";
 import { tripScore } from "../lib/achieve.js";
-import { markOf, toggleMark, shareFile, sessionCost, mapsUrl } from "../lib/extra.js";
+import { markOf, toggleMark, sessionCost, mapsUrl } from "../lib/extra.js";
 import { openReport } from "../lib/report.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
@@ -139,20 +138,13 @@ const tripRoute = (x) => (x.from && x.to ? `${x.from} → ${x.to}` : x.to ? `To 
 // trip logbook: business / private marks stay on this phone
 const totalListKm = computed(() => (t.value?.tripList || []).reduce((a, x) => a + (x.km || 0), 0));
 const bizKm = computed(() => (t.value?.tripList || []).filter((x) => markOf(x) === "business").reduce((a, x) => a + (x.km || 0), 0));
-const rows = () => (t.value?.tripList || []).map((x) => { const w = parseWhen(x.start, x.date);
-  return [w ? w.d.toISOString().slice(0, 10) : x.date || "", w?.hasTime ? w.d.toTimeString().slice(0, 5) : "", x.from || "", x.to || "", x.km ?? "", x.minutes ?? "", x.electric ?? "", markOf(x), tripCost(x) != null ? tripCost(x).toFixed(2) : ""]; });
-const csvCell = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-function exportCsv() {
-  const head = ["date", "time", "from", "to", "km", "minutes", "kwh_per_100km", "purpose", "cost"];
-  shareFile(`trip-logbook-${rangeTxt.value.replace(/[^\w]+/g, "-")}.csv`, [head, ...rows()].map((r) => r.map(csvCell).join(",")).join("\n"), "text/csv");
-}
 function printLog() {
   const list = t.value?.tripList || [], dash = (v) => (v == null || v === "" ? "–" : v);
   const rowsP = list.map((x) => { const w = parseWhen(x.start, x.date), c = tripCost(x), m = markOf(x);
     return [w ? w.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : dash(x.date), w?.hasTime ? w.d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–",
       dash(x.from), dash(x.to), x.km ? num(x.km) : "–", x.minutes != null ? minutes(x.minutes) : "–", x.electric != null ? num(x.electric, 1) : "–", m === "business" ? "Business" : "Private", c != null ? money(c) : "–"]; });
   const costs = list.map(tripCost).filter((c) => c != null), mins = list.reduce((a, x) => a + (x.minutes || 0), 0);
-  openReport({ title: "Trip logbook", period: rangeTxt.value, file: `Trip logbook ${rangeTxt.value.replace(/[^\w ]+/g, " ").trim()}.html`,
+  openReport({ title: "Trip logbook", period: rangeTxt.value, file: `Trip logbook ${rangeTxt.value.replace(/\s*[–-]\s*/g, " to ").replace(/[^\w ]+/g, "").replace(/\s+/g, " ").trim()}.html`,
     stats: [["Trips", num(list.length)], ["Distance", `${num(Math.round(totalListKm.value))} km`], ["Business", `${num(Math.round(bizKm.value))} km`], ["Private", `${num(Math.round(totalListKm.value - bizKm.value))} km`],
       ...(mins ? [["Driving", minutes(mins)]] : []), ...(costs.length ? [["Energy", money(costs.reduce((a, c) => a + c, 0))]] : [])],
     head: [["Date"], ["Time"], ["From"], ["To"], ["km", 1], ["Time driven", 1], ["kWh/100", 1], ["Purpose"], ["Cost", 1]], rows: rowsP,

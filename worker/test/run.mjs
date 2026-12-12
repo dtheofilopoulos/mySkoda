@@ -605,6 +605,14 @@ await t("a saved trip keeps up with your driving and the weather", async () => {
   assert.deepEqual(acts, [["charge_limit", { limit: 80 }], ["charge_limit", { limit: 90 }]]);
   assert.equal(pushed.length, 2);
 });
+await t("the calendar feed carries places and reminders (Outlook, Apple, Google)", async () => {
+  const { icsFeed } = await import("../src/index.js");
+  const ics = icsFeed({ name: "Rocky · mySkoda", events: [
+    { id: "trip-1", title: "Rocky: Nafplio", start: "2026-12-20T07:00:00Z", end: "2026-12-20T09:30:00Z", location: "Nafplio", alarm: 30, note: "140 km.\nCharge to 80 %." },
+    { id: "doc-1", title: "Rocky: insurance expires", start: "2027-03-01", allDay: true, alarm: 43200 }] });
+  assert.match(ics, /LOCATION:Nafplio/); assert.match(ics, /TRIGGER:-PT30M/); assert.match(ics, /TRIGGER:-PT43200M/);
+  assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, 2); assert.match(ics, /DTSTART;VALUE=DATE:20270301/);
+});
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };
   const run = (prev, now, extra = {}) => detect(prev, now, ["storm", "farHome", "docs"], "Rocky", { at: Date.parse("2026-12-12T10:00:00Z"), prefs: pr, ...extra });

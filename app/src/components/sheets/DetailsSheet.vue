@@ -15,8 +15,8 @@
       <div class="h">Service</div>
       <ion-list class="inset" lines="full">
         <ion-item v-if="m.inspectionDays != null || m.inspectionKm != null"><ion-icon slot="start" :icon="constructOutline" /><ion-label class="ion-text-wrap">Inspection due<span class="sub">{{ [m.inspectionDays != null ? dueDate(m.inspectionDays) : null, m.inspectionKm != null ? "in " + num(m.inspectionKm) + " km" : null].filter(Boolean).join(" · ") }}</span></ion-label></ion-item>
-        <ion-item v-if="m.inspectionDays != null" button :detail="false" @click="toCalendar">
-          <ion-icon slot="start" :icon="calendarOutline" /><ion-label color="primary">Add the service date to your calendar</ion-label>
+        <ion-item v-if="m.inspectionDays != null" button :detail="!settings.calToken" @click="settings.calToken ? toCalendar() : (S.modal = 'share')">
+          <ion-icon slot="start" :icon="calendarOutline" /><ion-label :color="settings.calToken ? undefined : 'primary'" class="ion-text-wrap">{{ settings.calToken ? "In your calendar" : "Put it in your calendar" }}<span class="sub">{{ settings.calToken ? "With a reminder two weeks before. Tap for a one-off copy" : "Outlook, Apple or Google, kept up to date with your trips and documents" }}</span></ion-label>
         </ion-item>
         <ion-item v-if="m.oilDays != null || m.oilKm != null"><ion-icon slot="start" :icon="waterOutline" /><ion-label>Oil service</ion-label>
           <span slot="end" class="val">{{ [m.oilDays != null ? num(m.oilDays) + " days" : null, m.oilKm != null ? num(m.oilKm) + " km" : null].filter(Boolean).join(" / ") }}</span></ion-item>

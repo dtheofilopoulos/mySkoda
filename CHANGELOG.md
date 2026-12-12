@@ -5,6 +5,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
+- **Real PDF files** for every report: Share hands over a .pdf straight away (to Mail, Files, WhatsApp), Print stays next to it. Every page has your car, its details, the key figures, a table with totals, page numbers and when it was made; Greek place names print properly.
+  - **Monthly report** (Reports › Month): distance, consumption, cost per 100 km and how they compare with the month before and last year, charging, savings, CO₂, and where your charging money went.
+  - **Annual report** (Reports › Last 12 months): month by month, with totals, the busiest month, the longest trip and winter against summer.
+  - **Charging history** (Charging › History) and the **trip logbook** (Trips) as PDF instead of CSV files.
+- **Your car in Outlook**: the calendar now adds to Outlook (personal, or work and school with Microsoft 365), Apple Calendar or Google Calendar, or any calendar by link. It has planned trips (with where to, the charge they need and a reminder 30 minutes before), a "plug in" reminder the evening before when a trip needs charging, the service and oil service (reminder two weeks before), documents running out (a month before) and your upkeep reminders (a week before).
 - **Planned trips keep up with you**, without opening the app:
   - The bridge works each trip out again from the car's own range estimate (it follows how you've been driving lately and the cold), and never asks for less than the plan.
   - A trip set to charge automatically gets its limit worked out again when it's set the evening before, and checked once more 4 hours before you leave: if the forecast or your driving now needs more, the limit goes up and you're told why.

@@ -2,11 +2,17 @@
   <div class="sheet">
     <div class="h">Calendar</div>
     <ion-list class="inset" lines="full">
-      <ion-item><ion-icon slot="start" :icon="calendarOutline" /><ion-label class="ion-text-wrap">Calendar on your iPhone<span class="sub">Saved trips, service, document and maintenance dates, kept up to date</span></ion-label>
+      <ion-item><ion-icon slot="start" :icon="calendarOutline" /><ion-label class="ion-text-wrap">Your car in your calendar<span class="sub">Planned trips with the charge they need, when to plug in, the service, documents running out and upkeep, with reminders. Kept up to date</span></ion-label>
         <ion-toggle slot="end" :checked="!!settings.calToken" @ionChange="(e) => toggleCal(e.detail.checked)" aria-label="Calendar feed" /></ion-item>
-      <ion-item v-if="settings.calToken" :href="calUrl()" :detail="false" button><ion-icon slot="start" :icon="addCircleOutline" color="primary" /><ion-label color="primary">Add to Calendar</ion-label></ion-item>
+      <template v-if="settings.calToken">
+        <ion-item :href="outlookUrl(false)" target="_blank" :detail="true" button><ion-icon slot="start" :icon="addCircleOutline" color="primary" /><ion-label color="primary" class="ion-text-wrap">Add to Outlook<span class="sub">Outlook.com, Hotmail or Live account</span></ion-label></ion-item>
+        <ion-item :href="outlookUrl(true)" target="_blank" :detail="true" button><ion-icon slot="start" :icon="addCircleOutline" color="primary" /><ion-label color="primary" class="ion-text-wrap">Add to Outlook for work or school<span class="sub">Microsoft 365</span></ion-label></ion-item>
+        <ion-item :href="calUrl()" :detail="true" button><ion-icon slot="start" :icon="addCircleOutline" color="primary" /><ion-label color="primary">Add to Apple Calendar</ion-label></ion-item>
+        <ion-item :href="googleCalUrl()" target="_blank" :detail="true" button><ion-icon slot="start" :icon="addCircleOutline" color="primary" /><ion-label color="primary">Add to Google Calendar</ion-label></ion-item>
+        <ion-item button :detail="false" @click="copyCal"><ion-icon slot="start" :icon="copyOutline" /><ion-label class="ion-text-wrap">Copy the calendar link<span class="sub">For any other calendar: subscribe from the web</span></ion-label></ion-item>
+      </template>
     </ion-list>
-    <p class="muted small note">Calendar subscribes and refreshes every few hours. The bridge keeps the dates for this; switch it off and they're deleted.</p>
+    <p class="muted small note">Your calendar subscribes and checks for changes every few hours (Outlook can take longer the first time). It appears in the Outlook app on your iPhone too. The bridge keeps the dates for this; switch it off and they're deleted.</p>
 
     <div class="h">Read-only links</div>
     <p class="muted small note" style="margin-top:0">For family, or a smart home: the charge, range, lock state{{ "" }} and, if you want, where the car is. No commands, no key. Each link works until you switch it off.</p>
@@ -40,13 +46,14 @@
 <script setup>
 import { ref, reactive } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonToggle, IonButton, IonInput, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { calendarOutline, addCircleOutline, peopleOutline } from "ionicons/icons";
+import { calendarOutline, addCircleOutline, peopleOutline, copyOutline } from "ionicons/icons";
 import { settings, toast, carName } from "../../lib/store.js";
-import { calUrl, calEnable, calDisable, makeLink, revokeLink, viewUrl, dataUrl } from "../../lib/share.js";
+import { calUrl, calHttps, outlookUrl, googleCalUrl, calEnable, calDisable, makeLink, revokeLink, viewUrl, dataUrl } from "../../lib/share.js";
 
 const busy = ref(false), showHa = ref(null);
 const nl = reactive({ name: "", location: true, days: 0 });
-async function toggleCal(on) { try { on ? await calEnable() : await calDisable(); toast(on ? "Calendar ready: tap Add to Calendar" : "Calendar feed off and deleted", "ok"); } catch (e) { toast(e.message, "bad"); } }
+async function copyCal() { try { await navigator.clipboard.writeText(calHttps()); toast("Calendar link copied", "ok"); } catch { toast(calHttps(), "ok"); } }
+async function toggleCal(on) { try { on ? await calEnable() : await calDisable(); toast(on ? "Calendar ready: add it to Outlook or your calendar" : "Calendar feed off and deleted", "ok"); } catch (e) { toast(e.message, "bad"); } }
 async function create() {
   busy.value = true;
   try { const l = await makeLink({ name: nl.name.trim(), location: nl.location, days: nl.days || null }); nl.name = ""; await send(l); }

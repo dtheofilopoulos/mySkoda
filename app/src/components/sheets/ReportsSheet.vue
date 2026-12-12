@@ -50,6 +50,7 @@
           <p class="muted small" style="margin:0 var(--s1)">{{ spend.placed < spend.total ? `${spend.total - spend.placed} of ${spend.total} sessions have no place: the bridge notes where the car charges only while notifications are on. ` : "" }}Public prices come from Greece's charger registry, as the operators declare them; home and unknown places use your prices from Settings.</p>
         </template>
         <ion-button v-if="off >= 1 && X() && cur?.km > 0" class="btn soft" expand="block" @click="openModal('story', off)"><ion-icon slot="start" :icon="bookOutline" />{{ monthName(off) }} as a story</ion-button>
+        <ion-button class="btn soft" expand="block" @click="monthPdf"><ion-icon slot="start" :icon="documentTextOutline" />Monthly report as PDF</ion-button>
         <ion-button v-if="homeSessions.length" class="btn soft" expand="block" @click="expenseReport"><ion-icon slot="start" :icon="documentTextOutline" />Home charging statement (PDF)</ion-button>
         <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Switch on Extras in Settings for Škoda's full trip and charging history.</p>
       </template>
@@ -89,6 +90,7 @@
           <ion-item v-if="year.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label>{{ year.petrol >= (year.cost || 0) ? "Saved vs " + fuelType() : "Cost more than " + fuelType() }}</ion-label><span slot="end" class="val" :class="year.petrol >= (year.cost || 0) ? 'ok' : 'warn'">{{ year.petrol >= (year.cost || 0) ? money(year.petrol - (year.cost || 0)) : money((year.cost || 0) - year.petrol) }}</span></ion-item>
           <ion-item v-if="year.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(year.co2) }} kg</span></ion-item>
         </ion-list>
+        <ion-button class="btn soft" expand="block" @click="yearPdf"><ion-icon slot="start" :icon="documentTextOutline" />Annual report as PDF</ion-button>
       </template>
     </template>
 
@@ -200,6 +202,42 @@ const cur = computed(() => {
 });
 // home charging statement: the month's AC sessions at your home price (with the night rate where it applies)
 const homeSessions = computed(() => { if (loading.value) return []; const k = keyOf(off.value); return hist.value.filter((x) => (x.type || "AC") !== "DC" && (String(x.start).slice(0, 7) === k || keyOfDate(x.start) === k) && x.kwh > 0).sort((a, b) => String(a.start).localeCompare(String(b.start))); });
+// the month and the year as PDF reports, like the logbook
+const savedTxt = (x) => (x.petrol != null ? (x.petrol >= (x.cost || 0) ? `${money(x.petrol - (x.cost || 0))} saved vs ${fuelType()}` : `${money((x.cost || 0) - x.petrol)} more than ${fuelType()}`) : null);
+const pctTxt = (d, f) => (d == null ? "–" : Math.abs(d) < 0.05 ? "same" : `${d > 0 ? "+" : "−"}${f(Math.abs(d))}`);
+function monthPdf() {
+  const m = cur.value; if (!m) return;
+  const rows = [
+    ["Distance", m.km == null ? "–" : `${num(m.km)} km`, ...cmpFor("Distance")],
+    ["Consumption", m.cons ? `${num(m.cons, 1)} kWh/100 km` : "–", ...cmpFor("kWh/100 km")],
+    ["Energy cost per 100 km", m.per100 != null ? money(m.per100) : "–", ...cmpFor("Cost/100 km")],
+    ["Charged", `${num(m.kwh, 1)} kWh`, "", ""],
+    ["Charging sessions", `${m.sessions}${m.dcShare ? ` · ${num(m.dcShare)} % fast` : ""}`, "", ""],
+    ...(m.minutes ? [["Driving time", minutes(m.minutes), "", ""]] : []),
+    ...(m.petrol != null ? [[`A ${fuelType()} car would have cost`, money(m.petrol), "", ""]] : []),
+    ...(m.co2 ? [["CO₂ saved", `about ${num(m.co2)} kg`, "", ""]] : []),
+    ...(spend.value?.list || []).map((g) => [`Charging: ${g.label}`, `${num(g.kwh)} kWh · ${g.n} session${g.n === 1 ? "" : "s"}`, g.cost != null ? money(g.cost) : "–", ""]),
+  ];
+  openReport({ title: "Monthly report", period: monthName(off.value), file: `Monthly report ${keyOf(off.value)}.html`,
+    stats: [["Distance", m.km == null ? "–" : `${num(m.km)} km`], ["Charged", `${num(m.kwh, 1)} kWh`], ["Energy cost", m.cost == null ? "–" : money(m.cost)],
+      ...(m.cons ? [["Consumption", `${num(m.cons, 1)} kWh/100`]] : []), ...(savedTxt(m) ? [["Saved", m.petrol >= (m.cost || 0) ? money(m.petrol - (m.cost || 0)) : "–"]] : [])],
+    notes: [budget.value && m.cost != null ? `Budget: ${money(m.cost)} of ${money(budget.value)}.` : null, savedTxt(m) ? `${savedTxt(m)}.` : null].filter(Boolean),
+    head: [[""], ["This month", 1], [`vs ${prevName.value}`, 1], [`vs ${lastYearName.value}`, 1]], rows,
+    source: "Trips and charging as recorded by Škoda. Costs use your prices per kWh." });
+}
+function cmpFor(l) { const r = cmp.value.find((x) => x.l === l); return r ? [pctTxt(r.d1, r.f), pctTxt(r.d2, r.f)] : ["–", "–"]; }
+function yearPdf() {
+  const y = year.value, ms = months.value;
+  openReport({ title: "Annual report", period: `${monthName(11)} – ${monthName(0)}`, file: `Annual report ${keyOf(11)} to ${keyOf(0)}.html`,
+    stats: [["Distance", `${num(y.km)} km`], ["Charged", `${num(y.kwh)} kWh`], ["Energy cost", y.cost ? money(y.cost) : "–"], ["Sessions", `${y.sessions}`],
+      ...(y.petrol != null ? [["Saved", y.petrol >= (y.cost || 0) ? money(y.petrol - (y.cost || 0)) : "–"]] : []), ...(y.co2 ? [["CO₂ saved", `${num(y.co2)} kg`]] : [])],
+    notes: [y.busiest ? `Busiest month: ${y.busiest.label}, ${num(y.busiest.km)} km.` : null, y.longest ? `Longest trip: ${num(y.longest.km)} km, ${y.longest.where}.` : null,
+      y.winter && y.summer ? `Winter ${num(y.winter, 1)} vs summer ${num(y.summer, 1)} kWh/100 km.` : null].filter(Boolean),
+    head: [["Month"], ["km", 1], ["kWh charged", 1], ["kWh/100 km", 1], ["Sessions", 1], ["Energy cost", 1], [`${fuelType()[0].toUpperCase() + fuelType().slice(1)} car`, 1]],
+    rows: [...ms].reverse().map((m, i) => [monthName(i), m.km ? num(m.km) : "–", m.kwh ? num(m.kwh, 1) : "–", m.cons ? num(m.cons, 1) : "–", m.sessions || "–", m.cost != null ? money(m.cost) : "–", m.petrol != null ? money(m.petrol) : "–"]),
+    foot: ["Total", num(y.km), num(y.kwh, 1), "", y.sessions, y.cost ? money(y.cost) : "", y.petrol != null ? money(y.petrol) : ""],
+    source: "Trips and charging as recorded by Škoda. Costs use your prices per kWh." });
+}
 function expenseReport() {
   const rows = homeSessions.value.map((x) => { const c = sessionCost(x); return { d: new Date(x.start), kwh: x.kwh, c, unit: c != null ? c / x.kwh : null }; });
   const kwh = rows.reduce((a, r) => a + r.kwh, 0), eur = rows.every((r) => r.c != null) ? rows.reduce((a, r) => a + r.c, 0) : null;

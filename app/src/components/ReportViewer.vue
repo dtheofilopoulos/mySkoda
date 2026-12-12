@@ -4,8 +4,9 @@
       <button class="close" @click="close" aria-label="Close"><ion-icon :icon="closeOutline" /></button>
       <b>{{ R.title }}</b>
       <span class="acts">
-        <button @click="share" aria-label="Share"><ion-icon :icon="shareOutline" /></button>
-        <button @click="print" aria-label="Print or save as PDF"><ion-icon :icon="printOutline" /></button>
+        <button @click="print" aria-label="Print"><ion-icon :icon="printOutline" /></button>
+        <button class="pdf" @click="share" :disabled="!R.pdf && !R.pdfErr" aria-label="Share as PDF">
+          <ion-spinner v-if="!R.pdf && !R.pdfErr" name="crescent" /><template v-else><ion-icon :icon="shareOutline" />PDF</template></button>
       </span>
     </header>
     <iframe ref="frame" :srcdoc="R.html" :title="R.title"></iframe>
@@ -15,14 +16,15 @@
 // Reports (trip logbook, home charging statement) open here, inside the app, with Close, Share and Print or PDF.
 // A separate window has no way back from a Home Screen app.
 import { ref, onMounted, onBeforeUnmount } from "vue";
-import { IonIcon } from "@ionic/vue";
+import { IonIcon, IonSpinner } from "@ionic/vue";
 import { closeOutline, shareOutline, printOutline } from "ionicons/icons";
 import { R, closeReport } from "../lib/report.js";
 import { shareFile } from "../lib/extra.js";
 const frame = ref(null);
 const close = () => closeReport();
 function print() { try { frame.value?.contentWindow?.focus(); frame.value?.contentWindow?.print(); } catch { share(); } }
-const share = () => shareFile(R.file, R.html, "text/html");
+// the PDF when it's ready; if it couldn't be made, the page itself (opens in any browser)
+const share = () => (R.pdf ? shareFile(R.file, R.pdf, "application/pdf") : shareFile(R.file.replace(/\.pdf$/, ".html"), R.html, "text/html"));
 const esc = (e) => { if (e.key === "Escape" && R.html) close(); };
 onMounted(() => document.addEventListener("keydown", esc));
 onBeforeUnmount(() => document.removeEventListener("keydown", esc));
@@ -34,5 +36,9 @@ header { display: grid; grid-template-columns: 44px 1fr auto; align-items: cente
 header b { text-align: center; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 header button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--surface2); color: var(--accent); font-size: 22px; cursor: pointer; }
 .acts { display: flex; gap: var(--s2); }
+header button.pdf { width: auto; padding: 0 var(--s3); gap: 6px; display: inline-flex; align-items: center; background: var(--accent); color: #fff; font: 600 15px/1 inherit; }
+header button.pdf ion-icon { font-size: 19px; }
+header button.pdf ion-spinner { width: 18px; height: 18px; color: #fff; }
+header button:disabled { opacity: .7; }
 iframe { flex: 1; width: 100%; border: 0; background: #fff; padding-bottom: env(safe-area-inset-bottom); }
 </style>

@@ -150,7 +150,7 @@ const decStr = (v) => { const s = String(v ?? "").trim(); if (!s) return ""; con
 
 function reload() { S.data = null; S.trips = null; S.week = null; S.history = null; S.plans = null; makeApi(); start(); }
 function onExtras(on) {
-  if (extrasOn.value && !on) { settings.access = ""; settings.refresh = ""; save(); S.modal = null; reload(); toast("Extras switched off"); return; }
+  if (extrasOn.value && !on) { settings.access = ""; settings.refresh = ""; save(); S.modal = null; reload(); toast("Signed out of your Škoda ID"); return; }
   extrasForm.value = on;
 }
 async function signIn() {
@@ -161,7 +161,7 @@ async function signIn() {
     S.vehicles = r.vehicles || [];
     if (!settings.vin) settings.vin = S.vehicles[0]?.vin || "";
     save(); f.pw = ""; S.modal = null; reload();
-    toast("Extras switched on", "ok");
+    toast("Signed in with your Škoda ID", "ok");
   } catch (e) { if (!e.handled) toast(e.message, "bad"); }
   finally { signing.value = false; }
 }

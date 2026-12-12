@@ -52,7 +52,7 @@
         <ion-button v-if="off >= 1 && X() && cur?.km > 0" class="btn soft" expand="block" @click="openModal('story', off)"><ion-icon slot="start" :icon="bookOutline" />{{ monthName(off) }} as a story</ion-button>
         <ion-button class="btn soft" expand="block" @click="monthPdf"><ion-icon slot="start" :icon="documentTextOutline" />Monthly report as PDF</ion-button>
         <ion-button v-if="homeSessions.length" class="btn soft" expand="block" @click="expenseReport"><ion-icon slot="start" :icon="documentTextOutline" />Home charging statement (PDF)</ion-button>
-        <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Switch on Extras in Settings for Škoda's full trip and charging history.</p>
+        <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Sign in with your Škoda ID in Settings for Škoda's full trip and charging history.</p>
       </template>
     </template>
 
@@ -120,8 +120,8 @@ import { fuelPrice, co2PerLitre, fuelNow, fuelType, countryName, F, loadFuel } f
 import { computed, ref, onMounted, watch } from "vue";
 import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput, IonToggle } from "@ionic/vue";
 import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline, documentTextOutline, bookOutline, homeOutline, helpCircleOutline } from "ionicons/icons";
-import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, carName, carPlate, openModal } from "../../lib/store.js";
-import { sessionCost, shareFile } from "../../lib/extra.js";
+import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, openModal } from "../../lib/store.js";
+import { sessionCost } from "../../lib/extra.js";
 import { spendBy } from "../../lib/spend.js";
 import { num, minutes } from "../../lib/format.js";
 import { loadTripMonths } from "../../lib/insights.js";

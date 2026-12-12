@@ -9,7 +9,7 @@
           <ion-spinner v-if="!R.pdf && !R.pdfErr" name="crescent" /><template v-else><ion-icon :icon="shareOutline" />PDF</template></button>
       </span>
     </header>
-    <iframe ref="frame" :srcdoc="R.html" :title="R.title"></iframe>
+    <iframe ref="frame" :srcdoc="R.html" :title="R.title" sandbox="allow-same-origin allow-modals"></iframe>
   </div>
 </template>
 <script setup>

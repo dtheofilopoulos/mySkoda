@@ -61,7 +61,7 @@ async function addPhoto(e) {
   catch (err) { toast(err.message || "Couldn't keep that photo.", "bad"); }
 }
 async function removePhoto(i) { const k = edit.value.photos.splice(i, 1)[0]; urls.value.splice(i, 1); await dropPhoto(k); }
-function store() { const { added, ...d } = edit.value; if (!d.name.trim()) return toast("Give it a name.", "bad"); saveDoc(d); edit.value = null; syncNotify(); toast("Saved", "ok"); }
+function store() { const { added: _added, ...d } = edit.value; if (!d.name.trim()) return toast("Give it a name.", "bad"); saveDoc(d); edit.value = null; syncNotify(); toast("Saved", "ok"); }
 async function remove() { await deleteDoc(edit.value.id); edit.value = null; syncNotify(); toast("Deleted", "ok"); }
 </script>
 <style scoped>

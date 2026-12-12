@@ -98,7 +98,7 @@
 </template>
 <script setup>
 import Illus from "../components/Illus.vue";
-import { computed, ref, onMounted } from "vue";
+import { computed, ref } from "vue";
 import { onIonViewWillEnter } from "@ionic/vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, documentTextOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
@@ -109,7 +109,7 @@ import { markOf, toggleMark, sessionCost, mapsUrl } from "../lib/extra.js";
 import { openReport } from "../lib/report.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, api, settings, X, weekDistance, carName, carPlate, openModal, money, price } from "../lib/store.js";
+import { S, api, settings, X, weekDistance, openModal, money, price } from "../lib/store.js";
 import { num, minutes, weekKm, parseWhen } from "../lib/format.js";
 const period = ref("week"), offset = ref(0), loading = ref(false), err = ref("");
 async function load() {

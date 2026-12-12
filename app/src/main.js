@@ -12,7 +12,7 @@ import "@ionic/vue/css/display.css";
 import "@ionic/vue/css/palettes/dark.class.css";
 import "@fontsource-variable/geist";
 import "./theme.css";
-import { applyTheme, setRouter, S, X } from "./lib/store.js";
+import { applyTheme, setRouter, S, X, openModal } from "./lib/store.js";
 
 applyTheme();
 // hairline under a page's header while its content is scrolled
@@ -29,6 +29,19 @@ router.isReady().then(async () => {
   app.mount("#app");
   await buildTabs().catch(() => {});
   window.hideSplash?.();
+  openFromLink(router.currentRoute.value.fullPath);
+  router.afterEach((to) => { if (to.query?.open && !S.premount) openFromLink(to.fullPath); });
+});
+// a link or a tapped notification can open a sheet: #/home?open=details
+const SHEET_LINKS = new Set(["details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
+function openFromLink(path) {
+  const q = new URLSearchParams(path.split("?")[1] || ""), name = q.get("open");
+  if (name && SHEET_LINKS.has(name)) { openModal(name); router.replace(path.split("?")[0]); }
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
+  if (e.data?.type !== "open" || typeof e.data.url !== "string") return;
+  const path = e.data.url.replace(/^.*#/, "") || "/home";
+  router.push(path).catch(() => {});
 });
 // Behind the splash, open each tab once so it's built: switching tabs afterwards is instant. While this runs
 // (S.premount) pages don't ask for your location, load maps or fetch trips; that waits until you open them.

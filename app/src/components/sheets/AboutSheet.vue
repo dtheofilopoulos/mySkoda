@@ -13,7 +13,7 @@
       <ion-item v-else><ion-label>Updates</ion-label><span slot="end" class="chip">Up to date</span></ion-item>
       <ion-item v-if="S.data?.vehicle"><ion-label>Car</ion-label><span slot="end" class="val">{{ carName() }}</span></ion-item>
       <ion-item v-if="settings.apiKey"><ion-label>API key</ion-label><span slot="end" class="val">{{ keyHint(settings.apiKey) }}</span></ion-item>
-      <ion-item v-if="settings.refresh"><ion-label>Extras</ion-label><span slot="end" class="val">{{ settings.email || "Škoda ID" }}</span></ion-item>
+      <ion-item v-if="settings.refresh"><ion-label>Škoda ID</ion-label><span slot="end" class="val">{{ settings.email || "Škoda ID" }}</span></ion-item>
     </ion-list>
     <div class="h">How it works</div>
     <div class="chips"><span class="chip">Official MyŠkoda API</span><span class="chip">Your own API key</span>

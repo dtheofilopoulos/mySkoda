@@ -39,6 +39,10 @@ self.addEventListener("message", (e) => {
 });
 
 // Opt-in notifications from the bridge (charged, charging stopped, left unlocked, battery low)
+// where a tap on a notification takes you
+const OPEN = { charge: "/charging", limit: "/charging", plug: "/charging", low: "/charging", climate: "/climate", storm: "/home", leave: "/home",
+  lock: "/home", open: "/home", moved: "/location", far: "/location", parking: "/location", trip: "/trips", weekly: "/trips",
+  docs: "/home?open=docs", service: "/home?open=details", key: "/home?open=settings" };
 self.addEventListener("push", (e) => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
@@ -53,12 +57,14 @@ self.addEventListener("push", (e) => {
   const icon = caches.open("myskoda-prefs").then((c) => c.match("icon")).then((r) => (r ? r.text() : "")).catch(() => "")
     .then((v) => (v === "bolt" ? "bolt-icon-192.png" : "icon-192.png"));
   e.waitUntil(Promise.all([badge, icon.then((ic) => self.registration.showNotification(m.title || "mySkoda", { body: m.body || "", tag: m.tag || "myskoda", renotify: !!m.tag,
-    icon: ic, badge: ic, data: { url: "./#/home" } }))]));
+    icon: ic, badge: ic, data: { url: "./#" + (OPEN[m.tag] || "/home") } }))]));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ws) => {
-    const w = ws.find((c) => c.url.startsWith(self.registration.scope));
-    return w ? w.focus() : self.clients.openWindow(e.notification.data?.url || "./");
+    const w = ws.find((c) => c.url.startsWith(self.registration.scope)), url = e.notification.data?.url || "./";
+    // the app is open: it goes to the right screen itself; otherwise it opens there
+    if (w) { w.postMessage({ type: "open", url }); return w.focus(); }
+    return self.clients.openWindow(url);
   }));
 });

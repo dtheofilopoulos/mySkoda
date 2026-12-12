@@ -16,7 +16,7 @@ import { S, settings } from "../lib/store.js";
 import { num } from "../lib/format.js";
 
 const el = ref(null);
-let map = null, rings = [], ro = null, bounds = null, tiles = null;
+let map = null, rings = [], ro = null, bounds = null;
 const p = computed(() => S.data?.position);
 const soc = computed(() => S.data?.charging?.socPct ?? S.data?.range?.primary?.socPct ?? null);
 const spare = computed(() => Number(settings.reservePct) || 15);
@@ -45,7 +45,7 @@ onMounted(() => {
   L.control.attribution({ prefix: false }).addTo(map);
   // OpenStreetMap's own map: free, no key and no account (CARTO's maps now need a key). In dark mode the
   // same map is shown with its colours turned round, so it matches the app (see the style below).
-  tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
   draw();
   // the page slides in, so the map often starts with no size: draw again once it has one
   ro = new ResizeObserver(fit); ro.observe(el.value);

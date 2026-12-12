@@ -20,6 +20,11 @@ import { S, VERSION } from "../../lib/store.js";
 const router = useRouter();
 function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } else S.modal = to; }
 const groups = [
+  { t: "Just added", items: [
+    { e: documentTextOutline, t: "Reports as PDF", s: "Monthly and annual reports, the trip logbook and charging history, with your car on every page.", go: "reports" },
+    { e: calendarOutline, t: "Your car in Outlook", s: "Trips, when to plug in, service and documents in Outlook, Apple or Google Calendar, with reminders.", go: "share" },
+    { e: trophyOutline, t: "Awards", s: "Perfect weeks, new records, anniversaries and limited editions, bronze to platinum.", go: "medals" },
+    { e: bookmarkOutline, t: "Trip plans that keep up", s: "Planned trips follow your driving and the forecast, and raise the charge limit if they need to.", go: "/trips" } ] },
   { t: "New in 2.1", items: [
     { e: alarmOutline, t: "A heads-up before you usually leave", s: "Learned from your trips: battery, range and the temperature 20 minutes before.", go: "notify" },
     { e: navigateOutline, t: "Leave now", s: "One tap on the dashboard warms or cools the cabin and opens directions for your next trip.", go: "/home" },

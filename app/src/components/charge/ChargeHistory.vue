@@ -69,8 +69,8 @@
 import Illus from "../Illus.vue";
 import { computed, ref, onMounted, watch } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { warningOutline, flashOutline, documentTextOutline, pulseOutline } from "ionicons/icons";
-import { S, api, settings, price, money, batteryKwh, openModal } from "../../lib/store.js";
+import { warningOutline, documentTextOutline, pulseOutline } from "ionicons/icons";
+import { S, api, settings, money, batteryKwh, openModal } from "../../lib/store.js";
 import { sessionCost, hasNightTariff, capacityEstimates, batteryHealth } from "../../lib/extra.js";
 import { num, minutes } from "../../lib/format.js";
 import { openReport } from "../../lib/report.js";

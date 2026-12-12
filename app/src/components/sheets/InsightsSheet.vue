@@ -244,7 +244,7 @@
       </button>
       <p class="muted small cap" style="margin-top:var(--s4)">
         Worked out on your phone from {{ o.extras ? "Škoda's trips and charging history for the last 12 months, the app's own logs" : "the app's own charging, parking and odometer logs" }} and past weather from Open-Meteo.
-        <template v-if="!o.extras"> Switch on Extras in Settings for trips, routes, speeds and temperatures.</template>
+        <template v-if="!o.extras"> Sign in with your Škoda ID in Settings for trips, routes, speeds and temperatures.</template>
         Battery {{ o.cap ? num(o.cap) + " kWh usable" : "size unknown: set it in Settings" }}.
       </p>
     </template>

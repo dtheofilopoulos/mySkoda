@@ -652,6 +652,13 @@ await t("read-only link and calendar feed", async () => {
   r = await call("POST", `/api/cal/${ct}`, { env, body: { name: "Rocky", events: [{ id: "t1", title: "Nafplio", start: "2026-12-13T07:00:00Z" }, { id: "bad", start: "nope" }] } });
   assert.equal(r.data.count, 1);
   const ics = await (await worker.fetch(new Request(`https://b.example/api/cal/${ct}.ics`), env)).text();
+  // only the app's own pages can write; a long line is folded for Outlook and Google
+  const anyone = await worker.fetch(new Request(`https://b.example/api/cal/${ct}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ events: [] }) }), env);
+  assert.equal(anyone.status, 403, "a write from elsewhere is refused");
+  const { icsFeed } = await import("../src/index.js");
+  const long = icsFeed({ name: "R", events: [{ id: "x", title: "Rocky: " + "Ναύπλιο ".repeat(20), start: "2026-12-13T07:00:00Z", note: "a\r\nb" }] });
+  assert.ok(long.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75), "every line 75 bytes or less");
+  assert.match(long, /DESCRIPTION:a\\nb/, "no raw line breaks from a note");
   assert.match(ics, /BEGIN:VCALENDAR[\s\S]*SUMMARY:Nafplio[\s\S]*END:VCALENDAR/);
 });
 console.log(`\n${pass} checks passed`);

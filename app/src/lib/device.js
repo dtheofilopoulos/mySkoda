@@ -1,6 +1,6 @@
 // iPhone extras: the battery % on the app icon, a Face ID lock, and privacy mode.
 import { reactive, watch } from "vue";
-import { S, settings, save, toast } from "./store.js";
+import { settings, save, toast } from "./store.js";
 
 // ---------------------------------------------------------------- badge
 /** The service worker reads this to badge the icon from notifications too. */

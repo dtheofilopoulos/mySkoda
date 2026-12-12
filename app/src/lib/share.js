@@ -29,7 +29,7 @@ function calEvents() {
     note: [m.inspectionKm != null ? `Or in ${m.inspectionKm} km, whichever comes first.` : null, m.partner?.name ? `Service partner: ${m.partner.name}.` : null].filter(Boolean).join(" ") });
   if (m?.oilDays != null) out.push({ id: `oil-${vin}`, allDay: true, title: `${car}: oil service due`, start: new Date(Date.now() + m.oilDays * 864e5).toISOString().slice(0, 10), alarm: 14 * DAY,
     note: m.oilKm != null ? `Or in ${m.oilKm} km.` : "" });
-  for (const d of docs()) if (d.expires) out.push({ id: `doc-${d.id}`, allDay: true, title: `${car}: ${d.name} expires`, start: d.expires, alarm: 30 * DAY, note: d.number || "" });
+  for (const d of docs()) if (d.expires) out.push({ id: `doc-${d.id}`, allDay: true, title: `${car}: ${d.name} expires`, start: d.expires, alarm: 14 * DAY, note: d.number || "" });
   for (const r of maint().reminders) { const u = dueOf(r); if (u.date) out.push({ id: `maint-${r.id}`, allDay: true, title: `${car}: ${r.what}`, start: u.date.toISOString().slice(0, 10), alarm: 7 * DAY, note: "" }); }
   return out;
 }

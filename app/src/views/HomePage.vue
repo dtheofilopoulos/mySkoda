@@ -126,7 +126,7 @@ import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
+import { warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
   alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline, navigateOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
@@ -139,7 +139,7 @@ import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
 import { A } from "../lib/achieveRun.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
-import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL, socLevel, deg, degNum } from "../lib/format.js";
+import { num, nice, hhmmOf, minutes, daysText, MODE_LABEL, socLevel, deg } from "../lib/format.js";
 
 const router = useRouter();
 const d = computed(() => S.data);
@@ -172,7 +172,6 @@ const photo = computed(() => [d.value?.vehicle?.render, savedPhoto()].filter(Boo
 watch(() => d.value?.vehicle?.render, () => { imgStep.value = 0; });
 function photoFailed() { imgStep.value = photo.value === savedPhoto() ? 99 : (d.value?.vehicle?.render ? 1 : 99); }
 function keepPhoto() { const u = d.value?.vehicle?.render; if (u && photo.value === u) navigator.serviceWorker?.controller?.postMessage({ type: "car-photo", url: u, vin: settings.vin }); }
-const whenT = (iso) => (S.tick, when(iso));
 const st = computed(() => d.value?.status || {});
 const ch = computed(() => d.value?.charging || {});
 const cl = computed(() => d.value?.climate || null);

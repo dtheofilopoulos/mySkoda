@@ -747,7 +747,7 @@ class PublicApi {
     try {
       r = await fetch(PUB + path, { method, headers: { "X-API-Key": this.key, Accept: "application/json", "User-Agent": "mySkoda/" + VERSION,
         ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
-    } catch (e) { throw new HttpError(503, "Can't reach Škoda's public API right now."); }
+    } catch { throw new HttpError(503, "Can't reach Škoda's public API right now."); }
     this.quota = parseQuota(r.headers) || this.quota;
     this.keyExpiresAt = r.headers.get("X-API-Key-Expires-At") || this.keyExpiresAt;
     const text = await r.text();
@@ -1080,6 +1080,7 @@ export default {
       if ((sm2 = path.match(/^\/api\/sync\/([A-Za-z0-9_-]{40,64})$/))) {
         if (!pushReady(env)) throw new HttpError(404, "Not found");
         if (req.method === "POST") {
+          if (!cors["Access-Control-Allow-Origin"]) throw new HttpError(403, "Not allowed");
           const b = await req.json().catch(() => ({}));
           if (b.remove) { await env.NOTIFY.delete("sync:" + sm2[1]); return json({ ok: true }, 200, cors); }
           const blob = String(b.blob || "");
@@ -1093,10 +1094,11 @@ export default {
       if ((sm2 = path.match(/^\/api\/cal\/([A-Za-z0-9_-]{20,64})(\.ics)?$/))) {
         if (!pushReady(env)) throw new HttpError(404, "Not found");
         if (req.method === "POST") {
+          if (!cors["Access-Control-Allow-Origin"]) throw new HttpError(403, "Not allowed");
           const b = await req.json().catch(() => ({}));
           if (b.remove) { await env.NOTIFY.delete("cal:" + sm2[1]); return json({ ok: true }, 200, cors); }
           const events = (Array.isArray(b.events) ? b.events : []).slice(0, 200).map((e) => ({ id: String(e.id || "").slice(0, 60), title: String(e.title || "").slice(0, 120),
-            start: e.start, end: e.end || null, allDay: !!e.allDay, note: String(e.note || "").slice(0, 400),
+            start: e.start, end: e.end && !isNaN(Date.parse(e.end)) ? e.end : null, allDay: !!e.allDay, note: String(e.note || "").slice(0, 400),
             location: e.location ? String(e.location).slice(0, 120) : null, alarm: Number.isFinite(Number(e.alarm)) && e.alarm !== null ? Math.max(0, Math.min(43200, Math.round(Number(e.alarm)))) : null })).filter((e) => e.id && !isNaN(Date.parse(e.start)));
           await env.NOTIFY.put("cal:" + sm2[1], JSON.stringify({ name: String(b.name || "Car").slice(0, 40), events }));
           return json({ ok: true, count: events.length }, 200, cors);
@@ -1198,7 +1200,7 @@ export default {
 
 /** Saved trips, when to plug in, service, documents and upkeep as a calendar to subscribe to (Apple, Outlook, Google). */
 export function icsFeed(c) {
-  const esc = (t) => String(t || "").replace(/\\/g, "\\\\").replace(/[,;]/g, (m) => "\\" + m).replace(/\n/g, "\\n");
+  const esc = (t) => String(t || "").replace(/\\/g, "\\\\").replace(/[,;]/g, (m) => "\\" + m).replace(/\r\n?|\n/g, "\\n").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
   const dt = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const d8 = (iso) => String(iso).slice(0, 10).replace(/-/g, "");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//mySkoda//EN", "CALSCALE:GREGORIAN", `X-WR-CALNAME:${esc(c.name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT6H", "X-PUBLISHED-TTL:PT6H"];
@@ -1214,7 +1216,14 @@ export function icsFeed(c) {
     lines.push("END:VEVENT");
   }
   lines.push("END:VCALENDAR");
-  return lines.join("\r\n") + "\r\n";
+  // lines longer than 75 bytes are folded (RFC 5545): Outlook and Google are strict about it
+  const enc = new TextEncoder(), fold = (l) => {
+    if (enc.encode(l).length <= 75) return l;
+    const out = []; let cur = "", n = 0;
+    for (const ch of l) { const b = enc.encode(ch).length; if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ""; n = 0; } cur += ch; n += b; }
+    out.push(cur); return out.join("\r\n ");
+  };
+  return lines.map(fold).join("\r\n") + "\r\n";
 }
 
 /** What the notification check looks at. */

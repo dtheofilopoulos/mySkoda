@@ -103,7 +103,7 @@
 </template>
 <script setup>
 import Illus from "../components/Illus.vue";
-import { computed, ref, onMounted, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { onIonViewDidEnter } from "@ionic/vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";

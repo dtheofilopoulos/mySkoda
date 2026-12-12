@@ -30,6 +30,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Charging stop, yes or no**: 15 minutes before a saved trip, a notification says whether today's battery is enough, so you can skip the stop, or where to stop (the charger you picked in the planner is now saved with the trip). Also under Notifications › Your day.
 
 ### Changed
+- **What's new** lists today's additions first: reports as PDF, your car in Outlook, awards and trip plans that keep up.
 - **Everything sorted into clear groups**:
   - Dashboard: Quick actions, then Your car (charging plan, where it's parked), Plan ahead (next trip, next departure) and Your driving (this week, reports, badges, insights).
   - Settings: battery size and official range moved to Your car; Appearance is now just theme and icon; the app-icon count and the maps app are under Using the app; Face ID and privacy mode under Privacy and security; the Škoda key and the Škoda ID sign-in sit together; prices, night hours, your charging networks and the budget are under Charging and costs.
@@ -65,6 +66,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ### Fixed
+- **Tapping a notification** now opens the right screen (Charging for charging alerts, Location when the car moved, Trips for trip reminders, Car details for the service), also when the app is already open.
+- **The calendar works everywhere**: long lines are folded as Outlook and Google require, a stray line break in a note can no longer break the calendar, and an event with a broken end time no longer stops the whole calendar loading. Document reminders come two weeks before, as the app says.
+- **Words match the settings**: "Switch on Extras" now says to sign in with your Škoda ID, as the setting is called; About shows "Škoda ID".
+- **Safer bridge**: the calendar and sync can only be changed from the app's own pages, and printable reports can't run anything.
+- Tidied unused code across the app.
 - **Reports had no way back**: the trip logbook and the home charging statement opened in a separate window with no Close button (from the Home Screen there was no way out). They now open inside the app, with Close, Share and Print or PDF at the top, and a wide table scrolls sideways on the phone instead of being cut off.
 - **"As a story" for a month you didn't drive** showed "0 km, 0 trips on 0 days"; it's only offered for months with driving now.
 - **The cold was counted twice** in trip plans: in winter this week's average already includes it, and the forecast added it again. Now the forecast only adds what's colder than your recent driving (and takes a little off when it's milder).

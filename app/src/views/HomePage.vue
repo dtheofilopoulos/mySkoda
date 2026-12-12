@@ -103,12 +103,13 @@
           </button>
         </div>
 
-        <div class="widgets">
-          <button v-for="(w, i) in widgets" :key="w.l" class="widget" :class="{ wide: w.wide }" @click="w.go()">
-            <span class="w-ic"><ion-icon :icon="w.icon" /></span>
-            <span class="w-l">{{ w.l }}</span><b class="w-v">{{ w.v }}</b><span class="w-s">{{ w.s || " " }}</span>
-          </button>
-        </div>
+        <!-- the rest as one grouped list: what it is, the number that matters, one line of detail -->
+        <ion-list class="inset more" lines="full">
+          <ion-item v-for="w in widgets" :key="w.l" button :detail="true" @click="w.go()">
+            <ion-icon slot="start" :icon="w.icon" />
+            <ion-label class="ion-text-wrap"><span class="m-l">{{ w.l }}</span><b class="m-v">{{ w.v }}</b><span v-if="w.s" class="m-s">{{ w.s }}</span></ion-label>
+          </ion-item>
+        </ion-list>
       </div>
       <div class="wrap" v-else><div class="skeleton" style="height:340px"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </ion-content>
@@ -389,4 +390,8 @@ const widgets = computed(() => {
 @keyframes pulse { 50% { opacity: .35; } }
 .leave { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; padding: var(--s3) var(--s4); }
 .leave .grow { flex: 1; display: grid; gap: 2px; }
+.more ion-label { display: grid; gap: 1px; margin: 10px 0; }
+.more .m-l { font-size: 13px; color: var(--muted); font-weight: 600; }
+.more .m-v { font-size: 17px; font-weight: 700; }
+.more .m-s { font-size: 13px; color: var(--muted); }
 </style>

@@ -38,17 +38,22 @@
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget">Set charge limit to {{ plan.target }} %</ion-button>
       <template v-if="dest && plan.needStop">
         <div class="field-label">Charging stop on the way</div>
+        <ion-list class="inset" lines="none">
+          <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
+            <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Chargers right by the road, like motorway service areas, so you don't leave your route</span></ion-label>
+            <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
+        </ion-list>
         <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
         <ion-list v-else-if="stops.length" class="inset" lines="full">
           <ion-item v-for="c in stops" :key="c.id" button :detail="false" @click="via = via?.id === c.id ? null : c">
             <ion-icon slot="start" :icon="via?.id === c.id ? checkmarkCircle : flashOutline" :color="via?.id === c.id ? 'success' : 'warning'" />
-            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km{{ c.offM > 400 ? ` · ${num(c.offM / 1000, 1)} km off the road` : "" }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
+            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "right by the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
               <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
                 <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span></span></ion-label>
             <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
           </ion-item>
         </ion-list>
-        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers mapped on the way. Check a charging app before you go." }}</p>
+        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || (settings.pitStops !== false ? "No fast chargers right by the road in reach. Turn off Pit stops only to see ones a short detour away." : "No fast chargers mapped on the way. Check a charging app before you go.") }}</p>
         <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
       </template>
       <ion-button v-if="dest" class="btn soft" expand="block" :href="mapsUrl(dest, via)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? `Directions with the charging stop · ${mapsName()}` : `Directions in ${mapsName()}` }}</ion-button>
@@ -83,7 +88,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle } from "ionicons/icons";
+import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -127,13 +132,13 @@ async function pick(r) {
 const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null }));
 // where to stop for a charge: the road, then fast chargers where the battery gets low
 const stops = ref([]), stopsLoading = ref(false), stopsErr = ref(""), via = ref(null);
-let lastKey = "";
-watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow], async () => {
+let lastKey = "", lineFor = "", line = null;
+watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settings.pitStops], async () => {
   const p = S.data?.position, pl = plan.value;
   if (!dest.value || !p?.lat || !pl?.needStop) { stops.value = []; return; }
-  const key = `${dest.value.lat},${dest.value.lon}|${Math.round(pl.rangeNow / 10)}`; if (key === lastKey) return; lastKey = key;
+  const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${Math.round(pl.rangeNow / 10)}|${settings.pitStops !== false}`; if (key === lastKey) return; lastKey = key;
   stopsLoading.value = true; stopsErr.value = ""; via.value = null;
-  try { const line = await routeLine(p, dest.value); stops.value = await stopsOnRoute(line, pl.rangeNow); via.value = stops.value[stops.value.length - 1] || null; }
+  try { if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; } stops.value = await stopsOnRoute(line, pl.rangeNow, settings.pitStops !== false); via.value = stops.value[stops.value.length - 1] || null; }
   catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
   finally { stopsLoading.value = false; }
 }, { immediate: true });

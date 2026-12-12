@@ -193,31 +193,50 @@ export async function chargersNear(lat, lon, radius = 4000) {
 
 /** The road from the car to a place (OSRM), as points with the km from the start. */
 export async function routeLine(from, to) {
-  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=simplified&geometries=geojson`)).json();
+  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`)).json();
   const r = j.routes?.[0]; if (!r) throw new Error("No road route found.");
   const pts = []; let km = 0, prev = null;
   for (const [lon, lat] of r.geometry?.coordinates || []) { const p = { lat, lon }; if (prev) km += distanceM(prev, p) / 1000; pts.push({ ...p, km }); prev = p; }
   const scale = km ? r.distance / 1000 / km : 1; for (const p of pts) p.km *= scale;
   return { pts, km: r.distance / 1000, minutes: r.duration / 60 };
 }
-/** Fast chargers along the road where the battery gets low: between half and 90 % of the range you have. */
-export async function stopsOnRoute(line, rangeKm) {
+/** How far a charger is from the road (to the nearest stretch of it, not just its corners) and how far along it is. */
+function offRoute(line, c) {
+  const kx = 111320 * Math.cos((c.lat * Math.PI) / 180), ky = 110540;
+  let best = { d: Infinity, km: 0 };
+  for (let i = 1; i < line.pts.length; i++) {
+    const a = line.pts[i - 1], b = line.pts[i];
+    const ax = (a.lon - c.lon) * kx, ay = (a.lat - c.lat) * ky, bx = (b.lon - c.lon) * kx, by = (b.lat - c.lat) * ky;
+    const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    if (d < best.d) best = { d, km: a.km + t * (b.km - a.km) };
+  }
+  return best;
+}
+// "Right on the road": a charger this close to the route is at the roadside or a service area, no detour.
+export const PIT_M = 300;
+/** Fast chargers along the road where the battery gets low. With pitOnly, only the ones right by the road
+ *  (motorway service areas and the like), looked for more often along the way. */
+export async function stopsOnRoute(line, rangeKm, pitOnly = false) {
   const at = (km) => line.pts.reduce((a, p) => (Math.abs(p.km - km) < Math.abs(a.km - km) ? p : a), line.pts[0]);
-  const marks = [0.5, 0.7, 0.9].map((f) => rangeKm * f).filter((k) => k < line.km - 15);
-  if (!marks.length) return [];
-  const found = new Map();
+  const from = rangeKm * (pitOnly ? 0.3 : 0.5), to = Math.min(rangeKm * 0.9, line.km - 15);
+  if (to <= from) return [];
+  const n = pitOnly ? Math.min(10, Math.max(3, Math.ceil((to - from) / 20))) : 3;
+  const marks = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / Math.max(1, n - 1));
+  const found = new Map(), radius = pitOnly ? Math.round(Math.max(3000, ((to - from) / n) * 600)) : 6000;
   for (const k of marks) {
     const p = at(k);
-    const near = inGreece(p) ? await registryNear(p.lat, p.lon, 6000).catch(() => []) : [];
-    for (const c of near.length ? near : await chargersNear(p.lat, p.lon, 6000).catch(() => [])) {
+    const near = inGreece(p) ? await registryNear(p.lat, p.lon, radius).catch(() => []) : [];
+    for (const c of near.length ? near : await chargersNear(p.lat, p.lon, radius).catch(() => [])) {
       if (!c.fast || (c.maxKw && c.maxKw < 50) || found.has(c.id)) continue;
-      // how far along the road it is: the nearest point of the route
-      const near = line.pts.reduce((a, q) => { const d = distanceM(q, c); return d < a.d ? { d, km: q.km } : a; }, { d: Infinity, km: k });
-      if (near.d < 4000 && near.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: near.km, offM: near.d });
+      const o = offRoute(line, c);
+      if (o.d < (pitOnly ? PIT_M : 4000) && o.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: o.km, offM: o.d, pit: o.d < PIT_M });
     }
   }
-  // your networks first, then the most powerful; then in road order
-  return [...found.values()].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm).slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
+  // your networks first, then right by the road, then the most powerful; shown in road order
+  return [...found.values()].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (b.pit ? 1 : 0) - (a.pit ? 1 : 0) || (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm)
+    .slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
 }
 /** Directions in the maps app you chose (Settings), with a charging stop on the way when there is one. */
 export function mapsUrl(to, via = null, mode = "driving") {

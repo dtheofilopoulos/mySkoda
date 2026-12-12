@@ -18,23 +18,23 @@
           <template v-if="planned.upcoming.length">
             <div class="h">Coming up</div>
             <ion-list class="inset" lines="full">
-              <ion-item v-for="p in planned.upcoming" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
+              <SwipeRow v-for="p in planned.upcoming" :key="p.id" :label="`Delete ${p.name}`" @delete="dropTrip(p)"><ion-item button :detail="false" @click="openModal('plan', p.id)" v-longpress="() => tripMenu(p)">
                 <ion-icon slot="start" :icon="calendarOutline" color="primary" />
                 <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ whenText(p.when) }} · {{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}{{ p.auto ? " · charges automatically" : "" }}</span></ion-label>
                 <span slot="end" class="end"><span class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
                   <a v-if="p.lat != null" class="nav" :href="mapsUrl(p)" target="_blank" rel="noopener" @click.stop :aria-label="`Directions to ${p.name}`"><ion-icon :icon="navigateOutline" /></a></span>
-              </ion-item>
+              </ion-item></SwipeRow>
             </ion-list>
           </template>
           <template v-if="planned.favourites.length">
             <div class="h">Favourites</div>
             <ion-list class="inset" lines="full">
-              <ion-item v-for="p in planned.favourites" :key="p.id" button :detail="false" @click="openModal('plan', p.id)">
+              <SwipeRow v-for="p in planned.favourites" :key="p.id" :label="`Delete ${p.name}`" @delete="dropTrip(p)"><ion-item button :detail="false" @click="openModal('plan', p.id)" v-longpress="() => tripMenu(p)">
                 <ion-icon slot="start" :icon="bookmarkOutline" />
                 <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}</span></ion-label>
                 <span slot="end" class="end"><span class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
                   <a v-if="p.lat != null" class="nav" :href="mapsUrl(p)" target="_blank" rel="noopener" @click.stop :aria-label="`Directions to ${p.name}`"><ion-icon :icon="navigateOutline" /></a></span>
-              </ion-item>
+              </ion-item></SwipeRow>
             </ion-list>
           </template>
           <div v-if="!planned.upcoming.length && !planned.favourites.length" class="empty" style="padding-top:var(--s4)"><Illus name="road" /><div>Plan a trip and save it, with a date or as a favourite. It shows here with whether the car is ready.</div></div>
@@ -102,14 +102,17 @@ import { computed, ref } from "vue";
 import { onIonViewWillEnter } from "@ionic/vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, documentTextOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
-import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
+import { savedTrips, planFor, statusOf, whenText, deleteTrip, restoreTrip, saveTrip, speedOf } from "../lib/plans.js";
+import SwipeRow from "../components/SwipeRow.vue";
+import { actionSheetController } from "@ionic/vue";
+import { syncNotify } from "../lib/notify.js";
 import { A } from "../lib/achieveRun.js";
 import { tripScore } from "../lib/achieve.js";
 import { markOf, toggleMark, sessionCost, mapsUrl } from "../lib/extra.js";
 import { openReport } from "../lib/report.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, api, settings, X, weekDistance, openModal, money, price } from "../lib/store.js";
+import { S, api, settings, X, weekDistance, openModal, money, price, toast, undoToast, carName } from "../lib/store.js";
 import { num, minutes, weekKm, parseWhen } from "../lib/format.js";
 const period = ref("week"), offset = ref(0), loading = ref(false), err = ref("");
 async function load() {
@@ -135,6 +138,33 @@ const fmtDay = (iso) => { const d = new Date(iso + "T12:00:00"); return period.v
 const rangeTxt = computed(() => { const ds = t.value?.days || []; if (!ds.length) return ""; const f = (x) => new Date(x).toLocaleDateString(undefined, { day: "numeric", month: "short" }); return `${f(ds[0].date)} – ${f(ds[ds.length - 1].date)}`; });
 const tripWhen = (x) => { const w = parseWhen(x.start, x.date); return w ? w.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (w.hasTime ? " · " + w.d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") : "Trip"; };
 const tripRoute = (x) => (x.from && x.to ? `${x.from} → ${x.to}` : x.to ? `To ${x.to}` : x.from ? `From ${x.from}` : "");
+// saved trips: swipe to delete (with Undo), hold for more
+function dropTrip(p) { const keep = JSON.parse(JSON.stringify(p)); deleteTrip(p.id); syncNotify(); undoToast(`${p.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
+async function shareTrip(p) {
+  const km = Math.round(p.km * (p.round ? 2 : 1)), leave = p.when ? new Date(p.when) : null, mins = p.mins || (speedOf(p) ? p.km / speedOf(p) * 60 : null);
+  const t = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const lines = [`${p.name}${leave ? ` · ${leave.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}` : ""}`,
+    leave ? `Leaving ${t(leave)}${mins ? `, arriving about ${t(new Date(leave.getTime() + mins * 60e3))}` : ""}` : null,
+    `${km} km${p.round ? " there and back" : ""}${p.stop ? `, charging at ${p.stop.name} on the way` : ""}`, `In ${carName()}`].filter(Boolean);
+  const url = p.lat != null ? mapsUrl(p) : undefined;
+  try { if (navigator.share) return await navigator.share({ title: p.name, text: lines.join("\n"), url }); } catch (e) { if (e?.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(lines.join("\n") + (url ? "\n" + url : "")); toast("Trip copied", "ok"); } catch { toast("Couldn't share the trip", "bad"); }
+}
+function duplicate(p) {
+  const next = p.when ? new Date(Date.parse(p.when) + 7 * 864e5).toISOString() : null;
+  const c = saveTrip({ ...JSON.parse(JSON.stringify(p)), id: undefined, when: next, name: p.when ? p.name : `${p.name} (copy)` }); syncNotify();
+  toast(p.when ? `Copied to ${whenText(next)}` : "Copied", "ok"); openModal("plan", c.id);
+}
+async function tripMenu(p) {
+  const a = await actionSheetController.create({ header: p.name, buttons: [
+    { text: "Edit", handler: () => openModal("plan", p.id) },
+    { text: p.when ? "Same trip next week" : "Duplicate", handler: () => duplicate(p) },
+    ...(p.lat != null ? [{ text: "Directions", handler: () => window.open(mapsUrl(p), "_blank") }] : []),
+    { text: "Share", handler: () => { shareTrip(p); } },
+    { text: "Delete", role: "destructive", handler: () => dropTrip(p) },
+    { text: "Cancel", role: "cancel" } ] });
+  await a.present();
+}
 // trip logbook: business / private marks stay on this phone
 const totalListKm = computed(() => (t.value?.tripList || []).reduce((a, x) => a + (x.km || 0), 0));
 const bizKm = computed(() => (t.value?.tripList || []).filter((x) => markOf(x) === "business").reduce((a, x) => a + (x.km || 0), 0));

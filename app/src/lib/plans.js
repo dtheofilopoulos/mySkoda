@@ -28,6 +28,7 @@ export function saveTrip(t) {
   if (i >= 0) saved.list.splice(i, 1, trip); else { saved.list.push(trip); const k = "myskoda.plannedcount." + settings.vin; localStorage.setItem(k, String((Number(localStorage.getItem(k)) || 0) + 1)); }
   store(); return trip;
 }
+export function restoreTrip(t) { load(); if (!saved.list.some((x) => x.id === t.id)) saved.list.push(t); store(); }
 export function deleteTrip(id) { load(); saved.list = saved.list.filter((t) => t.id !== id); store(); }
 
 /** The plan for a saved trip, with today's battery and consumption. */

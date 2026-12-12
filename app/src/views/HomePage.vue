@@ -16,10 +16,10 @@
             <Illus v-else name="car" />
           </div>
           <div class="hero-nums">
-            <button class="pct tap" @click="router.push('/charging')" :aria-label="`Battery ${num(pct)} percent, open Charging`">{{ num(pct) }}<small>%</small></button>
+            <button class="pct tap" @click="router.push('/charging')" v-longpress="battMenu" :aria-label="`Battery ${num(pct)} percent, open Charging`">{{ num(pct) }}<small>%</small></button>
             <button class="rng tap" @click="router.push('/location')" :aria-label="`${num(range)} kilometres of range, see how far you can go`"><b>{{ num(range) }}</b><span>km {{ ev ? "range" : "" }}</span></button>
           </div>
-          <button class="tap batt-tap" @click="router.push('/charging')" :aria-label="`Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ''}, open Charging`">
+          <button class="tap batt-tap" @click="router.push('/charging')" v-longpress="battMenu" :aria-label="`Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ''}, open Charging`">
             <div class="batt">
               <i :style="{ width: Math.max(2, Math.min(100, pct || 0)) + '%' }"></i>
               <em v-if="target && target < 100" :style="{ left: target + '%' }" title="Charge limit"></em>
@@ -125,7 +125,7 @@ import { fuelType } from "../lib/fuel.js";
 import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
+import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, actionSheetController } from "@ionic/vue";
 import { warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
   alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline, navigateOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
@@ -267,6 +267,18 @@ function speak() {
 const storyMonth = (() => { const d = new Date(); d.setMonth(d.getMonth() - 1); return d.toLocaleDateString(undefined, { month: "long" }); })();
 const storyKey = () => `myskoda.storyseen.${settings.vin}.${new Date().getFullYear()}-${new Date().getMonth()}`;
 const storyDue = computed(() => (S.tick, new Date().getDate() <= 7 && !!A.o && !localStorage.getItem(storyKey())));
+// hold the battery: the charging shortcuts
+async function battMenu() {
+  const c = d.value?.charging || {}, on = charging.value;
+  const lim = (l) => ({ text: `Charge limit ${l} %${c.targetPct === l ? " (now)" : ""}`, handler: () => { if (c.targetPct !== l) act("charge_limit", { limit: l }, `Charge limit ${l} %`); } });
+  const a = await actionSheetController.create({ header: `${num(pct.value)} %${c.targetPct ? ` · limit ${c.targetPct} %` : ""}`, buttons: [
+    on ? { text: "Stop charging", role: "destructive", handler: () => act("charge_stop", {}, "Stop charging") }
+      : { text: "Start charging", handler: () => act("charge_start", {}, "Start charging") },
+    lim(80), lim(100),
+    { text: "Open Charging", handler: () => router.push("/charging") },
+    { text: "Cancel", role: "cancel" } ] });
+  await a.present();
+}
 function openStory() { localStorage.setItem(storyKey(), "1"); openModal("story", 1); }
 
 // fact of the day (changes daily), and anniversaries with the car

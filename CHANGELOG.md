@@ -7,6 +7,13 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [2.1.0] – 2026-12-12
 
 ### Added
+- **Swipe a row to delete it**, like in Mail: saved trips, car documents, maintenance reminders and the service log. Every delete has **Undo** for a few seconds (a document's photos go only if you don't undo).
+- **Hold for more**: hold a saved trip for Edit, Same trip next week, Directions, Share or Delete; hold the battery on the dashboard to start or stop charging or set the limit to 80 % or 100 %.
+- **Share a trip**: when you leave, when you'll arrive, the distance and any charging stop, with directions.
+- **Siri and Shortcuts** (Settings › Using the app): links that warm up the car, stop the climate, start or stop charging, or set the limit. Put one in a Shortcut and say "Hey Siri, warm up the car", or run it from the Home Screen or the Action Button. They only work in your own mySkoda.
+- **Paste an address** you just copied straight into the trip planner.
+- **Follows your iPhone**: Larger Text makes the app's content bigger (within limits, so layouts hold), and Reduce Motion turns off page animations.
+- **The keyboard's Return key** goes to the next field and closes the keyboard on the last one.
 - **Swipe between tabs**: swipe left or right anywhere on Car, Climate, Charging, Location or Trips to go to the next one; the page follows your finger and the new tab slides in. Maps, sliders, switches and rows that scroll sideways keep their own swipes, and so do the screen edges. In Reports, swipe for the month before or after.
 - **Real PDF files** for every report: Share hands over a .pdf straight away (to Mail, Files, WhatsApp), Print stays next to it. Every page has your car, its details, the key figures, a table with totals, page numbers and when it was made; Greek place names print properly.
   - **Monthly report** (Reports › Month): distance, consumption, cost per 100 km and how they compare with the month before and last year, charging, savings, CO₂, and where your charging money went.
@@ -67,6 +74,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ### Fixed
+- **Reports looked oversized on the phone**: the preview is now laid out like the printed page and shrunk to fit, so it reads like the PDF; the PDF button's label is normal size again.
 - **Tapping a notification** now opens the right screen (Charging for charging alerts, Location when the car moved, Trips for trip reminders, Car details for the service), also when the app is already open.
 - **The calendar works everywhere**: long lines are folded as Outlook and Google require, a stray line break in a note can no longer break the calendar, and an event with a broken end time no longer stops the whole calendar loading. Document reminders come two weeks before, as the app says.
 - **Words match the settings**: "Switch on Extras" now says to sign in with your Škoda ID, as the setting is called; About shows "Škoda ID".

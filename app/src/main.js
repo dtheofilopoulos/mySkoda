@@ -14,6 +14,8 @@ import "@fontsource-variable/geist";
 import "./theme.css";
 import { applyTheme, setRouter, S, X, openModal } from "./lib/store.js";
 import { enableSwipe } from "./lib/swipe.js";
+import { longpress } from "./lib/longpress.js";
+import { runShortcut } from "./lib/shortcuts.js";
 
 applyTheme();
 // hairline under a page's header while its content is scrolled
@@ -26,7 +28,38 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 setRouter(router);
 enableSwipe();
-const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: true }).use(router);
+// #/do/climate-start?k=… : a Siri or Shortcuts link runs its action, then you're on the dashboard
+router.beforeEach((to) => {
+  // the catch-all route has already turned it into /home: look at where it came from
+  const m = /^\/do\/([a-z0-9-]+)$/.exec((to.redirectedFrom || to).path);
+  if (!m || to.query.k == null) return true;
+  setTimeout(() => runShortcut(m[1], String(to.query.k || "")), 0);
+  return { path: "/home", query: {}, replace: true };
+});
+// Larger Text in the iPhone's settings: the app's content grows with it (within limits, so layouts hold)
+function textSize() {
+  const p = document.createElement("span"); p.style.font = "-apple-system-body"; p.style.position = "absolute"; p.style.visibility = "hidden"; document.body.appendChild(p);
+  const ok = p.style.font !== "", px = parseFloat(getComputedStyle(p).fontSize); p.remove();
+  const k = ok && px > 0 ? Math.min(1.3, Math.max(0.92, px / 17)) : 1;
+  document.documentElement.style.setProperty("--ts", String(Math.round(k * 100) / 100));
+}
+textSize(); document.addEventListener("visibilitychange", () => { if (!document.hidden) textSize(); });
+// the keyboard: Return goes to the next field, and closes the keyboard on the last one
+document.addEventListener("focusin", (e) => {
+  const i = e.target; if (i?.tagName !== "INPUT" || !i.closest("ion-input")) return;
+  const all = [...(i.closest(".sheet, .wrap, ion-content") || document).querySelectorAll("ion-input input")].filter((x) => x.offsetParent);
+  i.setAttribute("enterkeyhint", all.indexOf(i) < all.length - 1 ? "next" : "done");
+});
+document.addEventListener("keydown", (e) => {
+  const i = e.target; if (e.key !== "Enter" || i?.tagName !== "INPUT" || !i.closest("ion-input")) return;
+  const all = [...(i.closest(".sheet, .wrap, ion-content") || document).querySelectorAll("ion-input input")].filter((x) => x.offsetParent);
+  const n = all[all.indexOf(i) + 1];
+  e.preventDefault(); n ? n.focus() : i.blur();
+});
+// the iPhone's Reduce Motion: no page animations
+const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: true, animated: !still }).use(router);
+app.directive("longpress", longpress);
 router.isReady().then(async () => {
   app.mount("#app");
   await buildTabs().catch(() => {});
@@ -35,7 +68,7 @@ router.isReady().then(async () => {
   router.afterEach((to) => { if (to.query?.open && !S.premount) openFromLink(to.fullPath); });
 });
 // a link or a tapped notification can open a sheet: #/home?open=details
-const SHEET_LINKS = new Set(["details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
+const SHEET_LINKS = new Set(["shortcuts", "details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
 function openFromLink(path) {
   const q = new URLSearchParams(path.split("?")[1] || ""), name = q.get("open");
   if (name && SHEET_LINKS.has(name)) { openModal(name); router.replace(path.split("?")[0]); }

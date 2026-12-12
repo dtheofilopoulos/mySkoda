@@ -32,6 +32,7 @@
 
     <div class="h">Using the app</div>
     <ion-list class="inset" lines="full">
+      <ion-item button detail @click="S.modal = 'shortcuts'"><ion-icon slot="start" :icon="micOutline" /><ion-label class="ion-text-wrap">Siri and Shortcuts<span class="sub">"Hey Siri, warm up the car", from the Home Screen or the Action Button</span></ion-label></ion-item>
       <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="notificationsCircleOutline" /><ion-label class="ion-text-wrap">Count on the app icon<span class="sub">How many notifications you haven't seen yet. Opening the app clears it</span></ion-label>
         <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Count on the app icon" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label class="nowrap">Directions in</ion-label>
@@ -119,7 +120,7 @@
 <script setup>
 import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";

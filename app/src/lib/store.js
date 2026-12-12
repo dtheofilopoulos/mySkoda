@@ -50,6 +50,17 @@ export async function toast(message, kind = "") {
   current = t; await t.present();
 }
 
+/** "Deleted" with an Undo button for a few seconds: undo() puts it back; done() runs if you don't (like removing photos for good). */
+export async function undoToast(message, undo, done = null) {
+  current?.dismiss().catch(() => {});
+  const bar = [...document.querySelectorAll("ion-tab-bar")].find((b) => b.getBoundingClientRect().height > 0 && !S.modal);
+  const t = await toastController.create({ message, icon: checkmarkCircle, duration: 5000, position: "bottom", positionAnchor: bar || undefined,
+    cssClass: ["app-toast", "t-ok"], swipeGesture: "vertical", buttons: [{ text: "Undo", role: "undo" }] });
+  current = t; await t.present();
+  const r = await t.onDidDismiss();
+  if (r.role === "undo") undo(); else done?.();
+}
+
 /** The S-PIN, asked for each time and never kept. */
 async function askPin(label) {
   const a = await alertController.create({

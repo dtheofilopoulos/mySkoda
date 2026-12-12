@@ -40,7 +40,7 @@ tr{break-inside:avoid}thead{display:table-header-group}
 footer{margin-top:28px;color:#888;font-size:11px;display:flex;justify-content:space-between;gap:12px}
 @page{margin:14mm}
 @media print{body{margin:0}}
-@media screen and (max-width:600px){body{margin:16px}.top{flex-direction:column;align-items:stretch;padding:14px;gap:8px}.top img{max-width:none;width:72%;align-self:center}.top h1{font-size:18px}.meta span{display:block}.meta span+span::before{content:none}.stats div{min-width:calc(50% - 5px)}.wrap{overflow-x:auto;margin:0 -16px;padding:0 16px}td,th{white-space:nowrap}footer{flex-direction:column}}`;
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@media screen{html{background:#e9edf3}body{width:720px;margin:20px auto;padding:28px;background:#fff;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.08)}}`;
 
 /**
  * Make and show a report.

@@ -321,3 +321,10 @@ ion-content .wrap > .card, ion-content .wrap > ion-list.inset, ion-content .wrap
 .swipe-from-right { animation: swipe-r .24s cubic-bezier(.2, .8, .2, 1); }
 .swipe-from-left { animation: swipe-l .24s cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .swipe-from-right, .swipe-from-left { animation: none; } }
+
+/* Larger Text from the iPhone's settings (set in main.js): the content grows, bars and tabs stay put */
+.wrap, .sheet { zoom: var(--ts, 1); }
+/* Reduce Motion: no movement anywhere */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

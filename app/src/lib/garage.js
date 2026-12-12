@@ -21,7 +21,7 @@ export function saveDoc(d) {
   const i = garage.docs.findIndex((x) => x.id === doc.id); i >= 0 ? garage.docs.splice(i, 1, doc) : garage.docs.push(doc);
   localStorage.setItem(dkey(), JSON.stringify({ list: garage.docs })); return doc;
 }
-export async function deleteDoc(docId) { load(); const d = garage.docs.find((x) => x.id === docId); for (const p of d?.photos || []) await dropPhoto(p); garage.docs = garage.docs.filter((x) => x.id !== docId); localStorage.setItem(dkey(), JSON.stringify({ list: garage.docs })); }
+export async function deleteDoc(docId, keepPhotos = false) { load(); const d = garage.docs.find((x) => x.id === docId); if (!keepPhotos) for (const p of d?.photos || []) await dropPhoto(p); garage.docs = garage.docs.filter((x) => x.id !== docId); localStorage.setItem(dkey(), JSON.stringify({ list: garage.docs })); }
 export const daysTo = (iso) => (iso ? Math.ceil((Date.parse(iso) - Date.now()) / 864e5) : null);
 
 export function maint() { load(); return garage.maint; }
@@ -36,6 +36,7 @@ export function logService(e) {
   for (const r of garage.maint.reminders) if (r.what.toLowerCase() === entry.what.toLowerCase()) { r.lastDate = entry.date; r.lastKm = entry.km; }
   storeMaint(); return entry;
 }
+export function restoreService(e) { load(); garage.maint.log.push(e); garage.maint.log.sort((a, b) => b.date.localeCompare(a.date)); storeMaint(); }
 export function deleteService(eid) { load(); garage.maint.log = garage.maint.log.filter((x) => x.id !== eid); storeMaint(); }
 export function saveReminder(r) {
   load();

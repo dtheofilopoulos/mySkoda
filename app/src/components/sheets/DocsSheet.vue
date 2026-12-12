@@ -3,11 +3,11 @@
     <template v-if="!edit">
       <p class="muted" style="margin:0">Insurance, registration, inspection and anything else for the car, with photos and expiry dates. Kept on this phone; you get a reminder two weeks before something runs out (with Notifications on).</p>
       <ion-list v-if="list.length" class="inset" lines="full">
-        <ion-item v-for="d in list" :key="d.id" button detail @click="open(d)">
+        <SwipeRow v-for="d in list" :key="d.id" :label="`Delete ${d.name}`" @delete="drop(d)"><ion-item button detail @click="open(d)">
           <ion-icon slot="start" :icon="documentTextOutline" />
           <ion-label class="ion-text-wrap">{{ d.name }}<span class="sub">{{ [d.number || null, d.photos.length ? `${d.photos.length} photo${d.photos.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "No photo" }}</span></ion-label>
           <span v-if="d.expires" slot="end" class="chip" :class="tone(d)">{{ expTxt(d) }}</span>
-        </ion-item>
+        </ion-item></SwipeRow>
       </ion-list>
       <ion-button class="btn soft" expand="block" @click="open(null)"><ion-icon slot="start" :icon="addOutline" />Add a document</ion-button>
       <div v-if="!list.length" class="empty" style="padding:var(--s2) 0 0"><Illus name="folder" /><div>Keep insurance, registration and inspection here, with a photo and a reminder before they expire.</div></div>
@@ -42,7 +42,8 @@ import Illus from "../Illus.vue";
 import { ref, computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonInput, IonTextarea } from "@ionic/vue";
 import { documentTextOutline, addOutline, cameraOutline } from "ionicons/icons";
-import { toast } from "../../lib/store.js";
+import { toast, undoToast } from "../../lib/store.js";
+import SwipeRow from "../SwipeRow.vue";
 import { shrinkPhoto } from "../../lib/extra.js";
 import { docs, saveDoc, deleteDoc, putPhoto, photoUrl, dropPhoto, daysTo, garage } from "../../lib/garage.js";
 import { syncNotify } from "../../lib/notify.js";
@@ -62,7 +63,13 @@ async function addPhoto(e) {
 }
 async function removePhoto(i) { const k = edit.value.photos.splice(i, 1)[0]; urls.value.splice(i, 1); await dropPhoto(k); }
 function store() { const { added: _added, ...d } = edit.value; if (!d.name.trim()) return toast("Give it a name.", "bad"); saveDoc(d); edit.value = null; syncNotify(); toast("Saved", "ok"); }
-async function remove() { await deleteDoc(edit.value.id); edit.value = null; syncNotify(); toast("Deleted", "ok"); }
+async function remove() { const d = { ...edit.value }; edit.value = null; drop(d); }
+// deleted with Undo for a few seconds; its photos go only if you don't
+async function drop(d) {
+  const keep = JSON.parse(JSON.stringify(docs().find((x) => x.id === d.id) || d));
+  await deleteDoc(d.id, true); syncNotify();
+  undoToast(`${keep.name} deleted`, () => { saveDoc(keep); syncNotify(); }, () => keep.photos?.forEach((p) => dropPhoto(p)));
+}
 </script>
 <style scoped>
 .dt { background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 34px; padding: 0 8px; font: inherit; }

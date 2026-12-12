@@ -4,6 +4,7 @@
     <ion-list class="inset" lines="full">
       <ion-item>
         <ion-input v-model="q" label="Destination" label-placement="stacked" placeholder="A town or address" :debounce="500" @ionInput="search" autocomplete="off" />
+        <ion-button v-if="!q && canPaste" slot="end" size="small" class="soft" @click="paste" aria-label="Paste an address"><ion-icon slot="start" :icon="clipboardOutline" />Paste</ion-button>
       </ion-item>
       <ion-item v-for="r in results" :key="r.place_id" button :detail="false" @click="pick(r)">
         <ion-icon slot="start" :icon="locationOutline" /><ion-label class="ion-text-wrap">{{ r.name || r.display_name.split(",")[0] }}<span class="sub">{{ r.display_name }}</span></ion-label>
@@ -109,9 +110,9 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
-import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib/store.js";
-import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
+import { clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast } from "../../lib/store.js";
+import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
@@ -133,6 +134,12 @@ if (editing) {
 const fmt = (d) => d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 // places from OpenStreetMap (Nominatim), the road distance from OSRM; both free and keyless
+// an address you just copied (from Messages, Mail, a website): paste it straight in
+const canPaste = !!navigator.clipboard?.readText;
+async function paste() {
+  try { const t = (await navigator.clipboard.readText()).replace(/\s+/g, " ").trim().slice(0, 200); if (!t) return toast("Nothing to paste", "bad"); q.value = t; search(); }
+  catch { toast("Couldn't read what you copied", "bad"); }
+}
 async function search() {
   const t = q.value.trim(); results.value = []; if (t.length < 3) return;
   const p = S.data?.position;
@@ -204,7 +211,7 @@ function saveIt() {
   syncNotify();
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }
-function remove() { deleteTrip(editing.id); syncNotify(); toast("Trip deleted", "ok"); S.modal = null; }
+function remove() { const keep = JSON.parse(JSON.stringify(getTrip(editing.id) || editing)); deleteTrip(editing.id); syncNotify(); S.modal = null; undoToast(`${keep.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target} %`); }
 </script>
 <style scoped>

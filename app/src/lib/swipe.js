@@ -6,7 +6,7 @@ import { S } from "./store.js";
 import { R } from "./report.js";
 
 const SKIP = "ion-segment, ion-range, ion-toggle, input, textarea, select, ion-input, ion-textarea, ion-select, ion-datetime, " +
-  ".leaflet-container, canvas, .no-swipe, ion-modal, .report, ion-picker, ion-action-sheet, ion-alert, ion-popover, ion-refresher";
+  ".leaflet-container, canvas, .no-swipe, ion-item-sliding, ion-modal, .report, ion-picker, ion-action-sheet, ion-alert, ion-popover, ion-refresher";
 const EDGE = 24, LOCK = 10, GO = 70, FAST = 0.45;
 
 const sideways = (el) => { // an element that scrolls sideways by itself

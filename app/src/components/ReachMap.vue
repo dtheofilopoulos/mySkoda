@@ -38,7 +38,7 @@ function draw() {
   ];
   fit();
 }
-const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.theme === "light" ? "rastertiles/voyager" : "dark_all"}/{z}/{x}/{y}{r}.png`;
+const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.theme === "light" ? "light_all" : "dark_all"}/{z}/{x}/{y}{r}.png`;
 const fit = () => { if (map && bounds && el.value?.clientWidth) { map.invalidateSize(); map.fitBounds(bounds, { padding: [8, 8] }); } };
 onMounted(() => {
   if (!p.value?.lat) return;

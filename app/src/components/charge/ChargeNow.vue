@@ -129,6 +129,7 @@ function setLimit(l) { if (l && l !== c.value.targetPct) act("charge_limit", { l
 const sCost = (sess, cap, added) => (cap && added > 0 ? sessionCost({ kwh: (cap.kwh * added) / 100, type: sess.type || c.value.type,
   start: new Date(sess.start).toISOString(), minutes: Math.max(1, Math.round(((sess.end || Date.now()) - sess.start) / 60000)) }) : null);
 /** Everything we can work out about the current or last charge (Škoda only reports the moment). */
+const cap1 = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 const insights = computed(() => {
   const x = c.value, target = x.targetPct, cap = batteryKwh(), p = pr.value, out = [];
   const kmPerPct = soc.value ? (x.rangeKm ?? S.data.range?.totalKm) / soc.value : null;
@@ -140,9 +141,9 @@ const insights = computed(() => {
   const kws = recent ? sess.samples.map((s) => s.kw).filter((k) => k > 0) : [];
   const avg = kws.length ? kws.reduce((a, b) => a + b, 0) / kws.length : null, peak = kws.length ? Math.max(...kws) : null;
   if (recent && added > 0 && !charging.value) out.push({ icon: flashOutline, l: charging.value ? "This session" : "Last session",
-    v: `+${num(added)}%${cap ? ` · ≈${num((cap.kwh * added) / 100, 1)} kWh` : ""}${sCost(sess, cap, added) != null ? ` · ≈${money(sCost(sess, cap, added))}` : ""}` });
+    v: `+${num(added)} %${cap ? ` · ≈${num((cap.kwh * added) / 100, 1)} kWh` : ""}${sCost(sess, cap, added) != null ? ` · ≈${money(sCost(sess, cap, added))}` : ""}` });
   if (recent && !charging.value) out.push({ icon: timeOutline, l: charging.value ? "Tracked since" : "Charged",
-    v: `${when(new Date(sess.start).toISOString())}${!charging.value && sess.end ? ` – ${hhmmOf(new Date(sess.end).toISOString())}` : ""}` });
+    v: `${cap1(when(new Date(sess.start).toISOString()))}${!charging.value && sess.end ? ` – ${hhmmOf(new Date(sess.end).toISOString())}` : ""}` });
   if (avg) out.push({ icon: trendingUpOutline, l: "Average power", v: `${num(avg, 1)} kW${peak > avg + 0.5 ? ` · peak ${num(peak, 1)} kW` : ""}` });
   if (toLimitPct) out.push({ icon: leafOutline, l: `To ${target} %`, v: [`+${num(toLimitPct)} %`, toLimitKwh ? `≈${num(toLimitKwh, 1)} kWh` : null, p && toLimitKwh ? `≈${money(toLimitKwh * p)}` : null].filter(Boolean).join(" · ") });
   if (kmPerPct && target) out.push({ icon: navigateOutline, l: `Range at ${target} %`, v: `≈${num(kmPerPct * target)} km` });
@@ -156,5 +157,5 @@ const insights = computed(() => {
 ion-item.col { --border-width: 0; --inner-border-width: 0; }
 .state ion-icon { font-size: 15px; }
 .ins ion-label { flex: 0 0 auto; margin-inline-end: var(--s3); white-space: nowrap; }
-.ins .val { flex: 1; text-align: right; line-height: 1.35; padding: var(--s2) 0; }
+.ins .val { flex: 0 1 auto; margin-left: auto; max-width: 64%; white-space: normal; text-align: right; line-height: 1.35; padding: var(--s2) 0; }
 </style>

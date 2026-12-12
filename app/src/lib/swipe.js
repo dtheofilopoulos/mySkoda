@@ -1,13 +1,12 @@
 // Swipe left or right anywhere on a tab to go to the next one (Car ⇄ Climate ⇄ Charging ⇄ Location ⇄ Trips).
-// The page follows your finger a little, so it feels like it will move. Things that scroll or drag sideways
-// themselves (maps, segments, sliders, toggles, charts, rows of chips that scroll) keep their own swipes; so do the screen edges,
-// where iPhone has its own gestures, and anything open on top (sheets, reports).
+// Things that move sideways themselves (maps, segments, sliders, switches, rows that scroll sideways, rows you
+// swipe to delete) keep their own swipes; so do the very edges of the screen and anything open on top.
 import { S } from "./store.js";
 import { R } from "./report.js";
 
-const SKIP = "ion-segment, ion-range, ion-toggle, input, textarea, select, ion-input, ion-textarea, ion-select, ion-datetime, " +
-  ".leaflet-container, canvas, .no-swipe, ion-item-sliding, ion-modal, .report, ion-picker, ion-action-sheet, ion-alert, ion-popover, ion-refresher";
-const EDGE = 24, LOCK = 10, GO = 70, FAST = 0.45;
+const SKIP = "ion-segment, ion-range, ion-toggle, input[type=range], textarea, ion-textarea, ion-datetime, " +
+  ".leaflet-container, .no-swipe, ion-item-sliding, ion-modal, .report, ion-picker, ion-action-sheet, ion-alert, ion-popover, ion-refresher";
+const EDGE = 14, LOCK = 8, GO = 70, FAST = 0.45;
 
 const sideways = (el) => { // an element that scrolls sideways by itself
   for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -17,61 +16,112 @@ const sideways = (el) => { // an element that scrolls sideways by itself
   return false;
 };
 const tabs = () => [...document.querySelectorAll("ion-tab-bar ion-tab-button")];
-// what moves: the page's content (its cards), not the header, the background or the tab bar
-const page = () => { const c = document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden) > ion-content"); return c?.querySelector(":scope > .wrap") || null; };
 
 export function enableSwipe() {
+  // Like flipping between pages on iPhone: as you drag, this tab's content moves with your finger and the next
+  // tab's content comes in beside it; let go past a third of the way (or flick) and it settles on the next tab,
+  // otherwise it springs back. The header and the tab bar stay where they are.
   let s = null;
+  const W = () => window.innerWidth;
+  const pageOf = (tab) => document.querySelector(`ion-tabs ion-router-outlet > .ion-page[data-tab="${tab}"]`);
+  const contentOf = (pg) => pg?.querySelector(":scope > ion-content");
+  const move = (el, x, ms = 0) => {
+    if (!el) return;
+    el.style.transition = ms ? `transform ${ms}ms cubic-bezier(.25, .9, .3, 1)` : "none";
+    el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
+  };
+  // show the neighbour tab under the finger without Ionic switching to it yet
+  const reveal = (pg) => {
+    if (!pg) return;
+    pg.style.setProperty("display", "flex", "important"); pg.style.zIndex = "0"; pg.style.pointerEvents = "none";
+    pg.querySelector(":scope > ion-header")?.style.setProperty("visibility", "hidden");
+  };
+  const unreveal = (pg) => {
+    if (!pg) return;
+    for (const k of ["display", "z-index", "pointer-events"]) pg.style.removeProperty(k);
+    pg.querySelector(":scope > ion-header")?.style.removeProperty("visibility");
+  };
+  const clear = (st) => {
+    for (const c of [st.cur, st.prevC, st.nextC]) move(c, 0);
+    unreveal(st.prev); unreveal(st.next);
+    if (st.curPage) st.curPage.style.removeProperty("z-index");
+  };
+
   document.addEventListener("touchstart", (e) => {
+    if (s?.busy) return;
     s = null;
     if (e.touches.length !== 1 || S.modal || R.html || document.getElementById("splash")) return;
-    const t = e.touches[0], w = window.innerWidth;
-    if (t.clientX < EDGE || t.clientX > w - EDGE || !e.target.closest?.("ion-router-outlet") || e.target.closest(SKIP) || sideways(e.target)) return;
-    s = { x: t.clientX, y: t.clientY, at: performance.now(), dir: null, el: page() };
+    const t = e.touches[0];
+    if (t.clientX < EDGE || t.clientX > W() - EDGE || !e.target.closest?.("ion-tabs") || e.target.closest("ion-tab-bar, ion-header") || e.target.closest(SKIP) || sideways(e.target)) return;
+    s = { x: t.clientX, y: t.clientY, at: performance.now(), lastX: t.clientX, lastAt: performance.now(), v: 0, dir: null };
   }, { passive: true });
-  // the content follows your finger one to one (with a little resistance past the first and last tab)
-  const z = (el) => parseFloat(getComputedStyle(el).zoom) || 1;
-  const put = (el, x, ms = 0, ease = "cubic-bezier(.2, .8, .2, 1)") => {
-    el.style.transition = ms ? `transform ${ms}ms ${ease}, opacity ${ms}ms ${ease}` : "none";
-    el.style.transform = x ? `translate3d(${x / z(el)}px, 0, 0)` : "";
-    el.style.opacity = x ? String(Math.max(0.35, 1 - Math.abs(x) / (window.innerWidth * 1.4))) : "";
-  };
+
   document.addEventListener("touchmove", (e) => {
-    if (!s) return;
-    const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
-    if (!s.dir) { if (Math.abs(dx) < LOCK && Math.abs(dy) < LOCK) return; s.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y"; }
-    if (s.dir !== "x" || !s.el) return;
-    const i = tabs().findIndex((b) => b.classList.contains("tab-selected")), n = tabs().length;
-    const edge = (dx > 0 && i <= 0) || (dx < 0 && i >= n - 1);
-    put(s.el, edge ? dx * 0.25 : dx);
+    if (!s || s.busy) return;
+    const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y, now = performance.now();
+    if (!s.dir) {
+      if (Math.abs(dx) < LOCK && Math.abs(dy) < LOCK) return;
+      s.dir = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (s.dir === "x") {
+        const bs = tabs(), i = bs.findIndex((b) => b.classList.contains("tab-selected"));
+        s.tabs = bs.map((b) => b.tab); s.i = i;
+        s.curPage = document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden)");
+        s.cur = contentOf(s.curPage);
+        s.prev = i > 0 ? pageOf(s.tabs[i - 1]) : null; s.next = i < bs.length - 1 ? pageOf(s.tabs[i + 1]) : null;
+        s.prevC = contentOf(s.prev); s.nextC = contentOf(s.next);
+        if (s.curPage) s.curPage.style.zIndex = "1";
+      }
+    }
+    if (s.dir !== "x" || !s.cur) return;
+    s.v = (t.clientX - s.lastX) / Math.max(1, now - s.lastAt); s.lastX = t.clientX; s.lastAt = now;
+    const side = dx < 0 ? "next" : "prev", has = !!s[side + "C"] || (side === "next" ? s.i < s.tabs.length - 1 : s.i > 0);
+    const x = has ? dx : dx * 0.25; // past the first or last tab: it stretches a little
+    move(s.cur, x);
+    if (side === "next" && s.nextC) { reveal(s.next); unreveal(s.prev); move(s.nextC, x + W()); }
+    if (side === "prev" && s.prevC) { reveal(s.prev); unreveal(s.next); move(s.prevC, x - W()); }
   }, { passive: true });
-  document.addEventListener("touchend", (e) => {
-    if (!s) return;
-    const st = s; s = null;
-    if (st.dir !== "x" || !st.el) { if (st.el) put(st.el, 0, 200); return; }
-    const t = e.changedTouches[0], dx = t.clientX - st.x, v = Math.abs(dx) / Math.max(1, performance.now() - st.at);
-    const bs = tabs(), i = bs.findIndex((b) => b.classList.contains("tab-selected")), j = i + (dx < 0 ? 1 : -1);
-    if ((Math.abs(dx) < GO && !(Math.abs(dx) > 40 && v > FAST)) || i < 0 || j < 0 || j >= bs.length) { put(st.el, 0, 260); return; }
-    // carry on the way you swiped: the content leaves, the next tab's content comes in from the other side
-    const w = window.innerWidth, out = dx < 0 ? -w : w, old = st.el;
-    put(old, out, 170, "cubic-bezier(.4, 0, 1, 1)");
+
+  const finish = (e) => {
+    if (!s || s.busy) return;
+    const st = s;
+    if (st.dir !== "x" || !st.cur) { s = null; return; }
+    const t = e.changedTouches?.[0], dx = (t ? t.clientX : st.lastX) - st.x, w = W();
+    const j = st.i + (dx < 0 ? 1 : -1), ok = j >= 0 && j < st.tabs.length;
+    const go = ok && (Math.abs(dx) > w * 0.3 || (Math.abs(st.v) > 0.35 && Math.sign(st.v) === Math.sign(dx) && Math.abs(dx) > 24));
+    st.busy = true;
+    // the time to settle follows how fast you flicked
+    const left = go ? w - Math.abs(dx) : Math.abs(dx), ms = Math.round(Math.max(180, Math.min(380, left / Math.max(0.8, Math.abs(st.v)))));
+    const incoming = dx < 0 ? st.nextC : st.prevC;
+    if (!go) {
+      move(st.cur, 0, ms); move(incoming, dx < 0 ? w : -w, ms);
+      setTimeout(() => { clear(st); s = null; }, ms + 20);
+      return;
+    }
+    move(st.cur, dx < 0 ? -w : w, ms); move(incoming, 0, ms);
     setTimeout(() => {
-      bs[j].click();
-      // wait for the next tab's page to show (a frame or two), then bring its content in
-      let tries = 0;
-      const enter = () => {
-        const el = page();
-        if ((!el || el === old) && tries++ < 30) return requestAnimationFrame(enter);
-        put(old, 0);
-        if (!el || el === old) return;
-        put(el, -out * 0.6); void el.offsetWidth;
-        requestAnimationFrame(() => put(el, 0, 280));
-        setTimeout(() => { el.style.transition = ""; }, 340);
+      const bs = tabs();
+      bs[j]?.click();
+      if (!incoming) {
+        // that tab wasn't built yet: it slides in on its own
+        clear(st); s = null;
+        let n = 0; const late = () => { const c = contentOf(document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden)"));
+          if ((!c || c === st.cur) && n++ < 30) return requestAnimationFrame(late);
+          if (c && c !== st.cur) { move(c, dx < 0 ? w * 0.5 : -w * 0.5); void c.offsetWidth; requestAnimationFrame(() => move(c, 0, 260)); } };
+        requestAnimationFrame(late);
+        return;
+      }
+      // once Ionic shows the new tab (already in place), tidy up
+      let n = 0;
+      const done = () => {
+        const now = document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden)");
+        if (now === st.curPage && n++ < 40) return requestAnimationFrame(done);
+        clear(st); s = null;
       };
-      requestAnimationFrame(enter);
-    }, 150);
-  }, { passive: true });
-  document.addEventListener("touchcancel", () => { if (s?.el) put(s.el, 0, 200); s = null; }, { passive: true });
+      requestAnimationFrame(done);
+    }, ms);
+  };
+  document.addEventListener("touchend", finish, { passive: true });
+  document.addEventListener("touchcancel", finish, { passive: true });
 }
 
 /** A sideways swipe on one element (like the month in Reports): cb(-1) for left, cb(1) for right. */

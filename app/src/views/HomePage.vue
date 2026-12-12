@@ -1,5 +1,5 @@
 <template>
-  <ion-page>
+  <ion-page data-tab="home">
     <AppHeader />
     <ion-content :scroll-events="true">
       <Refresher />

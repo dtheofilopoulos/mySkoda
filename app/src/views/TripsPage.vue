@@ -1,5 +1,5 @@
 <template>
-  <ion-page>
+  <ion-page data-tab="trips">
     <AppHeader />
     <ion-content :scroll-events="true">
       <Refresher @refresh="S.trips = null" />

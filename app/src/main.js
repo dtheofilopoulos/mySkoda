@@ -12,7 +12,7 @@ import "@ionic/vue/css/display.css";
 import "@ionic/vue/css/palettes/dark.class.css";
 import "@fontsource-variable/geist";
 import "./theme.css";
-import { applyTheme, setRouter, S, X, openModal } from "./lib/store.js";
+import { applyTheme, setRouter, S, openModal } from "./lib/store.js";
 import { enableSwipe } from "./lib/swipe.js";
 import { longpress } from "./lib/longpress.js";
 import { runShortcut } from "./lib/shortcuts.js";
@@ -92,8 +92,16 @@ async function buildTabs() {
   S.premount = true;
   try {
     await wait(30);
-    for (const p of ["/climate", "/charging", "/location", ...(X() ? ["/trips"] : [])]) { await router.replace(p); await wait(20); }
-    await router.replace(start); await wait(20);
+    // through the tab buttons, the way you would: Ionic keeps each tab's page once it has been shown
+    // (so switching, and swiping, has the next tab ready)
+    const bs = () => [...document.querySelectorAll("ion-tab-bar ion-tab-button")];
+    const built = () => new Set([...document.querySelectorAll("ion-tabs ion-router-outlet > .ion-page[data-tab]")].map((p) => p.dataset.tab));
+    for (let round = 0; round < 3; round++) {
+      for (const b of bs().slice(1)) if (!built().has(b.tab)) { b.click(); await wait(60); }
+      if (bs().every((b) => built().has(b.tab))) break;
+    }
+    bs()[0]?.click(); await wait(40);
+    if (router.currentRoute.value.fullPath !== start) await router.replace(start);
   } finally { S.premount = false; }
 }
 

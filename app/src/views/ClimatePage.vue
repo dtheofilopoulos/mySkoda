@@ -1,5 +1,5 @@
 <template>
-  <ion-page>
+  <ion-page data-tab="climate">
     <AppHeader />
     <ion-content :scroll-events="true">
       <Refresher />

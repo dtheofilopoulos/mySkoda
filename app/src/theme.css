@@ -317,7 +317,7 @@ ion-content .wrap > .card, ion-content .wrap > ion-list.inset, ion-content .wrap
 
 /* swiping between tabs: the page scrolls up and down by itself and leaves sideways swipes to the app */
 ion-router-outlet ion-content::part(scroll) { touch-action: pan-y; }
-ion-router-outlet ion-content .wrap { will-change: transform; }
+ion-tabs ion-router-outlet > .ion-page > ion-content { will-change: transform; }
 
 /* Larger Text from the iPhone's settings (set in main.js): the content grows, bars and tabs stay put */
 .wrap, .sheet { zoom: var(--ts, 1); }

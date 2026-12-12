@@ -1,5 +1,5 @@
 <template>
-  <ion-page>
+  <ion-page data-tab="charging">
     <AppHeader>
       <ion-toolbar class="sub-tb">
         <ion-segment :value="view" @ionChange="(e) => router.replace('/charging' + (e.detail.value === 'now' ? '' : '/' + e.detail.value))">

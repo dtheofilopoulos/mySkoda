@@ -22,14 +22,6 @@
 
     <LiveCharge v-if="charging" />
 
-    <template v-if="insights.length">
-      <div class="h">Charging insights</div>
-      <ion-list class="inset" lines="full">
-        <ion-item v-for="r in insights" :key="r.l" class="ins"><ion-icon slot="start" :icon="r.icon" /><ion-label>{{ r.l }}</ion-label><span class="val">{{ r.v }}</span></ion-item>
-        <ion-item v-if="!pr" button detail @click="openModal('settings')"><ion-icon slot="start" :icon="pricetagOutline" /><ion-label color="primary">Add your price per kWh</ion-label></ion-item>
-      </ion-list>
-    </template>
-
     <div class="h">Charge limit</div>
     <div class="card">
       <ion-segment :key="'l' + S.rev" :value="String(c.targetPct)" @ionChange="(e) => setLimit(Number(e.detail.value))" :disabled="!!busy('charge_limit')">
@@ -37,6 +29,16 @@
       </ion-segment>
       <p class="muted small" style="margin:var(--s3) 0 0">80 % is best for everyday driving. Go higher before a long trip.</p>
     </div>
+
+    <template v-if="(c.modes || []).length > 1 && op('setChargeMode')">
+      <div class="h">When to charge</div>
+      <ion-list class="inset" lines="full">
+        <ion-item v-for="m in c.modes" :key="m" button :detail="false" @click="c.mode !== m && act('charge_mode', { mode: m }, `Charge: ${MODE_LABEL[m] || nice(m)}`)">
+          <ion-label>{{ MODE_LABEL[m] || nice(m) }}</ion-label>
+          <ion-icon v-if="c.mode === m" slot="end" :icon="checkmark" color="primary" />
+        </ion-item>
+      </ion-list>
+    </template>
 
     <div class="h">Plan ahead</div>
     <ion-list class="inset" lines="full">
@@ -54,17 +56,15 @@
       </ion-item>
     </ion-list>
 
-    <template v-if="(c.modes || []).length > 1 && op('setChargeMode')">
-      <div class="h">When to charge</div>
+    <template v-if="insights.length">
+      <div class="h">Charging insights</div>
       <ion-list class="inset" lines="full">
-        <ion-item v-for="m in c.modes" :key="m" button :detail="false" @click="c.mode !== m && act('charge_mode', { mode: m }, `Charge: ${MODE_LABEL[m] || nice(m)}`)">
-          <ion-label>{{ MODE_LABEL[m] || nice(m) }}</ion-label>
-          <ion-icon v-if="c.mode === m" slot="end" :icon="checkmark" color="primary" />
-        </ion-item>
+        <ion-item v-for="r in insights" :key="r.l" class="ins"><ion-icon slot="start" :icon="r.icon" /><ion-label>{{ r.l }}</ion-label><span class="val">{{ r.v }}</span></ion-item>
+        <ion-item v-if="!pr" button detail @click="openModal('settings')"><ion-icon slot="start" :icon="pricetagOutline" /><ion-label color="primary">Add your price per kWh</ion-label></ion-item>
       </ion-list>
     </template>
 
-    <div class="h">Settings</div>
+    <div class="h">Charging settings in the car</div>
     <ion-list class="inset" lines="full">
       <ion-item v-if="c.batteryCare != null">
         <ion-icon slot="start" :icon="leafOutline" /><ion-label>Battery care<span v-if="c.careTargetPct" class="sub">Holds at {{ c.careTargetPct }} %</span></ion-label>

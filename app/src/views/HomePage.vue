@@ -97,19 +97,23 @@
           </div>
         </div>
 
+        <div v-if="sceneList.length" class="h">Quick actions</div>
         <div v-if="sceneList.length" class="scenes">
           <button v-for="sc in sceneList" :key="sc.id" class="scene" :disabled="!!sceneBusy" @click="go(sc)">
             <span class="sc-ic ic-badge"><ion-icon :icon="sc.icon" /></span><b>{{ sceneBusy === sc.id ? "Sending…" : sc.label }}</b><small>{{ sc.sub }}</small>
           </button>
         </div>
 
-        <!-- the rest as one grouped list: what it is, the number that matters, one line of detail -->
-        <ion-list class="inset more" lines="full">
-          <ion-item v-for="w in widgets" :key="w.l" button :detail="true" @click="w.go()">
-            <ion-icon slot="start" :icon="w.icon" />
-            <ion-label class="ion-text-wrap"><span class="m-l">{{ w.l }}</span><b class="m-v">{{ w.v }}</b><span v-if="w.s" class="m-s">{{ w.s }}</span></ion-label>
-          </ion-item>
-        </ion-list>
+        <!-- the rest as grouped lists: the car now, then your driving. Each row: what it is, the number that matters, one line of detail -->
+        <template v-for="g in groups" :key="g.h">
+          <div class="h">{{ g.h }}</div>
+          <ion-list class="inset more" lines="full">
+            <ion-item v-for="w in g.items" :key="w.l" button :detail="true" @click="w.go()">
+              <ion-icon slot="start" :icon="w.icon" />
+              <ion-label class="ion-text-wrap"><span class="m-l">{{ w.l }}</span><b class="m-v">{{ w.v }}</b><span v-if="w.s" class="m-s">{{ w.s }}</span></ion-label>
+            </ion-item>
+          </ion-list>
+        </template>
       </div>
       <div class="wrap" v-else><div class="skeleton" style="height:340px"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </ion-content>
@@ -317,6 +321,13 @@ const ready = computed(() => {
     checks, wx: forecastAt(hourly.value, at) };
 });
 
+const CAR = new Set(["Charging plan", "Parked", "Driving", "Odometer"]);
+const PLAN = new Set(["Plan a trip", "Next departure", "Next trip"]);
+const groups = computed(() => [
+  { h: "Your car", items: widgets.value.filter((w) => CAR.has(w.l)) },
+  { h: "Plan ahead", items: widgets.value.filter((w) => PLAN.has(w.l)) },
+  { h: "Your driving", items: widgets.value.filter((w) => !CAR.has(w.l) && !PLAN.has(w.l)) },
+].filter((g) => g.items.length));
 const widgets = computed(() => {
   const out = [], c = ch.value, pos = d.value?.position;
   const nextSaved = savedTrips().upcoming.find((t) => Date.parse(t.when) > Date.now()) || savedTrips().favourites[0];

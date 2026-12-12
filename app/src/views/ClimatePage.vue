@@ -38,7 +38,7 @@
             </div>
           </div>
 
-          <div class="h">Options</div>
+          <div class="h">Heating and air</div>
           <ion-list class="inset" lines="full">
             <ion-item v-if="X() || hasWin">
               <ion-icon slot="start" :icon="thermometerOutline" /><ion-label>Window heating</ion-label>
@@ -61,6 +61,11 @@
               <ion-item><ion-icon slot="start" :icon="flameOutline" /><ion-label>Passenger seat heating</ion-label>
                 <Toggle slot="end" :on="!!c.seatRight" group="seat_heating" label="Passenger seat heating" @change="(v) => seat('right', v)" /></ion-item>
             </template>
+          </ion-list>
+
+          <template v-if="c.acAtUnlock != null || c.withoutExternalPower != null">
+          <div class="h">When climate runs</div>
+          <ion-list class="inset" lines="full">
             <ion-item v-if="c.acAtUnlock != null">
               <ion-icon slot="start" :icon="lockOpenOutline" /><ion-label>Start climate when unlocked</ion-label>
               <Toggle v-if="X()" slot="end" :on="!!c.acAtUnlock" group="ac_at_unlock" label="Start climate when unlocked" @change="(v) => act('ac_at_unlock', { enabled: v }, `Climate on unlock ${v ? 'on' : 'off'}`)" />
@@ -72,6 +77,7 @@
               <span v-else slot="end" class="chip" :class="{ off: !c.withoutExternalPower }">{{ c.withoutExternalPower ? "On" : "Off" }}</span>
             </ion-item>
           </ion-list>
+          </template>
 
           <template v-if="X() && (c.camping != null || (has('CAMPING_MODE') && caps().length))">
             <div class="h">Camping mode</div>

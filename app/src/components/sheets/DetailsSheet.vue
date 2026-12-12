@@ -1,6 +1,6 @@
 <template>
   <div class="sheet" v-if="d">
-    <div class="h">Body</div>
+    <div class="h">Right now</div>
     <ion-list class="inset" lines="full">
       <ion-item v-if="st.locked != null"><ion-icon slot="start" :icon="st.locked ? lockClosedOutline : lockOpenOutline" /><ion-label>Lock</ion-label><span slot="end" class="chip" :class="{ warn: !st.locked }">{{ st.locked ? "Locked" : "Unlocked" }}</span></ion-item>
       <ion-item v-for="[k, l, ic] in parts" :key="k"><ion-icon slot="start" :icon="ic" /><ion-label>{{ l }}</ion-label><span slot="end" class="chip" :class="tone(st[k], 'OPEN')">{{ nice(st[k]) }}</span></ion-item>
@@ -31,6 +31,22 @@
       </ion-list>
     </template>
 
+    <div class="h">Paperwork and upkeep</div>
+    <ion-list class="inset" lines="full">
+      <ion-item button detail @click="S.modal = 'docs'"><ion-icon slot="start" :icon="documentTextOutline" /><ion-label class="ion-text-wrap">Car documents<span class="sub">{{ docsSub }}</span></ion-label></ion-item>
+      <ion-item button detail @click="S.modal = 'maint'"><ion-icon slot="start" :icon="buildOutline" /><ion-label class="ion-text-wrap">Maintenance<span class="sub">{{ maintSub }}</span></ion-label></ion-item>
+    </ion-list>
+
+    <div class="h">Vehicle</div>
+    <ion-list class="inset" lines="full">
+      <ion-item v-if="v.title || v.model"><ion-icon slot="start" :icon="carSportOutline" /><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
+      <ion-item v-if="mileage != null"><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Odometer</ion-label><span slot="end" class="val">{{ num(mileage) }} km</span></ion-item>
+      <ion-item><ion-icon slot="start" :icon="barcodeOutline" /><ion-label>VIN</ion-label><span slot="end" class="val small pv">{{ v.vin || settings.vin }}</span></ion-item>
+      <ion-item v-if="v.software && !S.software?.version"><ion-icon slot="start" :icon="hardwareChipOutline" /><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
+      <ion-item v-if="d.range?.secondary"><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Second engine</ion-label><span slot="end" class="val">{{ num(d.range.secondary.km) }} km</span></ion-item>
+      <ion-item v-if="d.range?.adBlueKm != null"><ion-icon slot="start" :icon="waterOutline" /><ion-label>AdBlue range</ion-label><span slot="end" class="val">{{ num(d.range.adBlueKm) }} km</span></ion-item>
+    </ion-list>
+
     <template v-if="S.software?.version">
       <div class="h">Software</div>
       <ion-list class="inset" lines="full">
@@ -58,22 +74,6 @@
       </ion-list>
       <p class="muted small" style="margin:0 var(--s1)">Collect and spend points in the MyŠkoda app.</p>
     </template>
-
-    <div class="h">Paperwork and upkeep</div>
-    <ion-list class="inset" lines="full">
-      <ion-item button detail @click="S.modal = 'docs'"><ion-icon slot="start" :icon="documentTextOutline" /><ion-label class="ion-text-wrap">Car documents<span class="sub">{{ docsSub }}</span></ion-label></ion-item>
-      <ion-item button detail @click="S.modal = 'maint'"><ion-icon slot="start" :icon="buildOutline" /><ion-label class="ion-text-wrap">Maintenance<span class="sub">{{ maintSub }}</span></ion-label></ion-item>
-    </ion-list>
-
-    <div class="h">Vehicle</div>
-    <ion-list class="inset" lines="full">
-      <ion-item v-if="v.title || v.model"><ion-icon slot="start" :icon="carSportOutline" /><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
-      <ion-item v-if="mileage != null"><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Odometer</ion-label><span slot="end" class="val">{{ num(mileage) }} km</span></ion-item>
-      <ion-item><ion-icon slot="start" :icon="barcodeOutline" /><ion-label>VIN</ion-label><span slot="end" class="val small pv">{{ v.vin || settings.vin }}</span></ion-item>
-      <ion-item v-if="v.software && !S.software?.version"><ion-icon slot="start" :icon="hardwareChipOutline" /><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
-      <ion-item v-if="d.range?.secondary"><ion-label>Second engine</ion-label><span slot="end" class="val">{{ num(d.range.secondary.km) }} km</span></ion-item>
-      <ion-item v-if="d.range?.adBlueKm != null"><ion-label>AdBlue range</ion-label><span slot="end" class="val">{{ num(d.range.adBlueKm) }} km</span></ion-item>
-    </ion-list>
 
     <template v-if="fresh?.late?.length">
       <div class="h">Older readings</div>

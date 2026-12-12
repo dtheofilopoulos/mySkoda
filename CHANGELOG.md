@@ -19,6 +19,12 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **A splash screen** while the app opens, with the app icon and "Architected and designed by Dionysios Theofilopoulos". It shows straight away, stays just under a second, and covers the app getting ready.
 
 ### Changed
+- **Everything sorted into clear groups**:
+  - Dashboard: Quick actions, then Your car (charging plan, where it's parked), Plan ahead (next trip, next departure) and Your driving (this week, reports, badges, insights).
+  - Settings: battery size and official range moved to Your car; Appearance is now just theme and icon; the app-icon count and the maps app are under Using the app; Face ID and privacy mode under Privacy and security; the Škoda key and the Škoda ID sign-in sit together; prices, night hours, your charging networks and the budget are under Charging and costs.
+  - Charging › Now: charge limit, when to charge and plan ahead first, then the insights, then the car's own charging settings (renamed from "Settings", which was easy to confuse with the app's).
+  - Climate: Heating and air (window heating, ventilation, auxiliary and seat heating) apart from When climate runs (start when unlocked, run on battery).
+  - Car details: Right now, Service, Paperwork and upkeep, then the vehicle's facts, software, equipment and Škoda Club. Every row has an icon.
 - **Reports look the part**: the trip logbook and the home charging statement share one design, with your car from the dashboard, its name, plate, model, VIN and odometer, the key figures in boxes (trips, km, business and private, driving time, energy cost; sessions, kWh, cost, average price), readable dates, "–" for what Škoda didn't record, and when the report was made. The shared file has the car picture inside it, so it looks the same anywhere.
 - **Your car on Reports, Insights and the monthly story**, as on the dashboard; the shared story picture has it too.
 - **Notifications that read at a glance, on the Apple Watch too**: the key fact comes first, in the title (like "Charged · 100 % · 367 km", "Battery low · 18 % · 60 km", "Unlocked · El Rocky"), with the details underneath. Left unlocked and open at the same time is one alert instead of two.

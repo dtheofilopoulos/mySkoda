@@ -42,7 +42,7 @@ export function flatten(months) {
   const days = new Map(), trips = new Map();
   for (const m of Object.values(months || {})) {
     for (const d of m?.days || []) { const k = day10(d.date); if (k && (d.km || 0) >= (days.get(k)?.km || 0)) days.set(k, { ...d, date: k }); }
-    for (const t of m?.tripList || []) { const k = t.start || `${t.date}|${t.km}|${t.from}`; if (!trips.has(k)) trips.set(k, t); }
+    for (const t of m?.tripList || []) { const k = `${t.date}|${t.start || ""}|${t.km}|${t.from}`; if (!trips.has(k)) trips.set(k, t); }
   }
   return { days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)), trips: [...trips.values()].filter((t) => t.km > 0).sort((a, b) => String(a.start || a.date).localeCompare(String(b.start || b.date))) };
 }

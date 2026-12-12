@@ -174,6 +174,8 @@ export function settleLastWeek(o) {
 // ---------------------------------------------------------------- trip score and a tip
 export function tripScore(t, o) {
   if (!(t.electric > 5) || !(t.km > 0)) return null;
+  // mostly standing still (climate on while parked, a long queue): the figure isn't about the driving
+  if (t.minutes > 0 && t.km / (t.minutes / 60) < 10) return null;
   const temp = o?.temp && o.temps?.[String(t.start || t.date).slice(0, 10)];
   let expect = o?.range?.cons || 16;
   if (o?.temp?.model && temp != null) { const m = o.temp.model; expect = Math.max(10, m[0] + m[1] * temp + m[2] * temp * temp); }

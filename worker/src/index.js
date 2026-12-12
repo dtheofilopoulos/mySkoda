@@ -506,7 +506,9 @@ export function mergeSingleTrips(stats, single) {
   for (const [date, km] of Object.entries(dayKm)) if (!days.some((d) => String(d.date).slice(0, 10) === date)) days.push({ date, km, minutes: null, trips: 0 });
   days.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const sum = days.reduce((a, d) => a + (Number(d.km) || 0), 0);
-  list.sort((a, b) => String(b.start || b.date).localeCompare(String(a.start || a.date)));
+  // Škoda sometimes gives only a time of day ("14:11") as the start, so sort on the day and the time together
+  const when = (x) => { const st = String(x.start || ""); return /^\d{1,2}:\d{2}/.test(st) ? `${x.date}T${st.padStart(5, "0")}` : st || x.date; };
+  list.sort((a, b) => when(b).localeCompare(when(a)));
   return { ...stats, days, totalKm: Math.max(Number(stats.totalKm) || 0, sum) || (stats.totalKm ?? null), tripList: list.slice(0, 50) };
 }
 

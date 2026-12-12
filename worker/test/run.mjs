@@ -172,6 +172,14 @@ await t("your car's case: summary says 0 km, trip odometers say otherwise", asyn
   assert.equal(merged.totalKm, 42); assert.equal(merged.days[0].km, 42); assert.equal(merged.tripList.length, 2);
   assert.equal(mergeSingleTrips(stats, null).totalKm, 0, "without single trips nothing breaks");
 });
+await t("trips newest first, even when Škoda gives only the time of day", async () => {
+  const { normTrips, mergeSingleTrips } = await import("../src/index.js");
+  const m = mergeSingleTrips(normTrips({}), { dailyTrips: [
+    { date: "2026-12-09", trips: [{ startTime: "09:11", mileageInKm: 5 }] },
+    { date: "2026-12-11", trips: [{ startTime: "14:11", mileageInKm: 285 }] },
+    { date: "2026-12-12", trips: [{ startTime: "9:42", mileageInKm: 9 }] }] });
+  assert.deepEqual(m.tripList.map((x) => x.date), ["2026-12-12", "2026-12-11", "2026-12-09"]);
+});
 await t("bad input is rejected before reaching Škoda", async () => {
   for (const [name, body, msg] of [["unlock", {}, /S-PIN/], ["charge_limit", { limit: 85 }, /steps of 10/], ["ac_start", { temperature: 40 }, /16–30/], ["nope", {}, /unknown action/], ["departure_min_soc", { minSoc: 70 }, /steps of 10/]]) {
     const r = await call("POST", `/api/vehicles/${VIN}/actions/${name}`, { ...A(), body });

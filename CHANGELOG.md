@@ -20,6 +20,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **Trips in the wrong order**: when Škoda sends only the time of day for a trip, the list was sorted by time alone (a Friday 14:11 trip above a Saturday 9:42 one). It's newest first again.
+- **An eco score of 0 for standing still**: a trip that's mostly parked with the cabin on (like 9 km over 4 hours) no longer gets a score and a driving tip; the energy went on the climate, not the driving.
 - **Wasted requests without the Škoda ID sign-in**: opening Trips or Reports with only an API key asked the bridge for trips it can't get, every time. Those now load only when the sign-in is on.
 - **Quick actions on the dashboard**: a longer description (like "Charge to 80 %, at home 00:00–07:00") was cut off after one line; it now wraps to two, and all the tiles are the same height.
 - **The live charging dot** on This session sat half outside the card's corner.

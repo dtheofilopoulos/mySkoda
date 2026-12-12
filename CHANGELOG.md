@@ -4,6 +4,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+## [2.1.0] – 2026-12-12
+
 ### Added
 - **Real PDF files** for every report: Share hands over a .pdf straight away (to Mail, Files, WhatsApp), Print stays next to it. Every page has your car, its details, the key figures, a table with totals, page numbers and when it was made; Greek place names print properly.
   - **Monthly report** (Reports › Month): distance, consumption, cost per 100 km and how they compare with the month before and last year, charging, savings, CO₂, and where your charging money went.
@@ -22,6 +24,10 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Weather on the way**, in the trip planner: snow, ice, thunderstorms, heavy rain, strong wind and fog where and when you'd pass them (like "Snow near Lamia, around 9:00"), for leaving now or at the time you set. Cold, rain and a headwind take more energy, so what you'll need and "Needs a stop" allow for it. Saved trips keep the road, and 15 minutes before you leave the notification checks the forecast again and mentions anything to watch for. From Open-Meteo, free.
 - **"Reached a level" notification**: pick a level (like 80 %) and get told when the car passes it while it keeps charging to your limit. Under Notifications › Charging.
 - **A splash screen** while the app opens, with the app icon and "Architected and designed by Dionysios Theofilopoulos". It shows straight away, stays just under a second, and covers the app getting ready.
+- **A heads-up before you usually leave**: the app learns from your trips when you normally set off on each weekday, and 20 minutes before, a notification gives the battery, the range and the temperature (tap it to warm or cool the cabin). It's under Notifications › Your day, and it's on if you already have notifications.
+- **What charging really cost, by network**: Reports shows where each month's charging money went (Home, PPC blue, EKO and so on), with the registry's price for each public charger. The bridge notes where the car charges while notifications are on, so it fills in from now on. The month's energy cost uses these real prices.
+- **Charger memory**: every time the app sees a charger's live status in Greece's registry, it notes whether it was busy or out of order. Your saved chargers are checked each time you open the app. Over a few weeks, chargers show "Often busy around 6 pm", "Often busy around now" or "Out of order when last seen", in Location and the trip planner.
+- **Charging stop, yes or no**: 15 minutes before a saved trip, a notification says whether today's battery is enough, so you can skip the stop, or where to stop (the charger you picked in the planner is now saved with the trip). Also under Notifications › Your day.
 
 ### Changed
 - **Everything sorted into clear groups**:
@@ -39,6 +45,24 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Car details**: Software, Model, Odometer and VIN have icons like the rest of the list.
 - **Requests can't hang**: calls to your bridge give up after a minute (two for commands) with a clear message, and weather, maps, routes and fuel prices after 20 seconds, instead of spinning forever on a bad connection.
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
+- **Opens faster**: the app starts from the copy on your phone instead of waiting for GitHub first (updates still arrive in the background), the dashboard loads with the app instead of after it, and the app starts with half as much of its own code to load. Each sheet loads when you first open it, and ahead of time once the app is idle.
+- **The car is the app icon again**, with the charging bolt as the option in Settings › Appearance.
+- **The number on the app icon** now counts the notifications you haven't seen yet (opening the app clears it), instead of showing the battery %, which looked like a stuck count.
+- **How fresh the numbers are**, at the top of the dashboard: "Live" with a pulsing dot when the car reported in the last 15 minutes, "Checking the car…" while it updates, otherwise when the car last reported.
+- **Leave now** on the dashboard: one tap warms or cools the cabin when it's cold or hot outside, and opens directions for a saved trip in the next 12 hours.
+- **One look across the app**: every list row has its icon in a tinted rounded square, like the dashboard tiles. Blue means something to open or do; green, amber and red only say how something is. Charts, badge metals and the monthly story use one shared palette in both light and dark.
+- **Drawings instead of blank space**: empty lists (charging history, planned trips, chargers, documents, charge-limit rules, maintenance) show a small drawing and what to do next, and the dashboard shows a drawn car when Škoda's picture of your car doesn't load.
+- **Medals are now called badges**, and the Achievements screen is called Badges, everywhere in the app.
+- **Chargers near the car**, simpler: they load by themselves when you open Location (and again once the car has moved), nearest first, in one list with your saved ones. Filters for Fast, Free now and My networks, each with a count. Every charger shows how far it is, whether points are free, its power and price; tap it for directions or the star to save it. "Updated …" at the top refreshes it.
+- **The reach map** uses CARTO's map style: dark in dark mode and light in light mode, sharp on iPhone screens, and still free with no account.
+- **Pit stops only** in the trip planner (on by default): charging stops right by the road, like motorway service areas, so you don't leave your route. Turn it off to also see chargers a short detour away. Every stop now says whether it's right by the road or how far off it is, measured to the road itself.
+- **Tap the battery % or the bar** on the dashboard to open Charging, and the range to see how far you can go.
+- **Battery % colours follow one rule everywhere**: green from 50 %, amber from 20 %, red below. The bar uses the same colour while charging, and so do the trip planner and read-only links.
+- **Charging, less repetition**: the battery card comes first, with Stop charging; the live chart sits under it as "This session", without repeating the finish time. The charge-limit card explains 80 % in a line.
+- **Settings save when you close them**, so a typed price isn't lost. A new API key or VIN still needs Save, because it reloads the app.
+- **Location** shows the street as the title (the car's name is already at the top) and a clear "Walk there" button.
+- **Face ID lock**: tap anywhere on the lock screen to unlock. Settings explains that iPhone shows a passkey sheet first.
+- **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ### Fixed
 - **Reports had no way back**: the trip logbook and the home charging statement opened in a separate window with no Close button (from the Home Screen there was no way out). They now open inside the app, with Close, Share and Print or PDF at the top, and a wide table scrolls sideways on the phone instead of being cut off.
@@ -59,10 +83,6 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **The next-trip card** cut off its status chip (like "Needs a stop") at the edge of the screen.
 - **The reach map** showed "API key required" over the map: CARTO's maps now need a key. It's back on OpenStreetMap's own map (free, no key or account), shown with its colours turned round in dark mode.
 - **The live charging view kept asking Škoda for updates every 10 minutes after you left the Charging tab**, using up your hourly requests. It now only does so while you're looking at it.
-
-## [2.1.0] – 2026-12-12
-
-### Fixed
 - **Photos of your documents could be deleted by an app update**: clearing old app files also cleared the photo store. Updates now clear only the app's own files.
 - **The car's photo on the dashboard** disappeared when Škoda's link to it expired or wasn't sent. The app now keeps a copy of the last photo that loaded and shows that instead.
 - **Car details**: the inspection date no longer gets cut off, the software version shows once (not twice with different numbers), and the developer list of remote commands is gone.
@@ -70,32 +90,6 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Insights**: the driving-score labels no longer break in the middle of a word, and "Best trip pace" only shows when it differs from your real range.
 - **Charging**: "To 80 %" no longer gets cut off.
 - **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
-
-### Added
-- **A heads-up before you usually leave**: the app learns from your trips when you normally set off on each weekday, and 20 minutes before, a notification gives the battery, the range and the temperature (tap it to warm or cool the cabin). It's under Notifications › Your day, and it's on if you already have notifications.
-- **What charging really cost, by network**: Reports shows where each month's charging money went (Home, PPC blue, EKO and so on), with the registry's price for each public charger. The bridge notes where the car charges while notifications are on, so it fills in from now on. The month's energy cost uses these real prices.
-- **Charger memory**: every time the app sees a charger's live status in Greece's registry, it notes whether it was busy or out of order. Your saved chargers are checked each time you open the app. Over a few weeks, chargers show "Often busy around 6 pm", "Often busy around now" or "Out of order when last seen", in Location and the trip planner.
-- **Charging stop, yes or no**: 15 minutes before a saved trip, a notification says whether today's battery is enough, so you can skip the stop, or where to stop (the charger you picked in the planner is now saved with the trip). Also under Notifications › Your day.
-
-### Changed
-- **Opens faster**: the app starts from the copy on your phone instead of waiting for GitHub first (updates still arrive in the background), the dashboard loads with the app instead of after it, and the app starts with half as much of its own code to load. Each sheet loads when you first open it, and ahead of time once the app is idle.
-- **The car is the app icon again**, with the charging bolt as the option in Settings › Appearance.
-- **The number on the app icon** now counts the notifications you haven't seen yet (opening the app clears it), instead of showing the battery %, which looked like a stuck count.
-- **How fresh the numbers are**, at the top of the dashboard: "Live" with a pulsing dot when the car reported in the last 15 minutes, "Checking the car…" while it updates, otherwise when the car last reported.
-- **Leave now** on the dashboard: one tap warms or cools the cabin when it's cold or hot outside, and opens directions for a saved trip in the next 12 hours.
-- **One look across the app**: every list row has its icon in a tinted rounded square, like the dashboard tiles. Blue means something to open or do; green, amber and red only say how something is. Charts, badge metals and the monthly story use one shared palette in both light and dark.
-- **Drawings instead of blank space**: empty lists (charging history, planned trips, chargers, documents, charge-limit rules, maintenance) show a small drawing and what to do next, and the dashboard shows a drawn car when Škoda's picture of your car doesn't load.
-- **Medals are now called badges**, and the Achievements screen is called Badges, everywhere in the app.
-- **Chargers near the car**, simpler: they load by themselves when you open Location (and again once the car has moved), nearest first, in one list with your saved ones. Filters for Fast, Free now and My networks, each with a count. Every charger shows how far it is, whether points are free, its power and price; tap it for directions or the star to save it. "Updated …" at the top refreshes it.
-- **The reach map** uses CARTO's map style: dark in dark mode and light in light mode, sharp on iPhone screens, and still free with no account.
-- **Pit stops only** in the trip planner (on by default): charging stops right by the road, like motorway service areas, so you don't leave your route. Turn it off to also see chargers a short detour away. Every stop now says whether it's right by the road or how far off it is, measured to the road itself.
-- **Tap the battery % or the bar** on the dashboard to open Charging, and the range to see how far you can go.
-- **Battery % colours follow one rule everywhere**: green from 50 %, amber from 20 %, red below. The bar uses the same colour while charging, and so do the trip planner and read-only links.
-- **Charging, less repetition**: the battery card comes first, with Stop charging; the live chart sits under it as "This session", without repeating the finish time. The charge-limit card explains 80 % in a line.
-- **Settings save when you close them**, so a typed price isn't lost. A new API key or VIN still needs Save, because it reloads the app.
-- **Location** shows the street as the title (the car's name is already at the top) and a clear "Walk there" button.
-- **Face ID lock**: tap anywhere on the lock screen to unlock. Settings explains that iPhone shows a passkey sheet first.
-- **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ## [2.0.0] – 2026-12-12
 

@@ -24,7 +24,7 @@
       <div class="field-label">You'll need</div>
       <div class="card center">
         <div class="need" :class="plan.tooFar ? 'bad' : plan.enough ? 'ok' : 'warn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div>
-        <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : "" }}{{ plan.weather > 1.03 ? `, with the weather` : "" }} · {{ settings.reservePct }} % to spare</div>
+        <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ plan.weather > 1.03 ? `, with the weather` : plan.weather < 0.97 ? `, with the milder weather` : "" }} · {{ settings.reservePct }} % to spare</div>
         <div class="chips c" style="margin-top:var(--s3)">
           <span class="chip" :class="socTone(plan.soc)">Now {{ num(plan.soc) }} %</span>
           <span v-if="plan.enough" class="chip">Enough already</span>
@@ -113,7 +113,7 @@ import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, ca
 import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
-import { planTrip, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
+import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes, socTone } from "../../lib/format.js";
@@ -147,13 +147,16 @@ async function pick(r) {
   try {
     const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`, { signal: AbortSignal.timeout(20000) })).json();
     const m = j.routes?.[0]?.distance; if (!m) throw new Error();
-    km.value = String(Math.round(m / 1000)); routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(j.routes[0].duration / 60))}.`;
+    km.value = String(Math.round(m / 1000)); routeMin.value = j.routes[0].duration / 60; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(j.routes[0].duration / 60))}.`;
   } catch {
-    km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
+    routeMin.value = null; km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
 }
 let lastKey = "", lineFor = "", line = null;
-const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null, weather: wx.value?.factor || 1 }));
+// the road's average speed (from the route), so the plan uses what the car uses at that speed
+const routeMin = ref(editing?.mins ?? null);
+const speed = computed(() => (routeMin.value > 0 && dec(km.value) > 0 ? dec(km.value) / (routeMin.value / 60) : null));
+const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null, weather: wx.value?.factor || 1, speed: speed.value }));
 // weather along the road, at the time you'd pass each place
 const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
@@ -166,7 +169,7 @@ watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async 
   try {
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
     if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; }
-    wx.value = await routeWeather(line, departMs());
+    wx.value = await routeWeather(line, departMs(), consumption({ speed: speed.value }).baseTemp);
     if (!wx.value) wxErr.value = "The forecast only reaches about a week ahead.";
     const icons = { snow: snowOutline, ice: snowOutline, storm: thunderstormOutline, rain: rainyOutline, wind: flagOutline, fog: cloudOutline };
     wxLines.value = await Promise.all((wx.value?.hazards || []).map(async (z) => ({ icon: icons[z.k], bad: z.bad, text: await hazardText(z) })));
@@ -177,7 +180,8 @@ const wxTemps = computed(() => (wx.value?.min != null ? (Math.round(wx.value.min
 const wxWhy = computed(() => {
   const h = wx.value?.hours || []; if (!h.length) return "";
   const avg = h.reduce((a, x) => a + (x.temp ?? 15), 0) / h.length, wet = h.some((x) => (x.rain ?? 0) > 0.5);
-  return [avg < 12 ? `${Math.round(avg)} °C on average` : null, wet ? "rain" : null, wx.value.factor > 1 + Math.max(0, 15 - avg) * 0.013 + (wet ? 0.06 : 0) + 0.01 ? "wind against you" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "The weather";
+  const head = h.reduce((a, x) => a + (x.wind != null && x.wdir != null && x.dir != null ? x.wind * Math.cos(((x.wdir - x.dir) * Math.PI) / 180) : 0), 0) / h.length;
+  return [avg < 12 ? `${Math.round(avg)} °C on average` : null, wet ? "rain" : null, head > 15 ? "wind against you" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "The weather";
 });
 // where to stop for a charge: the road, then fast chargers where the battery gets low
 const stops = ref([]), stopsLoading = ref(false), stopsErr = ref(""), via = ref(null);
@@ -192,7 +196,7 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
 }, { immediate: true });
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
-    km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
+    km: dec(km.value), mins: routeMin.value ? Math.round(routeMin.value) : null, round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
     auto: dated.value && auto.value && N.on,
     // the points along the road, so the morning-of note can check the weather again
     wx: line && dest.value ? samplePoints(line).map((p) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), min: p.min, km: p.km, dir: Math.round(p.dir), name: nameNow(p) })) : null, wxf: wx.value?.factor || null,

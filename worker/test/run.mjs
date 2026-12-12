@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
-import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor } from "../src/push.js";
+import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
 
 const ORIGIN = "https://dtheofilopoulos.github.io";
 async function call(method, path, { body, access, refresh, key, env = {} } = {}) {
@@ -561,6 +561,49 @@ await t("scheduled charge limits and the parking reminder", async () => {
   } finally { globalThis.fetch = real; }
   assert.deepEqual(acts, [["charge_limit", { limit: 90 }]]); assert.equal(pushed.length, 1);
   assert.equal(JSON.parse([...kv.values()].find((v) => v.includes("push.example/s"))).limits.length, 0);
+});
+await t("a saved trip keeps up with your driving and the weather", async () => {
+  // the app planned 180 km at 40 % of the battery, plus 15 % spare = 55 %
+  const t = { id: "n1", name: "Nafplio", when: "2026-12-13T07:00:00Z", needPct: 55, drivePct: 40, reservePct: 15, km: 180, auto: true, baseTemp: 8 };
+  assert.equal(tripNeed(t, null, null), 55, "nothing new: the app's plan");
+  assert.equal(tripNeed(t, { socPct: 60, rangeKm: 240 }, null), 60, "the car's range (4 km per %) says it needs 45 %, so 60 % with the spare");
+  assert.equal(tripNeed(t, { socPct: 60, rangeKm: 400 }, null), 55, "a better range estimate never lowers it below the plan");
+  assert.equal(tripNeed(t, null, { factor: 1.25 }), 65, "a colder, wetter forecast than planned: more");
+  assert.equal(limitFor(61), 70); assert.equal(limitFor(30), 50); assert.equal(limitFor(140), 100);
+  // the cold counts only for what's colder than the consumption was measured at
+  const h = (temp) => [{ temp, rain: 0, wind: 0 }];
+  assert.equal(weatherFactor(h(5), 5), 1, "as cold as your recent driving: nothing extra");
+  assert.ok(weatherFactor(h(-5), 5) > 1.12, "10 °C colder: about 13 % more");
+  assert.ok(weatherFactor(h(15), 5) < 1, "milder than lately: a little less");
+  // 4 hours before an automatic trip: checked again, once
+  const rec = { prefs: { tz: "Europe/Athens" }, trips: [t] };
+  assert.deepEqual(dueJobs(rec, Date.parse("2026-12-13T03:05:00Z")).map((j) => j.kind), ["tripTopUp"]);
+  assert.equal(dueJobs({ ...rec, topSent: ["n1" + t.when] }, Date.parse("2026-12-13T03:10:00Z")).length, 0, "not twice");
+  assert.equal(dueJobs({ ...rec, trips: [{ ...t, auto: false }] }, Date.parse("2026-12-13T03:05:00Z")).length, 0, "only for trips set to charge automatically");
+  // through the cron: the car's range says more is needed, so the limit goes up from 60 % to 70 %
+  const kv = new Map(); const NOTIFY = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); },
+    list: async ({ prefix }) => ({ keys: [...kv.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }) };
+  _resetVapid();
+  const env = { NOTIFY, VAPID_JWK: JSON.stringify(crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" })) };
+  const ua = crypto.createECDH("prime256v1"); ua.generateKeys();
+  const subscription = { endpoint: "https://push.example/t", keys: { p256dh: ua.getPublicKey().toString("base64url"), auth: crypto.randomBytes(16).toString("base64url") } };
+  await call("POST", "/api/notify/subscribe", { env, key: "KEY1", body: { subscription, vin: VIN, events: ["tripStop"], prefs: { tz: "Europe/Athens" }, trips: [t],
+    limits: [{ id: "trip-n1", trip: "n1", at: "2026-12-12T18:00:00Z", limit: 60, label: "For Nafplio" }] } });
+  const k = [...kv.keys()].find((x) => x.startsWith("sub:")), rec2 = JSON.parse(kv.get(k));
+  assert.equal(rec2.trips[0].km, 180); assert.equal(rec2.trips[0].auto, true); assert.equal(rec2.limits[0].trip, "n1");
+  rec2.state = { socPct: 50, rangeKm: 160, targetPct: 60 }; kv.set(k, JSON.stringify(rec2));
+  const acts = [], pushed = [], real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith("https://push.example") ? (pushed.push(o), new Response(null, { status: 201 })) : real(u, o));
+  try {
+    // the evening rule: worked out again (3.2 km per % → 56 % + 15 = 72 %), so 80 % instead of 60 %
+    await runChecks(env, null, { at: Date.parse("2026-12-12T18:03:00Z"), car: false, act: async (r, n, b) => acts.push([n, b]) });
+    // 4 hours before: the car now reports less range (2.4 km per % → 75 % + 15), so 90 %
+    const r3 = JSON.parse(kv.get(k)); r3.state = { socPct: 50, rangeKm: 120, targetPct: 80 }; kv.set(k, JSON.stringify(r3));
+    await runChecks(env, null, { at: Date.parse("2026-12-13T03:03:00Z"), car: false, act: async (r, n, b) => acts.push([n, b]) });
+    await runChecks(env, null, { at: Date.parse("2026-12-13T03:08:00Z"), car: false, act: async (r, n, b) => acts.push([n, b]) });
+  } finally { globalThis.fetch = real; }
+  assert.deepEqual(acts, [["charge_limit", { limit: 80 }], ["charge_limit", { limit: 90 }]]);
+  assert.equal(pushed.length, 2);
 });
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };

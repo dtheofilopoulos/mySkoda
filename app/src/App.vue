@@ -41,6 +41,10 @@ watch(() => !!S.data, (has) => {
 watch(() => S.data?.position?.lat != null, (ok) => { if (ok) import("./lib/fuel.js").then((m) => m.loadFuel()); }, { immediate: true });
 // charger memory: a look at your saved chargers each time the app opens (in Greece's registry)
 setTimeout(() => import("./lib/chargerMemory.js").then((m) => { m.sampleSaved(); document.addEventListener("visibilitychange", () => { if (!document.hidden) m.sampleSaved(); }); }), 5000);
+// fresh weather along saved trips in the coming week (every 3 hours at most), then the bridge hears the new plans
+const tripWx = () => import("./lib/plans.js").then(async (m) => { if (await m.refreshTripWeather()) (await import("./lib/notify.js")).syncNotify(); }).catch(() => {});
+watch(() => !!S.data, (has) => { if (has) setTimeout(tripWx, 6000); }, { immediate: true });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.data) tripWx(); });
 // medals in the background, a few seconds after the car's data first arrives
 watch(() => !!S.data, (has) => { if (has) setTimeout(() => runAchievements(), 3000); }, { immediate: true });
 // and again as soon as the Škoda ID extras (trips, charging history) become available

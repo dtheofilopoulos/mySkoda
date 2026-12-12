@@ -218,7 +218,7 @@ export function detect(prev, now, events, name = "Your car", ctx = {}) {
     out[lockI] = { title: `Unlocked and open · ${what}`, body: `${name} is unlocked and ${what} ${/,/.test(what) ? "are" : "is"} open. Lock it in the app.`, tag: "lock", urgent: true };
     out.splice(openI, 1);
   }
-  return { out, state: { charging: now.charging, locked: now.locked, socPct: now.socPct, targetPct: now.targetPct, open, lat: now.lat ?? prev?.lat ?? null, lon: now.lon ?? prev?.lon ?? null, kws, week, flags } };
+  return { out, state: { charging: now.charging, locked: now.locked, socPct: now.socPct, rangeKm: now.rangeKm ?? null, targetPct: now.targetPct, open, lat: now.lat ?? prev?.lat ?? null, lon: now.lon ?? prev?.lon ?? null, kws, week, flags } };
 }
 
 /** Reminders and scheduled charge limits: no request to Škoda unless a limit is due. */
@@ -244,6 +244,12 @@ export function dueJobs(rec, at, lastRun) {
   if ((rec.events || []).includes("tripStop")) for (const t of rec.trips || []) {
     const due = Date.parse(t.when) - 15 * 60e3;
     if (due <= at && due > at - 30 * 60e3 && !(rec.tripSent || []).includes(t.id + t.when)) jobs.push({ kind: "tripStop", trip: t });
+  }
+  // an automatic trip: 4 hours before leaving, check again and raise the limit if the forecast or your driving needs more
+  for (const t of rec.trips || []) {
+    if (!t.auto) continue;
+    const due = Date.parse(t.when) - 4 * 36e5;
+    if (due <= at && due > at - 30 * 60e3 && !(rec.topSent || []).includes(t.id + t.when)) jobs.push({ kind: "tripTopUp", trip: t });
   }
   // your usual departure on this weekday, learned from your trips: a heads-up 20 minutes before, once a day
   const hab = (rec.events || []).includes("leaveSoon") && pr.habits ? pr.habits[String(local(at, pr.tz).wd)] : null;
@@ -272,17 +278,30 @@ export function hazardsOf(h) {
   if ([45, 48].includes(code) || (h.vis != null && h.vis < 1000)) out.push({ k: "fog", t: "Fog" });
   return out;
 }
-export function weatherFactor(hours) {
+// baseTemp: the temperature the trip's consumption was measured at, so the cold isn't counted twice
+export function weatherFactor(hours, baseTemp = null) {
   if (!hours.length) return 1;
   const avg = (f) => hours.reduce((a, h) => a + (f(h) || 0), 0) / hours.length;
-  const cold = Math.min(0.35, Math.max(0, 15 - avg((h) => h.temp)) * 0.013), wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
+  const chill = (t) => Math.min(0.35, Math.max(0, 15 - t) * 0.013);
+  const cold = Math.max(-0.15, chill(avg((h) => h.temp)) - (baseTemp != null ? chill(baseTemp) : 0)), wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
   const head = avg((h) => (h.wind != null && h.wdir != null && h.dir != null ? h.wind * Math.cos(((h.wdir - h.dir) * Math.PI) / 180) : 0));
-  return 1 + Math.min(0.45, cold + wet + Math.max(0, head - 10) * 0.005);
+  return Math.max(0.85, 1 + Math.min(0.45, cold + wet + Math.max(0, head - 10) * 0.005));
 }
-export async function routeWeatherNow(pts, departMs, fetcher = fetch) {
+/** What a saved trip needs now: the app's plan with the weather checked again, and never less than the car's own
+ *  range estimate says (it follows how you've been driving lately and the cold), plus your spare. */
+export function tripNeed(t, state, w) {
+  if (t.reservePct == null) return t.needPct;
+  const app = t.drivePct != null ? t.drivePct * (w?.factor ?? 1) : null;
+  const kpp = state?.rangeKm > 0 && state?.socPct >= 15 ? state.rangeKm / state.socPct : null;
+  const car = kpp && t.km > 0 ? t.km / kpp : null;
+  const drive = Math.max(app ?? 0, car ?? 0);
+  return drive > 0 ? Math.ceil(drive + t.reservePct) : t.needPct;
+}
+export const limitFor = (needPct) => Math.min(100, Math.max(50, Math.ceil(needPct / 10) * 10));
+export async function routeWeatherNow(pts, departMs, fetcher = fetch, baseTemp = null) {
   const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat).join(","), longitude: pts.map((p) => p.lon).join(","),
     hourly: "temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility", forecast_days: "3", timezone: "GMT" });
-  const r = await fetcher("https://api.open-meteo.com/v1/forecast?" + qs);
+  const r = await fetcher("https://api.open-meteo.com/v1/forecast?" + qs, { signal: AbortSignal.timeout(15000) });
   if (!r.ok) return null;
   let data = await r.json(); if (!Array.isArray(data)) data = [data];
   const hours = pts.map((p, i) => {
@@ -293,14 +312,14 @@ export async function routeWeatherNow(pts, departMs, fetcher = fetch) {
   }).filter(Boolean);
   const hazards = [];
   for (const h of hours) for (const z of hazardsOf(h)) if (!hazards.some((x) => x.k === z.k)) hazards.push({ ...z, from: h });
-  return { hours, hazards, factor: weatherFactor(hours) };
+  return { hours, hazards, factor: weatherFactor(hours, baseTemp) };
 }
 
 // weekday (0 = Monday) → usual departure "HH:MM"
 const cleanHabits = (h) => Object.fromEntries(Object.entries(h || {}).filter(([d, t]) => /^[0-6]$/.test(d) && /^\d{1,2}:\d{2}$/.test(t)));
 export async function subscribe(env, { subscription, vin, apiKey, events, name, prefs, facts, limits, parking, trips }) {
   const k = await subKey(subscription.endpoint), old = JSON.parse((await env.NOTIFY.get(k)) || "null");
-  const rules = (Array.isArray(limits) ? limits : []).slice(0, 20).map((r) => ({ id: String(r.id || "").slice(0, 40), limit: Math.max(50, Math.min(100, Math.round(Number(r.limit) / 10) * 10)),
+  const rules = (Array.isArray(limits) ? limits : []).slice(0, 20).map((r) => ({ id: String(r.id || "").slice(0, 40), limit: Math.max(50, Math.min(100, Math.round(Number(r.limit) / 10) * 10)), ...(r.trip ? { trip: String(r.trip).slice(0, 40) } : {}),
     ...(r.at ? { at: new Date(r.at).toISOString() } : { days: (r.days || []).filter((d) => d >= 0 && d < 7), time: /^\d{1,2}:\d{2}$/.test(r.time) ? r.time : "18:00" }), label: String(r.label || "").slice(0, 60) }))
     .filter((r) => r.at ? !isNaN(Date.parse(r.at)) : r.days.length);
   const rec = { sub: { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } }, vin, apiKey,
@@ -311,8 +330,9 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
       .map((t) => ({ id: String(t.id || "").slice(0, 40), name: String(t.name || "Your trip").slice(0, 60), when: new Date(t.when).toISOString(), needPct: Math.round(Number(t.needPct)),
         drivePct: Number.isFinite(Number(t.drivePct)) && t.drivePct !== null ? Number(t.drivePct) : null, reservePct: Number.isFinite(Number(t.reservePct)) && t.reservePct !== null ? Number(t.reservePct) : null,
         wx: Array.isArray(t.wx) ? t.wx.slice(0, 8).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => ({ lat: p.lat, lon: p.lon, min: Math.round(Number(p.min) || 0), km: Math.round(Number(p.km) || 0), dir: Number(p.dir) || 0, name: p.name ? String(p.name).slice(0, 40) : null })) : null,
+        km: Number(t.km) > 0 ? Math.min(5000, Number(t.km)) : null, auto: !!t.auto, baseTemp: Number.isFinite(Number(t.baseTemp)) && t.baseTemp !== null ? Number(t.baseTemp) : null,
         stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
-    tripSent: old?.tripSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
+    tripSent: old?.tripSent || [], topSent: old?.topSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };
   await env.NOTIFY.put(k, JSON.stringify(rec));
   return rec;
@@ -335,8 +355,8 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
           if (j.kind === "tripStop") {
             const t = j.trip, soc = rec.state?.socPct;
             // the weather along the road, checked again now: what to watch for, and what it does to the battery
-            const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when)).catch(() => null) : null;
-            const needPct = w && t.drivePct != null && t.reservePct != null ? Math.ceil(t.drivePct * w.factor + t.reservePct) : t.needPct;
+            const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp).catch(() => null) : null;
+            const needPct = tripNeed(t, rec.state, w);
             const warn = w?.hazards.length ? ` ${w.hazards.slice(0, 2).map((z) => `${z.t} ${z.from.name ? `near ${z.from.name}` : `about ${z.from.km} km in`}`).join("; ")}.` : "";
             if (soc != null) {
               const enough = soc >= needPct, need = needPct > 100 ? "more than a full battery" : `about ${needPct} %${w && w.factor > 1.03 ? " with the weather" : ""}`;
@@ -354,10 +374,24 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
             rec.leaveDay = j.day;
           }
           if (j.kind === "parking") { msgs.push({ title: "Parking ends in 10 minutes", body: rec.parking.note || "Time to move the car or top up the ticket.", tag: "parking", urgent: true }); rec.parking = null; }
+          if (j.kind === "tripTopUp" && act) {
+            const t = j.trip, w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp).catch(() => null) : null;
+            const want = limitFor(tripNeed(t, rec.state, w)), set = rec.state?.targetPct;
+            if (set != null && want > set) {
+              try { await act(rec, "charge_limit", { limit: want }); msgs.push({ title: `Charge limit ${want} % · ${t.name}`, body: `Raised from ${set} %: ${w && w.factor > 1.05 ? "the forecast on the way is colder or wetter than planned" : "your recent driving uses more than planned"}.`, tag: "limit" }); }
+              catch (e) { msgs.push({ title: `${t.name}: charge to ${want} %`, body: `Couldn't raise the limit from ${set} %: ${String(e.message || e).slice(0, 100)}`, tag: "limit" }); }
+            }
+            rec.topSent = [...(rec.topSent || []), t.id + t.when].slice(-20);
+          }
+          if (j.kind === "limit" && j.rule.trip) {
+            // a saved trip's limit: worked out again now, with the forecast and the car's latest range estimate
+            const t = (rec.trips || []).find((x) => x.id === j.rule.trip);
+            if (t) { const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp).catch(() => null) : null; j.rule = { ...j.rule, limit: Math.max(j.rule.limit, limitFor(tripNeed(t, rec.state, w))) }; }
+          }
           if (j.kind === "limit" && act) {
             try { await act(rec, "charge_limit", { limit: j.rule.limit }); msgs.push({ title: `Charge limit ${j.rule.limit} %`, body: j.rule.label || "Set by your schedule.", tag: "limit" }); }
             catch (e) { msgs.push({ title: "Couldn't change the charge limit", body: `${j.rule.label ? j.rule.label + ": " : ""}${String(e.message || e).slice(0, 120)}`, tag: "limit" }); }
-            if (j.rule.at) rec.limits = rec.limits.filter((r) => r !== j.rule);
+            if (j.rule.at) rec.limits = rec.limits.filter((r) => !(r.at && r.id === j.rule.id && r.at === j.rule.at));
           }
         }
         rec.lastRun = at;

@@ -35,24 +35,28 @@ export function hazardsOf(h) {
   return out;
 }
 
-/** How much more energy the drive takes in this weather (1 = none): cold, rain, and wind against you. */
-export function weatherFactor(hours) {
+/** How much more energy the drive takes in this weather (1 = none): cold, rain, and wind against you.
+ *  baseTemp: the temperature your usual consumption was measured at, so the cold isn't counted twice
+ *  (a winter average already has the cold in it; a colder day than usual still adds, a milder one takes off). */
+export function weatherFactor(hours, baseTemp = null) {
   if (!hours.length) return 1;
   const avg = (f) => hours.reduce((a, h) => a + (f(h) || 0), 0) / hours.length;
   const temp = avg((h) => h.temp);
-  const cold = Math.min(0.35, Math.max(0, 15 - temp) * 0.013);
+  const chill = (t) => Math.min(0.35, Math.max(0, 15 - t) * 0.013);
+  const cold = Math.max(-0.15, chill(temp) - (baseTemp != null ? chill(baseTemp) : 0));
   const wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
   // the part of the wind blowing straight at you, on average
   const head = avg((h) => (h.wind != null && h.wdir != null && h.dir != null ? h.wind * Math.cos(((h.wdir - h.dir) * Math.PI) / 180) : 0));
   const wind = Math.max(0, head - 10) * 0.005;
-  return 1 + Math.min(0.45, cold + wet + wind);
+  return Math.max(0.85, 1 + Math.min(0.45, cold + wet + wind));
 }
 
 const near = (times, t) => times.reduce((best, x, i) => (Math.abs(Date.parse(x + "Z") - t) < Math.abs(Date.parse(times[best] + "Z") - t) ? i : best), 0);
 /** Weather for each point at the time you'll be there. Null when the departure is beyond the forecast. */
-export async function routeWeather(line, departMs) {
-  const pts = samplePoints(line);
-  if (!pts.length || departMs - Date.now() > 6.5 * 864e5) return null;
+export async function routeWeather(line, departMs, baseTemp = null) { return weatherAlong(samplePoints(line), departMs, baseTemp); }
+/** The same for points already sampled (a saved trip keeps them). */
+export async function weatherAlong(pts, departMs, baseTemp = null) {
+  if (!pts?.length || departMs - Date.now() > 6.5 * 864e5) return null;
   const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat.toFixed(3)).join(","), longitude: pts.map((p) => p.lon.toFixed(3)).join(","),
     hourly: "temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility", forecast_days: "7", timezone: "GMT" });
   const r = await fetch("https://api.open-meteo.com/v1/forecast?" + qs, { signal: AbortSignal.timeout(20000) });
@@ -70,7 +74,7 @@ export async function routeWeather(line, departMs) {
     hazards.push({ ...z, from: h, to: h });
   }
   const temps = hours.map((h) => h.temp).filter((t) => t != null);
-  return { hours, hazards, factor: weatherFactor(hours), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null };
+  return { hours, hazards, factor: weatherFactor(hours, baseTemp), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null };
 }
 
 /** Town names for where the weather turns (OpenStreetMap, only for the few points that need one). */

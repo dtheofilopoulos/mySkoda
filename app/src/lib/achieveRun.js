@@ -5,6 +5,8 @@ import { S, settings, safeJson } from "./store.js";
 import { loadAll, flatten, pastTemps, compute } from "./insights.js";
 import { updateHabits } from "./habits.js";
 import { syncNotify } from "./notify.js";
+import { M } from "./extra.js";
+import { savedTrips } from "./plans.js";
 import { medals, newSince, markSeen, bests, settleLastWeek, summary } from "./achieve.js";
 
 export const A = reactive({ m: null, o: null, celebrate: null, summary: summary(), busy: false });
@@ -32,7 +34,9 @@ export async function runAchievements(force = false, catchUp = false) {
       for (const f of fresh.medals) log.push({ id: f.id, title: f.title, icon: f.icon, tier: f.tier, at: Date.now() });
       localStorage.setItem(k, JSON.stringify({ list: log.slice(-300) }));
     }
-    A.o = o; A.m = m;
+    A.o = o; A.m = m; M.o = o;
+    // trip plans now use your driving model: tell the bridge (nothing is sent while notifications are off)
+    if (savedTrips().upcoming.length) syncNotify();
     if (catchUp && !fresh.first) A.celebrate = fresh.medals.length ? { first: true, medals: fresh.medals, level: m.level, title: m.title } : null;
     else if (fresh.first) A.celebrate = m.count ? { first: true, medals: m.fam.filter((f) => f.reached).map((f) => ({ ...f, tier: f.tier })), level: m.level, title: m.title } : null;
     else if (fresh.medals.length || fresh.levelUp || beaten.length || won) A.celebrate = { medals: fresh.medals, levelUp: fresh.levelUp, title: m.title, bests: beaten, won };

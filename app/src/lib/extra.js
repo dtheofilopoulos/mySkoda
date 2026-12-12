@@ -82,12 +82,20 @@ export function batteryHealth(list) {
 
 // ------------------------------------------------------------------ trip charge planner
 /** kWh per 100 km to plan with: this week's figure from Škoda, else a typical Elroq value. */
-export function consumption() {
-  const w = S.week && !S.week.failed ? S.week.avgElectric : null;
-  return w > 5 && w < 50 ? { v: w, est: false } : { v: 18, est: true };
+/** Your driving model from Insights (set when it's worked out), so trip plans use what the car really uses. */
+export const M = { o: null };
+const meanTemp = (o, days) => { const t = days.map((d) => o?.temps?.[d.date]).filter((x) => x != null); return t.length ? t.reduce((a, b) => a + b, 0) / t.length : null; };
+/** kWh/100 km for a trip: at its speed when your own trips show it (motorway vs town), else this week's average.
+ *  baseTemp is the temperature that figure comes from, so the forecast only adds what's colder than usual. */
+export function consumption({ speed } = {}) {
+  const o = M.o, w = S.week && !S.week.failed ? S.week.avgElectric : null;
+  const recent = (o?.days || []).filter((d) => d.km > 0 && Date.parse(d.date) > Date.now() - 8 * 864e5);
+  const b = speed > 0 ? o?.speed?.buckets?.find((x) => speed >= x.lo && speed < x.hi && x.km >= 30 && x.cons > 5) : null;
+  if (b) return { v: b.cons, est: false, src: "speed", speed, baseTemp: meanTemp(o, (o.days || []).filter((d) => d.km > 0)) };
+  return w > 5 && w < 50 ? { v: w, est: false, src: "week", baseTemp: meanTemp(o, recent) } : { v: 18, est: true, src: "default", baseTemp: null };
 }
-export function planTrip({ km, roundTrip, reservePct = 15, departAt, weather = 1 }) {
-  const cap = batteryKwh(), soc = S.data?.charging?.socPct, base = consumption();
+export function planTrip({ km, roundTrip, reservePct = 15, departAt, weather = 1, speed = null }) {
+  const cap = batteryKwh(), soc = S.data?.charging?.socPct, base = consumption({ speed });
   if (!cap || soc == null || !(km > 0)) return null;
   // weather on the way (cold, rain, headwind) makes each km cost more
   const cons = { ...base, v: base.v * (weather || 1) };

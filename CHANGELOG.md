@@ -5,6 +5,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
+- **Planned trips keep up with you**, without opening the app:
+  - The bridge works each trip out again from the car's own range estimate (it follows how you've been driving lately and the cold), and never asks for less than the plan.
+  - A trip set to charge automatically gets its limit worked out again when it's set the evening before, and checked once more 4 hours before you leave: if the forecast or your driving now needs more, the limit goes up and you're told why.
+  - The trip planner uses what your car actually uses at that road's speed (motorway or town, from your own trips) instead of only this week's average, and says which.
+  - Saved trips in the coming week get a fresh forecast every few hours, so "Ready" or "Charge to 80 %" in the list stays current.
 - **Awards, like the Apple Watch's**, as badges in bronze to platinum like the rest: Perfect week (drive every day, Monday to Sunday), New day record, Efficiency record (your most efficient week yet), Perfect charging month (every charge stopping at 85 % or less) and Anniversary. Each level asks for more of them (like 1, 5, 20 and 52 perfect weeks).
 - **Limited editions**, earned only on the day: New Year's drive, Earth Day, World EV Day and Holiday drive (24–26 December), with a higher level for each year you do it again. They appear in the month before, and stay once you have them.
 - **Days on the road** badge: drive on 30, 100, 365 and 1,000 different days.
@@ -23,6 +28,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **The cold was counted twice** in trip plans: in winter this week's average already includes it, and the forecast added it again. Now the forecast only adds what's colder than your recent driving (and takes a little off when it's milder).
 - **Early bird, Night owl and Weekend warrior** never counted trips where Škoda sends only the time of day; they now do.
 - **Badges › Next up**: it read awkwardly ("Bronze Planted a forest · 0.4 trees to Bronze Planted a forest"). Now the badge's name comes first, with the level you're working towards underneath ("Planted a forest · Bronze · 0.4 trees to go"), and the percentages line up.
 - **Badges you already have** now show a ring for how close you are to the next level, like the ones you haven't earned yet (a silver Long hauler on its way to gold showed no progress).

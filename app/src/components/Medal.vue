@@ -4,9 +4,9 @@
       <linearGradient :id="'g' + uid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" :stop-color="c[0]" /><stop offset="1" :stop-color="c[1]" /></linearGradient>
       <linearGradient :id="'s' + uid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45" /><stop offset=".55" stop-color="#fff" stop-opacity="0" /></linearGradient>
     </defs>
-    <!-- progress ring for what's not earned yet -->
+    <!-- progress ring toward the next tier (also around a medal you already have) -->
     <circle cx="32" cy="32" r="29" class="track" />
-    <circle v-if="!got && progress > 0" cx="32" cy="32" r="29" class="prog" :stroke="c[0]" :stroke-dasharray="`${progress * 182.2} 182.2`" transform="rotate(-90 32 32)" />
+    <circle v-if="progress > 0 && progress < 1 && (!got || nextTier)" cx="32" cy="32" r="29" class="prog" :stroke="ring" :stroke-dasharray="`${progress * 182.2} 182.2`" transform="rotate(-90 32 32)" />
     <circle cx="32" cy="32" r="24" :fill="got ? `url(#g${uid})` : 'var(--surface2)'" />
     <circle v-if="got" cx="32" cy="32" r="24" :fill="`url(#s${uid})`" />
     <circle v-if="got" cx="32" cy="32" r="21" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1" />
@@ -25,6 +25,7 @@ const TONES = { blue: ["#5b9bff", "#2f62e0"], teal: ["#3fd0ff", "#1a8fb8"], gree
 // metals: bronze, silver, gold, platinum (a coloured tone still works for older callers)
 const METALS = { bronze: ["#e2a26b", "#8f5326"], silver: ["#eef2f7", "#8d99ab"], gold: ["#ffe27a", "#c98a12"], platinum: ["#d9f3ff", "#6f8fd6"] };
 const c = computed(() => METALS[props.tier] || METALS[props.nextTier] || TONES[props.tone] || TONES.blue);
+const ring = computed(() => (METALS[props.nextTier] || c.value)[0]);
 const got = computed(() => props.got || !!props.tier);
 const ink = computed(() => (props.tier === "silver" || props.tier === "platinum" ? "#2b3446" : "#fff"));
 // 24×24 glyphs, drawn for this app

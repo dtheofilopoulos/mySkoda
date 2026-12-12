@@ -101,9 +101,11 @@ export function level(points) {
   while (points >= base + need) { base += need; lvl++; need += 20; }
   return { level: lvl, title: LEVELS[Math.min(lvl - 1, LEVELS.length - 1)], into: points - base, need };
 }
+/** "Bronze · 0.4 trees to go", for a list that already shows the badge's name. */
+export const togoShort = (f) => { const t = togoText(f); return t ? `${TIER_LABEL[f.nextTier]} · ${t.replace(` to ${TIER_LABEL[f.nextTier]} ${f.title}`, " to go")}` : TIER_LABEL[f.nextTier]; };
 export function togoText(f) {
   if (f.togo == null) return "";
-  const n = f.lower ? `${f.togo.toFixed(1)} ${f.unit} lower` : f.unit === "% AC" ? `${f.togo.toFixed(1)} % more AC charging` : f.unit === "km per €" ? `${f.togo.toFixed(1)} more km per €` : `${fmt(Math.ceil(f.togo * 10) / 10)} ${f.unit}`;
+  const n = f.lower ? `${f.togo.toFixed(1)} ${f.unit} lower` : f.unit === "% AC" ? `${f.togo.toFixed(1)} % more AC charging` : f.unit === "km per €" ? `${f.togo.toFixed(1)} more km per €` : `${fmt(f.togo >= 10 ? Math.ceil(f.togo) : Math.ceil(f.togo * 10) / 10)} ${f.togo === 1 && f.unit.endsWith("s") ? f.unit.slice(0, -1) : f.unit}`;
   return `${n} to ${TIER_LABEL[f.nextTier]} ${f.title}`;
 }
 
@@ -192,7 +194,7 @@ export function tripScore(t, o) {
 export function goalProgress(g, o) {
   const now = new Date(), k = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const ds = (o.days || []).filter((d) => d.date.startsWith(k)), w = kmw(ds);
-  if (g.type === "km") return { v: w.km, p: Math.min(1, w.km / g.target), text: `${Math.round(w.km)} of ${g.target} km` };
+  if (g.type === "km") return { v: w.km, p: Math.min(1, w.km / g.target), ok: w.km >= g.target, text: w.km >= g.target ? `Done · ${Math.round(w.km)} km so far` : `${Math.round(w.km)} of ${g.target} km` };
   if (g.type === "cons") return { v: w.cons, p: w.cons ? Math.max(0, Math.min(1, (g.target + 3 - w.cons) / 3)) : 0, text: w.cons ? `${w.cons.toFixed(1)} now, aiming under ${g.target}` : "No trips yet this month", ok: w.cons != null && w.cons <= g.target };
   return { v: 0, p: 0, text: "" };
 }

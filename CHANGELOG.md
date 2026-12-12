@@ -20,6 +20,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **Badges › Next up**: it read awkwardly ("Bronze Planted a forest · 0.4 trees to Bronze Planted a forest"). Now the badge's name comes first, with the level you're working towards underneath ("Planted a forest · Bronze · 0.4 trees to go"), and the percentages line up.
+- **Badges you already have** now show a ring for how close you are to the next level, like the ones you haven't earned yet (a silver Long hauler on its way to gold showed no progress).
+- **A distance goal you've passed** said "294 of 100 km"; it now says "Done · 294 km so far", in green.
 - **Charging insights**: longer values (like the charging times or "To 100 %") didn't line up on the right with the others; they do now, and wrap onto a second line if needed. "Last session" now writes "+22 %" with a space, and "Charged" starts with a capital ("Today at 1:16 AM – 8:31 AM").
 - **Trips in the wrong order**: when Škoda sends only the time of day for a trip, the list was sorted by time alone (a Friday 14:11 trip above a Saturday 9:42 one). It's newest first again.
 - **An eco score of 0 for standing still**: a trip that's mostly parked with the cabin on (like 9 km over 4 hours) no longer gets a score and a driving tip; the energy went on the climate, not the driving.

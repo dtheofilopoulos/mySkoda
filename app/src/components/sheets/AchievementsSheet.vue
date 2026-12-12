@@ -35,8 +35,8 @@
         <ion-list class="inset" lines="full">
           <ion-item v-for="f in m.nextUp" :key="f.id" button :detail="false" @click="sel = f">
             <Medal slot="start" :icon="f.icon" :tier="f.tier" :next-tier="f.nextTier" :progress="f.progress" :size="40" />
-            <ion-label class="ion-text-wrap">{{ TIER_LABEL[f.nextTier] }} {{ f.title }}<span class="sub">{{ togoText(f) }}</span></ion-label>
-            <span slot="end" class="muted small">{{ Math.round(f.progress * 100) }} %</span>
+            <ion-label class="ion-text-wrap">{{ f.title }}<span class="sub">{{ togoShort(f) }}</span></ion-label>
+            <span slot="end" class="muted small upto">{{ Math.round(f.progress * 100) }} %</span>
           </ion-item>
         </ion-list>
       </template>
@@ -80,7 +80,7 @@ import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
 import { shareOutline } from "ionicons/icons";
 import { S, settings, save, toast, carName } from "../../lib/store.js";
 import Medal from "../Medal.vue";
-import { TIERS, TIER_LABEL, togoText, challenge, goalProgress } from "../../lib/achieve.js";
+import { TIERS, TIER_LABEL, togoText, togoShort, challenge, goalProgress } from "../../lib/achieve.js";
 import { A, runAchievements } from "../../lib/achieveRun.js";
 import { shareMedal } from "../../lib/medalImage.js";
 
@@ -99,6 +99,7 @@ async function share(f) { try { await shareMedal(f, carName()); } catch (e) { if
 onMounted(() => { if (!A.m) runAchievements(true); });
 </script>
 <style scoped>
+.upto { font-variant-numeric: tabular-nums; }
 .lvl { display: flex; gap: var(--s4); align-items: center; }
 .lv-badge { width: 72px; height: 72px; border-radius: 22px; background: var(--grad); color: #fff; display: grid; place-content: center; text-align: center; flex: none; box-shadow: var(--shadow); }
 .lv-badge b { font-size: 30px; line-height: 1; } .lv-badge span { font-size: 11px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }

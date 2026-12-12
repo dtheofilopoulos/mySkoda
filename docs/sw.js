@@ -3,7 +3,8 @@ const CACHE = "myskoda-2.0.0";
 const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest", "manifest-bolt.webmanifest", "bolt-icon.svg", "bolt-apple-touch-icon.png", "bolt-icon-192.png", "bolt-icon-512.png", "bolt-icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "myskoda-prefs").map((k) => caches.delete(k)))));
+  // old app versions only ("myskoda-1.9.2"); your photos, preferences and the car's picture stay
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => /^myskoda-\d/.test(k) && k !== CACHE).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener("fetch", (e) => {
@@ -22,8 +23,13 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then(put)));
     return;
   }
-  // the page, config and icons: ask GitHub first (cheap "not modified"), cached copy when offline
-  e.respondWith(fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put).catch(() => caches.match(e.request, { ignoreSearch: true })));
+  // the page, config and icons: the copy on the phone right away, refreshed from GitHub in the background
+  // (a new version still arrives: version.json is always fresh, and the app reloads into it)
+  const fresh = fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put);
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => {
+    if (hit) { e.waitUntil(fresh.catch(() => {})); return hit; }
+    return fresh.catch(() => caches.match("index.html"));
+  }));
 });
 
 // keep a copy of the car's photo (an opaque copy is fine: it's only ever shown in an <img>)

@@ -398,7 +398,8 @@ export async function applyUpdate() {
   try {
     await fetch("./", { cache: "reload" }).catch(() => {});
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k.startsWith("myskoda-")).map((k) => caches.delete(k)));
+    // only the app's own files ("myskoda-2.0.0"), never your photos, preferences or the car's picture
+    await Promise.all(keys.filter((k) => /^myskoda-\d/.test(k)).map((k) => caches.delete(k)));
     const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
     await Promise.all(regs.map((r) => r.update().catch(() => {})));
   } catch {}

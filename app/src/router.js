@@ -1,3 +1,4 @@
+import HomePage from "./views/HomePage.vue";
 import { createRouter, createWebHashHistory } from "@ionic/vue-router";
 import TabsPage from "./views/TabsPage.vue";
 import { settings, bridgeUrl } from "./lib/store.js";
@@ -12,7 +13,7 @@ const routes = [
     path: "/",
     component: TabsPage,
     children: [
-      { path: "home", component: () => import("./views/HomePage.vue") },
+      { path: "home", component: HomePage }, // the first screen: no extra round trip
       { path: "climate", component: () => import("./views/ClimatePage.vue") },
       { path: "charging/:view?", component: () => import("./views/ChargingPage.vue") },
       { path: "location", component: () => import("./views/LocationPage.vue") },

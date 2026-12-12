@@ -5,6 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Photos of your documents could be deleted by an app update**: clearing old app files also cleared the photo store. Updates now clear only the app's own files.
 - **The car's photo on the dashboard** disappeared when Škoda's link to it expired or wasn't sent. The app now keeps a copy of the last photo that loaded and shows that instead.
 - **Car details**: the inspection date no longer gets cut off, the software version shows once (not twice with different numbers), and the developer list of remote commands is gone.
 - **Trips**: each trip reads on its own lines, with Private/Business and Split underneath, instead of everything squeezed into one row.
@@ -19,6 +20,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Charging stop, yes or no**: 15 minutes before a saved trip, a notification says whether today's battery is enough, so you can skip the stop, or where to stop (the charger you picked in the planner is now saved with the trip). Also under Notifications › Your day.
 
 ### Changed
+- **Opens faster**: the app starts from the copy on your phone instead of waiting for GitHub first (updates still arrive in the background), the dashboard loads with the app instead of after it, and the app starts with half as much of its own code to load. Each sheet loads when you first open it, and ahead of time once the app is idle.
 - **The car is the app icon again**, with the charging bolt as the option in Settings › Appearance.
 - **The number on the app icon** now counts the notifications you haven't seen yet (opening the app clears it), instead of showing the battery %, which looked like a stuck count.
 - **How fresh the numbers are**, at the top of the dashboard: "Live" with a pulsing dot when the car reported in the last 15 minutes, "Checking the car…" while it updates, otherwise when the car last reported.

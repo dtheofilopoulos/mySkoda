@@ -30,29 +30,35 @@
   </ion-modal>
 </template>
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, defineAsyncComponent } from "vue";
+// each sheet is its own small file, fetched when first opened (and ahead of time once the app is idle),
+// so the app starts with less to load
+const loaders = [];
+const lazy = (f) => { loaders.push(f); return defineAsyncComponent(f); };
+const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
+setTimeout(() => idle(() => loaders.forEach((f) => f().catch(() => {}))), 4000);
 import { IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonIcon, IonContent } from "@ionic/vue";
 import { closeCircle } from "ionicons/icons";
 import { S } from "../lib/store.js";
-import SettingsSheet from "./sheets/SettingsSheet.vue";
-import AboutSheet from "./sheets/AboutSheet.vue";
-import DetailsSheet from "./sheets/DetailsSheet.vue";
-import TimerSheet from "./sheets/TimerSheet.vue";
-import ProfileSheet from "./sheets/ProfileSheet.vue";
-import PlanSheet from "./sheets/PlanSheet.vue";
-import ReportsSheet from "./sheets/ReportsSheet.vue";
-import InsightsSheet from "./sheets/InsightsSheet.vue";
-import NotificationsSheet from "./sheets/NotificationsSheet.vue";
-import LimitsSheet from "./sheets/LimitsSheet.vue";
-import DocsSheet from "./sheets/DocsSheet.vue";
-import MaintSheet from "./sheets/MaintSheet.vue";
-import ShareSheet from "./sheets/ShareSheet.vue";
-import CarsSheet from "./sheets/CarsSheet.vue";
-import SyncSheet from "./sheets/SyncSheet.vue";
-import SplitSheet from "./sheets/SplitSheet.vue";
-import AchievementsSheet from "./sheets/AchievementsSheet.vue";
-import StorySheet from "./sheets/StorySheet.vue";
-import WhatsNewSheet from "./sheets/WhatsNewSheet.vue";
+const SettingsSheet = lazy(() => import("./sheets/SettingsSheet.vue"));
+const AboutSheet = lazy(() => import("./sheets/AboutSheet.vue"));
+const DetailsSheet = lazy(() => import("./sheets/DetailsSheet.vue"));
+const TimerSheet = lazy(() => import("./sheets/TimerSheet.vue"));
+const ProfileSheet = lazy(() => import("./sheets/ProfileSheet.vue"));
+const PlanSheet = lazy(() => import("./sheets/PlanSheet.vue"));
+const ReportsSheet = lazy(() => import("./sheets/ReportsSheet.vue"));
+const InsightsSheet = lazy(() => import("./sheets/InsightsSheet.vue"));
+const NotificationsSheet = lazy(() => import("./sheets/NotificationsSheet.vue"));
+const LimitsSheet = lazy(() => import("./sheets/LimitsSheet.vue"));
+const DocsSheet = lazy(() => import("./sheets/DocsSheet.vue"));
+const MaintSheet = lazy(() => import("./sheets/MaintSheet.vue"));
+const ShareSheet = lazy(() => import("./sheets/ShareSheet.vue"));
+const CarsSheet = lazy(() => import("./sheets/CarsSheet.vue"));
+const SyncSheet = lazy(() => import("./sheets/SyncSheet.vue"));
+const SplitSheet = lazy(() => import("./sheets/SplitSheet.vue"));
+const AchievementsSheet = lazy(() => import("./sheets/AchievementsSheet.vue"));
+const StorySheet = lazy(() => import("./sheets/StorySheet.vue"));
+const WhatsNewSheet = lazy(() => import("./sheets/WhatsNewSheet.vue"));
 // keep the content while the sheet slides away
 const shown = ref(null);
 watch(() => S.modal, (m) => { if (m) shown.value = m; }, { immediate: true });

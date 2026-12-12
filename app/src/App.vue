@@ -33,7 +33,7 @@ watch(() => S.rev, () => { if (S.data) checkTripMode(); if (settings.calToken) c
 const seenBefore = localStorage.getItem("myskoda.seenversion") || (localStorage.getItem("myskoda.last." + settings.vin) ? "1.9.2" : null);
 watch(() => !!S.data, (has) => {
   if (!has) return;
-  const seen = seenBefore, major = (v) => String(v || "").split(".")[0];
+  const seen = seenBefore, major = (v) => String(v || "").split(".").slice(0, 2).join("."); // new features come with a new major or minor version
   if (seen && major(seen) !== major(VERSION)) setTimeout(() => { if (!S.modal) S.modal = "whatsnew"; }, 1200);
   localStorage.setItem("myskoda.seenversion", VERSION);
 }, { immediate: true });

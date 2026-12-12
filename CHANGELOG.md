@@ -4,6 +4,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+## [2.1.0] – 2026-12-12
+
 ### Fixed
 - **Photos of your documents could be deleted by an app update**: clearing old app files also cleared the photo store. Updates now clear only the app's own files.
 - **The car's photo on the dashboard** disappeared when Škoda's link to it expired or wasn't sent. The app now keeps a copy of the last photo that loaded and shows that instead.
@@ -152,6 +154,7 @@ The first consolidated release of mySkoda: a web companion app for the Škoda El
 ### Privacy
 - The API key stays on your device; your password and S-PIN are never saved; the bridge keeps no personal data.
 
+[2.1.0]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v2.1.0
 [2.0.0]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v2.0.0
 [1.9.2]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v1.9.2
 [1.9.1]: https://github.com/dtheofilopoulos/mySkoda/releases/tag/v1.9.1

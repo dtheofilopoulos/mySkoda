@@ -1,5 +1,5 @@
 // Keeps the app available offline. Car data is never cached.
-const CACHE = "myskoda-2.0.0";
+const CACHE = "myskoda-2.1.0";
 const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest", "manifest-bolt.webmanifest", "bolt-icon.svg", "bolt-apple-touch-icon.png", "bolt-icon-192.png", "bolt-icon-512.png", "bolt-icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {

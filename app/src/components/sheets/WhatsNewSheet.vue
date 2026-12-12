@@ -1,6 +1,6 @@
 <template>
   <div class="sheet">
-    <div class="card hero"><span class="eyebrow">mySkoda {{ VERSION }}</span><b>The biggest update yet</b><span class="muted">Here's what's new. Everything is optional, and nothing changes how the app works until you try it.</span></div>
+    <div class="card hero"><span class="eyebrow">mySkoda {{ VERSION }}</span><b>{{ VERSION === "2.0.0" ? "The biggest update yet" : "What’s new" }}</b><span class="muted">Here's what's new. Everything is optional, and nothing changes how the app works until you try it.</span></div>
     <template v-for="g in groups" :key="g.t">
       <div class="h">{{ g.t }}</div>
       <ion-list class="inset" lines="full">
@@ -14,12 +14,17 @@
 </template>
 <script setup>
 import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
-import { appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline } from "ionicons/icons";
+import { appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline, alarmOutline, walletOutline } from "ionicons/icons";
 import { useRouter } from "vue-router";
 import { S, VERSION } from "../../lib/store.js";
 const router = useRouter();
 function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } else S.modal = to; }
 const groups = [
+  { t: "New in 2.1", items: [
+    { e: alarmOutline, t: "A heads-up before you usually leave", s: "Learned from your trips: battery, range and the temperature 20 minutes before.", go: "notify" },
+    { e: navigateOutline, t: "Leave now", s: "One tap on the dashboard warms or cools the cabin and opens directions for your next trip.", go: "/home" },
+    { e: walletOutline, t: "What charging really cost", s: "Reports shows your spending by network, with each charger's real price.", go: "reports" },
+    { e: flashOutline, t: "Pit stops and charger memory", s: "Stops right by the road, and chargers that remember when they're usually busy.", go: "/location" } ] },
   { t: "Plan and go", items: [
     { e: navigateOutline, t: "Trip planner with charging stops", s: "Where to stop on long trips, with live availability and prices in Greece. Opens in Apple or Google Maps.", go: "/trips" },
     { e: bookmarkOutline, t: "Saved trips that charge themselves", s: "The limit goes up the evening before and back after you leave.", go: "/trips" },

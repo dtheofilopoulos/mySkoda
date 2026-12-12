@@ -16,7 +16,7 @@ import { S, settings } from "../lib/store.js";
 import { num } from "../lib/format.js";
 
 const el = ref(null);
-let map = null, rings = [], ro = null, bounds = null;
+let map = null, rings = [], ro = null, bounds = null, tiles = null, themeObs = null;
 const p = computed(() => S.data?.position);
 const soc = computed(() => S.data?.charging?.socPct ?? S.data?.range?.primary?.socPct ?? null);
 const spare = computed(() => Number(settings.reservePct) || 15);
@@ -38,18 +38,22 @@ function draw() {
   ];
   fit();
 }
+const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.theme === "light" ? "rastertiles/voyager" : "dark_all"}/{z}/{x}/{y}{r}.png`;
 const fit = () => { if (map && bounds && el.value?.clientWidth) { map.invalidateSize(); map.fitBounds(bounds, { padding: [8, 8] }); } };
 onMounted(() => {
   if (!p.value?.lat) return;
   map = L.map(el.value, { zoomControl: false, attributionControl: false, scrollWheelZoom: false });
   L.control.attribution({ prefix: false }).addTo(map);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 17, attribution: "© OpenStreetMap" }).addTo(map);
+  // CARTO's map style (free, no key), dark or light to match the app
+  tiles = L.tileLayer(tileUrl(), { maxZoom: 18, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
+  themeObs = new MutationObserver(() => tiles?.setUrl(tileUrl()));
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   draw();
   // the page slides in, so the map often starts with no size: draw again once it has one
   ro = new ResizeObserver(fit); ro.observe(el.value);
 });
 watch([() => p.value?.lat, usable], draw);
-onBeforeUnmount(() => { ro?.disconnect(); map?.remove(); map = null; });
+onBeforeUnmount(() => { ro?.disconnect(); themeObs?.disconnect(); map?.remove(); map = null; });
 </script>
 <style scoped>
 .reach { display: grid; gap: var(--s3); }
@@ -57,5 +61,6 @@ onBeforeUnmount(() => { ro?.disconnect(); map?.remove(); map = null; });
 .legend { display: flex; flex-wrap: wrap; gap: var(--s4); font-size: 13px; }
 .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 7px; margin-right: 6px; vertical-align: -2px; }
 .legend .r1 { background: var(--ok); opacity: .7; } .legend .r2 { border: 2px solid var(--accent); width: 10px; height: 10px; }
-:global([data-theme=dark]) .reach :deep(.leaflet-tile-pane) { filter: brightness(.75) contrast(1.05) saturate(.8); }
+:global([data-theme=dark]) .reach :deep(.leaflet-control-attribution) { background: rgba(10, 18, 36, .75); color: var(--muted); }
+:global([data-theme=dark]) .reach :deep(.leaflet-control-attribution a) { color: var(--muted); }
 </style>

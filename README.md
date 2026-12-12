@@ -166,7 +166,7 @@ Turn them on in **Settings › Notifications** and pick what you want to hear ab
 
 Nothing to set up on the bridge: it keeps subscriptions and its own push key in a Durable Object that Cloudflare creates on deploy, and looks at subscribed cars every 15 minutes. While notifications are on, the bridge keeps your API key and this phone's push address; that uses up to 4 of the 20 hourly requests, fewer when the app has just looked. Turning them off, or signing out, deletes both.
 
-The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim) and road distance (OSRM) come from free services, asked directly by your phone without any personal data beyond the place.
+The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim), road distance (OSRM) and the reach map (CARTO's map of OpenStreetMap) come from free services, asked directly by your phone without any personal data beyond the place.
 
 ## Good to know
 
@@ -195,7 +195,7 @@ Nothing needs doing: Cloudflare redeploys the bridge and GitHub Pages updates th
 - [skodaconnect/myskoda](https://github.com/skodaconnect/myskoda) (MIT, end of life): how the extras talk to the older app interface
 - [Ionic Framework](https://ionicframework.com) 8 and [Vue](https://vuejs.org) 3 (MIT)
 - Google Maps (keyless embed) for the parked position
-- [Open-Meteo](https://open-meteo.com) weather and past temperatures (CC BY 4.0), [OpenStreetMap](https://www.openstreetmap.org/copyright) data via Overpass and Nominatim (ODbL), and [OSRM](https://project-osrm.org) routing
+- [Open-Meteo](https://open-meteo.com) weather and past temperatures (CC BY 4.0), [OpenStreetMap](https://www.openstreetmap.org/copyright) data via Overpass and Nominatim (ODbL), [OSRM](https://project-osrm.org) routing, and the [CARTO](https://carto.com/attributions) map style for the reach map
 - [Geist](https://vercel.com/font) typeface (SIL Open Font License)
 
 ## Support the developer

@@ -68,41 +68,40 @@
             </template>
           </div>
 
-          <template v-if="favs.length">
-            <div class="h">Your chargers</div>
-            <ion-list class="inset" lines="full">
-              <ion-item v-for="c in favsNear" :key="'f' + c.id" button :detail="false" :href="mapsUrl(c)" target="_blank">
-                <ion-icon slot="start" :icon="star" color="warning" />
-                <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.types?.join(", ") || null, c.m != null ? (c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km") + " from the car" : null].filter(Boolean).join(" · ") }}</span></ion-label>
-                <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
-                  <button class="starbtn" @click.prevent.stop="toggleFav(c)" aria-label="Remove from your chargers"><ion-icon :icon="star" /></button></span>
+          <div class="h row"><span>Chargers near the car</span>
+            <button v-if="loadedAt" class="link small" :disabled="chLoading" @click="findChargers">{{ chLoading ? "Updating…" : "Updated " + ago(loadedAt) }}</button></div>
+          <div class="card ch">
+            <div class="filters" role="tablist" aria-label="Show">
+              <button v-for="f in filterList" :key="f.id" role="tab" :aria-selected="filter === f.id" :class="['fchip', { on: filter === f.id }]" @click="filter = f.id">{{ f.label }}<span v-if="f.n != null" class="n">{{ f.n }}</span></button>
+            </div>
+            <div v-if="chLoading && !list.length" class="skeleton" style="height:180px"></div>
+            <ion-list v-else-if="list.length" lines="full" class="chl">
+              <ion-item v-for="c in list.slice(0, showAll ? 30 : 6)" :key="c.id" button :detail="false" :href="mapsUrl(c)" target="_blank" :aria-label="`${c.name}, directions in ${mapsName()}`">
+                <span slot="start" class="ic-badge" :class="{ fast: c.fast }"><ion-icon :icon="c.fast ? flashOutline : batteryChargingOutline" /></span>
+                <ion-label class="ion-text-wrap"><b class="cn">{{ c.name }}</b>
+                  <span class="sub">{{ [far(c.m), c.operator && c.operator !== c.name ? c.operator : null, c.types?.join(", ") || null].filter(Boolean).join(" · ") }}</span>
+                  <span class="chips mini">
+                    <span v-if="c.avail?.known" class="chip" :class="c.avail.free ? '' : 'bad'">{{ c.avail.free ? `${c.avail.free} of ${c.avail.total} free` : "All in use" }}</span>
+                    <span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
+                    <span v-if="priceOf(c) != null" class="chip off">{{ money(priceOf(c)) }}/kWh</span>
+                    <span v-if="c.fee === 'no'" class="chip">Free to use</span>
+                    <span v-if="c.mine" class="chip acc">Your network</span>
+                  </span></ion-label>
+                <button slot="end" class="starbtn" :class="{ on: isFav(c) }" @click.prevent.stop="toggleFav(c)" :aria-label="isFav(c) ? 'Remove from saved' : 'Save this charger'"><ion-icon :icon="isFav(c) ? star : starOutline" /></button>
               </ion-item>
             </ion-list>
-          </template>
-          <div class="h">Chargers nearby</div>
-          <ion-list v-if="chargers.length" class="inset" lines="full">
-            <ion-item v-for="c in shown.slice(0, showAll ? 25 : 6)" :key="c.id" button :detail="false" :href="mapsUrl(c)" target="_blank">
-              <ion-icon slot="start" :icon="c.fast ? flashOutline : batteryChargingOutline" :color="c.fast ? 'warning' : undefined" />
-              <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">{{ [c.operator !== c.name ? c.operator : null, c.types.join(", ") || null, c.fee === "no" ? "free" : null].filter(Boolean).join(" · ") }}</span>
-                <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free` : `${c.avail.total} points` }}</span>
-                  <span v-if="c.priceDc != null" class="chip off">DC {{ money(c.priceDc) }}/kWh</span><span v-if="c.priceAc != null" class="chip off">AC {{ money(c.priceAc) }}/kWh</span>
-                  <span v-if="c.mine" class="chip acc">Your network</span></span></ion-label>
-              <span slot="end" class="end"><span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
-                <button class="starbtn" :class="{ on: isFav(c) }" @click.prevent.stop="toggleFav(c)" :aria-label="isFav(c) ? 'Remove from your chargers' : 'Add to your chargers'"><ion-icon :icon="isFav(c) ? star : starOutline" /></button><span class="muted small">{{ c.m < 1000 ? Math.round(c.m / 10) * 10 + " m" : num(c.m / 1000, 1) + " km" }}</span></span>
-            </ion-item>
-          </ion-list>
-          <div v-if="fromRegistry && chargers.length && (settings.networks || []).length" class="chips c"><button class="chip" :class="onlyMine ? 'acc' : 'off'" @click="onlyMine = !onlyMine">Only my networks</button></div>
-          <ion-button v-if="chargers.length > 6" class="btn soft" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${chargers.length}` }}</ion-button>
-          <ion-button v-if="!chargers.length" class="btn soft" :disabled="chLoading" @click="findChargers"><ion-icon slot="start" :icon="flashOutline" />{{ chLoading ? "Looking…" : chErr ? "Try again" : "Find chargers near the car" }}</ion-button>
-          <p v-if="chErr" class="muted small" style="margin:0 var(--s1)">{{ chErr }}</p>
-          <p v-if="chargers.length" class="muted small" style="margin:0 var(--s1)">{{ fromRegistry ? "From Greece's national charger registry: availability every 10 minutes, prices as the operators declare them. Tap one for directions." : "From OpenStreetMap, within 4 km. Availability isn't shown; tap one for directions." }}</p>
+            <div v-else class="empty muted small">{{ chErr || emptyText }}</div>
+            <ion-button v-if="list.length > 6" class="btn soft" expand="block" @click="showAll = !showAll">{{ showAll ? "Show fewer" : `Show all ${list.length}` }}</ion-button>
+            <ion-button v-if="chErr" class="btn soft" expand="block" @click="findChargers">Try again</ion-button>
+          </div>
+          <p class="muted small" style="margin:0 var(--s1)">Tap a charger for directions in {{ mapsName() }}, or the star to save it. {{ fromRegistry ? "From Greece's national registry: free points every 10 minutes, prices as the operators declare them." : "From OpenStreetMap, within 4 km; whether points are free isn't known." }}</p>
         </template>
       </div>
     </ion-content>
   </ion-page>
 </template>
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear, mapsUrl, mapsName } from "../lib/extra.js";
@@ -138,30 +137,55 @@ function setTicket() { const [h, m] = ticketAt.value.split(":").map(Number); con
 function quickTicket(min) { storeTicket(new Date(Date.now() + min * 60e3)); }
 function clearTicket() { localStorage.removeItem(tkey()); ticket.value = null; syncNotify(); }
 
-// your chargers, kept on this phone
+// saved chargers, kept on this phone
 const fkey = () => "myskoda.favchargers";
 const favs = ref(safeJson(localStorage.getItem(fkey())).list || []);
 const isFav = (c) => favs.value.some((f) => f.id === c.id);
 function toggleFav(c) {
-  favs.value = isFav(c) ? favs.value.filter((f) => f.id !== c.id) : [...favs.value, { id: c.id, name: c.name, lat: c.lat, lon: c.lon, maxKw: c.maxKw, types: c.types, fast: c.fast }];
+  favs.value = isFav(c) ? favs.value.filter((f) => f.id !== c.id) : [...favs.value, { id: c.id, name: c.name, lat: c.lat, lon: c.lon, maxKw: c.maxKw, types: c.types, fast: c.fast, operator: c.operator }];
   localStorage.setItem(fkey(), JSON.stringify({ list: favs.value }));
 }
-const favsNear = computed(() => favs.value.map((f) => ({ ...f, m: p.value?.lat != null ? distanceM(p.value, f) : null })).sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9)));
+const far = (m) => (m == null ? null : m < 1000 ? Math.round(m / 10) * 10 + " m" : num(m / 1000, 1) + " km");
+const priceOf = (c) => (c.fast ? c.priceDc ?? c.priceAc : c.priceAc ?? c.priceDc) ?? null;
 
-// public chargers near the car (OpenStreetMap)
-const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false), fromRegistry = ref(false), onlyMine = ref(false);
-const shown = computed(() => (onlyMine.value ? chargers.value.filter((c) => c.mine) : chargers.value));
+// chargers near the car: one list that loads by itself, nearest first, with a few filters
+const chargers = ref([]), chLoading = ref(false), chErr = ref(""), showAll = ref(false), fromRegistry = ref(false), loadedAt = ref(null);
+const filter = ref("all");
+const near = computed(() => {
+  const here = p.value?.lat != null ? p.value : null;
+  const all = new Map(chargers.value.map((c) => [c.id, c]));
+  for (const f of favs.value) if (!all.has(f.id)) all.set(f.id, { ...f, m: here ? distanceM(here, f) : null }); // saved ones further away
+  return [...all.values()].sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9));
+});
+const tests = { all: () => true, fast: (c) => c.fast, free: (c) => c.avail?.known && c.avail.free > 0, mine: (c) => c.mine, saved: (c) => isFav(c) };
+const filterList = computed(() => [
+  { id: "all", label: "Nearest" },
+  { id: "fast", label: "Fast", n: near.value.filter(tests.fast).length },
+  fromRegistry.value ? { id: "free", label: "Free now", n: near.value.filter(tests.free).length } : null,
+  fromRegistry.value && (settings.networks || []).length ? { id: "mine", label: "My networks", n: near.value.filter(tests.mine).length } : null,
+  favs.value.length ? { id: "saved", label: "Saved", n: favs.value.length } : null,
+].filter(Boolean));
+const list = computed(() => near.value.filter(tests[filter.value] || tests.all));
+const emptyText = computed(() => ({ fast: "No fast chargers within a few km.", free: "None free right now nearby.", mine: "None from your networks nearby.", saved: "Tap the star on a charger to save it." }[filter.value]
+  || (p.value?.lat == null ? "Where the car is isn't known yet." : "No public chargers within a few km.")));
 async function findChargers() {
+  if (p.value?.lat == null) return;
   chLoading.value = true; chErr.value = "";
   try {
     // in Greece: the national registry, with live availability and prices; elsewhere OpenStreetMap
     fromRegistry.value = inGreece(p.value);
     chargers.value = fromRegistry.value ? (await registryNear(p.value.lat, p.value.lon, 5000)).map((x) => ({ ...x, operator: x.op })) : await chargersNear(p.value.lat, p.value.lon);
-    if (!chargers.value.length) chErr.value = "No public chargers within a few km.";
+    loadedAt.value = new Date().toISOString();
   }
   catch (e) { chErr.value = e.message || "Couldn't load chargers."; }
   finally { chLoading.value = false; }
 }
+// load once the car's position is known, and again when the car has moved
+let loadedFor = null;
+watch(() => [p.value?.lat, p.value?.lon], () => {
+  if (p.value?.lat == null || (loadedFor && distanceM(loadedFor, p.value) < 200)) return;
+  loadedFor = { lat: p.value.lat, lon: p.value.lon }; findChargers();
+}, { immediate: true });
 onMounted(() => navigator.geolocation?.getCurrentPosition?.((me) => {
   if (!p.value?.lat) return;
   const m = distanceM({ lat: me.coords.latitude, lon: me.coords.longitude }, p.value);
@@ -200,4 +224,18 @@ const addrRest = computed(() => (p.value?.address ? p.value.address.split(",").s
 .chips.mini .chip { font-size: 11px; padding: 2px 7px; }
 .chips .chip { border: 0; }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
+.h.row { display: flex; align-items: baseline; justify-content: space-between; }
+.link { background: none; border: 0; color: var(--accent); font: inherit; padding: 0; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ch { padding: var(--s3) 0 var(--s2); display: grid; gap: var(--s2); }
+.ch > .btn { margin: 0 var(--s3); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--s2); padding: 0 var(--s3) var(--s1); }
+.filters::-webkit-scrollbar { display: none; }
+.fchip { flex: none; border: 1px solid var(--line); background: none; color: var(--text); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
+.fchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fchip .n { font-size: 12px; opacity: .7; }
+.chl { background: transparent; margin: 0; }
+.chl ion-item { --background: transparent; }
+.ic-badge.fast { background: var(--warn-bg); color: var(--warn); }
+.cn { font-weight: 600; }
+.empty { padding: var(--s4); text-align: center; }
 </style>

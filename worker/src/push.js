@@ -264,7 +264,7 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
     trips: (Array.isArray(trips) ? trips : []).slice(0, 5).filter((t) => t && !isNaN(Date.parse(t.when)) && Number.isFinite(Number(t.needPct)))
       .map((t) => ({ id: String(t.id || "").slice(0, 40), name: String(t.name || "Your trip").slice(0, 60), when: new Date(t.when).toISOString(), needPct: Math.round(Number(t.needPct)),
         stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
-    tripSent: old?.tripSent || [],
+    tripSent: old?.tripSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };
   await env.NOTIFY.put(k, JSON.stringify(rec));
   return rec;
@@ -319,6 +319,13 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
           }
           const { out, state } = detect(rec.state, now, rec.events, rec.name || "Your car", { at, prefs: rec.prefs, facts: rec.facts });
           msgs.push(...out); rec.state = state; rec.checked = at; delete rec.error;
+          // where the car charges, so the app can tell which charger (and price) each session was
+          if (now.charging && now.lat != null) {
+            const last = (rec.charges ||= [])[rec.charges.length - 1];
+            if (!last || at - last.to > 2 * 36e5 || metres(last, now) > 200) rec.charges.push({ from: at, to: at, lat: now.lat, lon: now.lon, dc: now.chargeType === "DC" });
+            else last.to = at;
+            rec.charges = rec.charges.slice(-80);
+          }
         }
       } catch (e) { rec.error = String(e.message || e).slice(0, 160); }
       let gone = false;

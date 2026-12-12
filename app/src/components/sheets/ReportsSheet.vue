@@ -37,6 +37,17 @@
           <ion-item v-if="cur.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label class="ion-text-wrap">{{ cur.petrol >= (cur.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}<span class="sub">A petrol car would have cost {{ money(cur.petrol) }}</span></ion-label><span slot="end" class="val" :class="cur.petrol >= (cur.cost || 0) ? 'ok' : 'warn'">{{ cur.petrol >= (cur.cost || 0) ? money(cur.petrol - (cur.cost || 0)) : money((cur.cost || 0) - cur.petrol) }}</span></ion-item>
           <ion-item v-if="cur.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(cur.co2) }} kg</span></ion-item>
         </ion-list>
+        <template v-if="spend?.list.length">
+          <div class="h">Where your charging money went</div>
+          <ion-list class="inset" lines="full">
+            <ion-item v-for="g in spend.list" :key="g.id">
+              <ion-icon slot="start" :icon="g.id === 'home' ? homeOutline : g.id === 'unknown' || g.id === 'fast' ? helpCircleOutline : flashOutline" :color="g.id === 'unknown' || g.id === 'fast' ? 'medium' : undefined" />
+              <ion-label class="ion-text-wrap">{{ g.label }}<span class="sub">{{ g.n }} session{{ g.n === 1 ? "" : "s" }} · {{ num(g.kwh) }} kWh{{ g.perKwh != null ? ` · ${money(g.perKwh)}/kWh${g.priced ? "" : " (your price)"}` : "" }}</span></ion-label>
+              <span slot="end" class="val">{{ g.cost != null ? money(g.cost) : "–" }}</span>
+            </ion-item>
+          </ion-list>
+          <p class="muted small" style="margin:0 var(--s1)">{{ spend.placed < spend.total ? `${spend.total - spend.placed} of ${spend.total} sessions have no place: the bridge notes where the car charges only while notifications are on. ` : "" }}Public prices come from Greece's charger registry, as the operators declare them; home and unknown places use your prices from Settings.</p>
+        </template>
         <ion-button v-if="off >= 1 && X()" class="btn soft" expand="block" @click="openModal('story', off)"><ion-icon slot="start" :icon="bookOutline" />{{ monthName(off) }} as a story</ion-button>
         <ion-button v-if="homeSessions.length" class="btn soft" expand="block" @click="expenseReport"><ion-icon slot="start" :icon="documentTextOutline" />Home charging statement (PDF)</ion-button>
         <p v-if="!X()" class="muted small" style="margin:0 var(--s1)">Distances come from the app's own odometer log and charging from charges it saw. Switch on Extras in Settings for Škoda's full trip and charging history.</p>
@@ -89,11 +100,12 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed, ref, onMounted, watch } from "vue";
 import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput } from "@ionic/vue";
-import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline, documentTextOutline, bookOutline } from "ionicons/icons";
+import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline, documentTextOutline, bookOutline, homeOutline, helpCircleOutline } from "ionicons/icons";
 import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, carName, carPlate, openModal } from "../../lib/store.js";
 import { sessionCost, shareFile } from "../../lib/extra.js";
+import { spendBy } from "../../lib/spend.js";
 import { num, minutes } from "../../lib/format.js";
 import { loadTripMonths } from "../../lib/insights.js";
 
@@ -144,7 +156,19 @@ function monthData(o) {
     cons, per100: cost != null && km ? (100 * cost) / km : null, petrol, co2: co2 != null ? Math.max(0, co2) : null, minutes: t?.totalMinutes || null, longest, month: monthStart(o).getMonth() };
 }
 const keyOfDate = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-const cur = computed(() => (loading.value ? null : monthData(off.value)));
+// spending by network for the month on screen
+const spend = ref(null);
+watch([off, hist], async () => {
+  const k = keyOf(off.value), ss = hist.value.filter((x) => String(x.start).slice(0, 7) === k || keyOfDate(x.start) === k);
+  spend.value = ss.length ? await spendBy(ss).catch(() => null) : null;
+}, { immediate: true });
+const cur = computed(() => {
+  if (loading.value) return null;
+  const m = monthData(off.value), sp = spend.value;
+  // with the real price of each charger where it's known
+  if (sp?.list.some((g) => g.cost != null)) { m.cost = sp.list.reduce((a, g) => a + (g.cost || 0), 0); m.per100 = m.km ? (100 * m.cost) / m.km : null; }
+  return m;
+});
 // home charging statement: the month's AC sessions at your home price (with the night rate where it applies)
 const homeSessions = computed(() => { if (loading.value) return []; const k = keyOf(off.value); return hist.value.filter((x) => (x.type || "AC") !== "DC" && (String(x.start).slice(0, 7) === k || keyOfDate(x.start) === k) && x.kwh > 0).sort((a, b) => String(a.start).localeCompare(String(b.start))); });
 function expenseReport() {

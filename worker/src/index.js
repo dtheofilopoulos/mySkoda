@@ -1114,7 +1114,7 @@ export default {
         if (path === "/api/notify/unsubscribe") { await unsubscribe(env, endpoint); return json({ ok: true }, 200, cors); }
         const rec = await getSub(env, endpoint);
         if (path === "/api/notify/status") return json(rec ? { subscribed: true, events: rec.events, prefs: rec.prefs || {}, limits: rec.limits || [], parking: rec.parking || null,
-          checked: rec.checked || null, error: rec.error || null } : { subscribed: false }, 200, cors);
+          checked: rec.checked || null, error: rec.error || null, charges: rec.charges || [] } : { subscribed: false }, 200, cors);
         if (path === "/api/notify/test") {
           if (!rec) throw new HttpError(404, "This phone isn't subscribed.");
           const st = await sendPush(env, rec.sub, { title: "Test notification", body: "It works. You'll hear from your car here.", tag: "test" });

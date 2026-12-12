@@ -14,6 +14,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ### Added
 - **A heads-up before you usually leave**: the app learns from your trips when you normally set off on each weekday, and 20 minutes before, a notification gives the battery, the range and the temperature (tap it to warm or cool the cabin). It's under Notifications › Your day, and it's on if you already have notifications.
+- **What charging really cost, by network**: Reports shows where each month's charging money went (Home, PPC blue, EKO and so on), with the registry's price for each public charger. The bridge notes where the car charges while notifications are on, so it fills in from now on. The month's energy cost uses these real prices.
 - **Charging stop, yes or no**: 15 minutes before a saved trip, a notification says whether today's battery is enough, so you can skip the stop, or where to stop (the charger you picked in the planner is now saved with the trip). Also under Notifications › Your day.
 
 ### Changed

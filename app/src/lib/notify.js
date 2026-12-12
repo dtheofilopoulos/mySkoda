@@ -3,6 +3,7 @@
 import { reactive } from "vue";
 import { S, settings, save, bridgeUrl, api, carName, safeJson } from "./store.js";
 import { tripRules, tripNotes } from "./plans.js";
+import { saveChargePlaces } from "./spend.js";
 
 export const EVENT_LABELS = [
   { id: "charged", group: "Charging", label: "Charging finished", sub: "When the car reaches its charge limit" },
@@ -51,6 +52,7 @@ export async function checkNotify() {
       if (sub && api) {
         const st = await api.req("/api/notify/status", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) });
         N.on = !!st.subscribed; N.lastCheck = st.checked; N.error = st.error || "";
+        saveChargePlaces(st.charges);
         if (st.subscribed && st.events) { settings.notifyEvents = st.events; save(); N.limits = st.limits || []; syncNotify(); }
       } else N.on = false;
     }

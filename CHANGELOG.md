@@ -5,6 +5,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
+- **Awards, like the Apple Watch's**, as badges in bronze to platinum like the rest: Perfect week (drive every day, Monday to Sunday), New day record, Efficiency record (your most efficient week yet), Perfect charging month (every charge stopping at 85 % or less) and Anniversary. Each level asks for more of them (like 1, 5, 20 and 52 perfect weeks).
+- **Limited editions**, earned only on the day: New Year's drive, Earth Day, World EV Day and Holiday drive (24–26 December), with a higher level for each year you do it again. They appear in the month before, and stay once you have them.
+- **Days on the road** badge: drive on 30, 100, 365 and 1,000 different days.
 - **This week's fuel price where the car is**: the "versus a petrol car" figures (savings, cost per km, CO₂, the monthly story) use this week's price in the country the car is in, from the European Commission's Weekly Oil Bulletin (all EU countries, free, updated weekly; your bridge reads it at most twice a day and keeps the last copy). Outside the EU, or with it switched off, your own price is used. Compare with a petrol or a diesel car: Reports › Compared with.
 - **Weather on the way**, in the trip planner: snow, ice, thunderstorms, heavy rain, strong wind and fog where and when you'd pass them (like "Snow near Lamia, around 9:00"), for leaving now or at the time you set. Cold, rain and a headwind take more energy, so what you'll need and "Needs a stop" allow for it. Saved trips keep the road, and 15 minutes before you leave the notification checks the forecast again and mentions anything to watch for. From Open-Meteo, free.
 - **"Reached a level" notification**: pick a level (like 80 %) and get told when the car passes it while it keeps charging to your limit. Under Notifications › Charging.
@@ -20,6 +23,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **Early bird, Night owl and Weekend warrior** never counted trips where Škoda sends only the time of day; they now do.
 - **Badges › Next up**: it read awkwardly ("Bronze Planted a forest · 0.4 trees to Bronze Planted a forest"). Now the badge's name comes first, with the level you're working towards underneath ("Planted a forest · Bronze · 0.4 trees to go"), and the percentages line up.
 - **Badges you already have** now show a ring for how close you are to the next level, like the ones you haven't earned yet (a silver Long hauler on its way to gold showed no progress).
 - **A distance goal you've passed** said "294 of 100 km"; it now says "Done · 294 km so far", in green.

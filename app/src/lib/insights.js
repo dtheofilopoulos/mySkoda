@@ -3,6 +3,7 @@
 import { fuelPrice, co2PerLitre } from "./fuel.js";
 import { S, settings, api, safeJson, dec, chargeSessions, batteryKwh, parkSamples, X, price } from "./store.js";
 import { sessionCost } from "./extra.js";
+import { parseWhen } from "./format.js";
 
 // ------------------------------------------------------------------ data
 const monthStart = (o) => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - o); return d; };
@@ -42,7 +43,12 @@ export function flatten(months) {
   const days = new Map(), trips = new Map();
   for (const m of Object.values(months || {})) {
     for (const d of m?.days || []) { const k = day10(d.date); if (k && (d.km || 0) >= (days.get(k)?.km || 0)) days.set(k, { ...d, date: k }); }
-    for (const t of m?.tripList || []) { const k = `${t.date}|${t.start || ""}|${t.km}|${t.from}`; if (!trips.has(k)) trips.set(k, t); }
+    for (const t of m?.tripList || []) {
+      const k = `${t.date}|${t.start || ""}|${t.km}|${t.from}`; if (trips.has(k)) continue;
+      // Škoda may give only the time of day: make every start a full date and time, so hours, weekdays and order are right
+      const w = parseWhen(t.start, t.date);
+      trips.set(k, w?.hasTime ? { ...t, start: w.d.toISOString() } : { ...t, start: null });
+    }
   }
   return { days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)), trips: [...trips.values()].filter((t) => t.km > 0).sort((a, b) => String(a.start || a.date).localeCompare(String(b.start || b.date))) };
 }

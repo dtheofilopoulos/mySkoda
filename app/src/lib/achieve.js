@@ -42,7 +42,9 @@ function families(o, ctx = {}) {
   const winterDays = days.filter((d) => d.km > 0 && [11, 0, 1].includes(month(d.date)) && Date.parse(d.date) > Date.now() - 100 * 864e5).length;
   const summerTrips = trips.filter((t) => t.km >= 100 && [5, 6, 7].includes(month(t.start || t.date)) && Date.parse(t.start || t.date) > Date.now() - 100 * 864e5).length;
 
+  const aw = awards(o, { days, local, hist });
   return [
+    ...aw,
     { id: "distance", group: "Distance", icon: "road", title: "Distance", unit: "km", value: odo, tiers: [1000, 10000, 50000, 100000], how: (x) => `${fmt(x)} km on the odometer` },
     { id: "long", group: "Distance", icon: "compass", title: "Long hauler", unit: "km", value: longest, tiers: [100, 200, 400], how: (x) => `One trip of ${x} km` },
     { id: "road", group: "Distance", icon: "map", title: "Road tripper", unit: "trips", value: roadTrips, tiers: [1, 5, 20], how: (x) => `${x} trip${x > 1 ? "s" : ""} over 150 km` },
@@ -51,6 +53,7 @@ function families(o, ctx = {}) {
     { id: "ecomonth", group: "Efficiency", icon: "gauge", title: "Efficient month", unit: "kWh/100", value: bestMonth, lower: true, tiers: [17, 15.5, 14], how: (x) => `A month of 300 km+ under ${x} kWh/100 km` },
     { id: "score", group: "Efficiency", icon: "steering", title: "Smooth operator", unit: "points", value: score ?? 0, tiers: [70, 80, 90], how: (x) => `Škoda driving score of ${x}+` , hidden: score == null },
     { id: "kmeuro", group: "Efficiency", icon: "coin", title: "Penny pincher", unit: "km per €", value: kmEuro, tiers: [20, 30, 40], how: (x) => `${x} km for each € of energy` },
+    { id: "drivedays", group: "Habits", icon: "cal", title: "Days on the road", unit: "days", value: days.filter((d) => d.km > 0).length, tiers: [30, 100, 365, 1000], how: (x) => `Drive on ${fmt(x)} different days` },
     { id: "streak", group: "Habits", icon: "flame", title: "On a roll", unit: "days", value: o.streak?.best || 0, tiers: [7, 30, 100], how: (x) => `${x} days of driving in a row` },
     { id: "early", group: "Habits", icon: "sunrise", title: "Early bird", unit: "trips", value: early, tiers: [1, 10, 50], how: (x) => `${x} trip${x > 1 ? "s" : ""} before 6 am` },
     { id: "owl", group: "Habits", icon: "moon", title: "Night owl", unit: "trips", value: owl, tiers: [1, 10, 50], how: (x) => `${x} trip${x > 1 ? "s" : ""} after midnight` },
@@ -71,6 +74,55 @@ function families(o, ctx = {}) {
     { id: "winterseason", group: "Seasons", icon: "snow", title: "Winter season", unit: "days", value: winterDays, tiers: [10, 30, 60], how: (x) => `Drive on ${x} days this December–February`, hidden: !winter && !winterDays },
     { id: "summerseason", group: "Seasons", icon: "sun", title: "Summer road trips", unit: "trips", value: summerTrips, tiers: [1, 3, 8], how: (x) => `${x} trip${x > 1 ? "s" : ""} of 100 km+ this June–August`, hidden: !summer && !summerTrips },
   ].filter((f) => !f.hidden);
+}
+
+
+// ---------------------------------------------------------------- awards, like the Apple Watch's
+// Perfect weeks, new records, anniversaries and limited editions, in bronze to platinum like every other badge.
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const mondayOf = (ds) => { const d = new Date(ds + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return iso(d); };
+const LIMITED = [
+  { id: "newyear", md: "01-01", icon: "star", title: "New Year's drive", how: "Drive on New Year's Day" },
+  { id: "earthday", md: "04-22", icon: "earth", title: "Earth Day", how: "Drive electric on Earth Day, 22 April" },
+  { id: "evday", md: "09-09", icon: "bolt", title: "World EV Day", how: "Drive on World EV Day, 9 September" },
+  { id: "holiday", md: ["12-24", "12-25", "12-26"], icon: "gift", title: "Holiday drive", how: "Drive between 24 and 26 December" },
+];
+function awards(o, { days, local, hist }) {
+  const driven = days.filter((d) => d.km > 0), on = new Set(driven.map((d) => d.date)), today = iso(new Date());
+  // perfect weeks: the car out every day, Monday to Sunday
+  const weeks = {}; for (const d of driven) (weeks[mondayOf(d.date)] ||= new Set()).add(d.date);
+  const thisMon = mondayOf(today);
+  const perfect = Object.entries(weeks).filter(([w, s]) => w !== thisMon && s.size >= 7).length;
+  // records: a new best day (after two weeks of data), a new most efficient week of 50 km+ (after four weeks)
+  let best = 0, dayRec = 0; driven.forEach((d, i) => { if (d.km > best) { if (i >= 14) dayRec++; best = d.km; } });
+  const wk = Object.values(driven.reduce((m, d) => { const k = mondayOf(d.date), x = (m[k] ||= { k, km: 0, e: 0 }); x.km += d.km; if (d.electric > 3) x.e += d.electric * d.km; return m; }, {}))
+    .filter((x) => x.km >= 50 && x.e).sort((a, b) => a.k.localeCompare(b.k));
+  let low = Infinity, effRec = 0; wk.forEach((x, i) => { const c = x.e / x.km; if (c < low) { if (i >= 4) effRec++; low = c; } });
+  // perfect charging months: three or more charges, every one stopping at 85 % or less
+  const cm = {}; for (const c of [...local.map((x) => ({ at: x.start, soc: x.socEnd })), ...hist.map((x) => ({ at: x.start, soc: x.socEnd }))]) {
+    if (c.soc == null || !c.at) continue; const k = iso(new Date(c.at)).slice(0, 7); const x = (cm[k] ||= { n: 0, ok: true }); x.n++; if (c.soc > 85) x.ok = false; }
+  const gentleMonths = Object.entries(cm).filter(([k, x]) => k !== today.slice(0, 7) && x.n >= 3 && x.ok).length;
+  // anniversaries: whole years since the first day the app knows about
+  const first = driven[0]?.date, years = first ? Math.floor((Date.now() - Date.parse(first)) / (365.25 * 864e5)) : 0;
+  const pl = (x, one, many) => `${x} ${x > 1 ? many : one}`;
+  const out = [
+    { id: "perfectweek", group: "Awards", icon: "cal", title: "Perfect week", unit: "weeks", value: perfect, tiers: [1, 5, 20, 52],
+      how: (x) => `${pl(x, "week", "weeks")} driving every day, Monday to Sunday` },
+    { id: "dayrecord", group: "Awards", icon: "star", title: "New day record", unit: "records", value: dayRec, tiers: [1, 5, 15], how: (x) => `Beat your most km in one day ${x > 1 ? `${x} times` : "once"}` },
+    { id: "effrecord", group: "Awards", icon: "leaf", title: "Efficiency record", unit: "records", value: effRec, tiers: [1, 5, 15], how: (x) => `Your most efficient week yet (50 km+), ${x > 1 ? `${x} times` : "once"}` },
+    { id: "gentlemonth", group: "Awards", icon: "battery", title: "Perfect charging month", unit: "months", value: gentleMonths, tiers: [1, 3, 12],
+      how: (x) => `${pl(x, "month", "months")} with 3+ charges, all stopping at 85 % or less` },
+    { id: "anniversary", group: "Awards", icon: "gift", title: "Anniversary", unit: "years", value: years + (first && !years ? Math.min(0.99, (Date.now() - Date.parse(first)) / (365.25 * 864e5)) : 0),
+      tiers: [1, 2, 5, 10], how: (x) => `${pl(x, "year", "years")} of driving with the app` },
+  ];
+  // limited editions: earned on the day, once a year; shown once earned or in the month before
+  for (const l of LIMITED) {
+    const mds = [].concat(l.md), yrs = new Set([...on].filter((d) => mds.includes(d.slice(5))).map((d) => d.slice(0, 4)));
+    const soon = mds.some((md) => { const t = Date.parse(`${today.slice(0, 4)}-${md}T23:59:59`); return t >= Date.now() && t - Date.now() < 31 * 864e5; });
+    if (yrs.size || soon) out.push({ id: l.id, group: "Limited edition", icon: l.icon, title: l.title, unit: "years", value: yrs.size, tiers: [1, 3, 5],
+      how: (x) => `${l.how}${x > 1 ? `, in ${x} different years` : ""}` });
+  }
+  return out;
 }
 
 /** Medals, points and level from the families. */

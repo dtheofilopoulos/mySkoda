@@ -432,12 +432,12 @@ await t("more notifications: night, open, moved, cabin, slow charging, plug-in r
   const run = (prev, now, when, extra = {}) => detect(prev, now, all, "Rocky", { at: at(when), prefs: { ...ATH, ...extra }, facts: { serviceDue: "2027-01-05" } });
   // unlocked at 23:30 Athens (21:30 UTC): once a night
   let r = run(null, { locked: false, lat: 38, lon: 23.7 }, "2026-12-12T21:30:00Z");
-  assert.ok(r.out.some((m) => m.title === "Rocky is unlocked tonight"));
+  assert.ok(r.out.some((m) => m.title === "Unlocked tonight · Rocky"));
   assert.ok(!run(r.state, { locked: false, lat: 38, lon: 23.7 }, "2026-12-12T21:45:00Z").out.some((m) => /tonight/.test(m.title)));
   // the boot open on two checks
   r = run(null, { locked: true, open: ["boot"] }, "2026-12-12T10:00:00Z");
   assert.ok(!r.out.some((m) => m.tag === "open"));
-  assert.equal(run(r.state, { locked: true, open: ["boot"] }, "2026-12-12T10:15:00Z").out.find((m) => m.tag === "open").title, "Rocky: boot open");
+  assert.equal(run(r.state, { locked: true, open: ["boot"] }, "2026-12-12T10:15:00Z").out.find((m) => m.tag === "open").title, "Open · boot");
   // moved 2 km at 03:00 Athens: theft alert; at noon only in Away mode
   r = run({ lat: 38, lon: 23.7 }, { lat: 38.018, lon: 23.7, address: "Marousi" }, "2026-12-13T01:00:00Z");
   assert.match(r.out.find((m) => m.tag === "moved").body, /moved 2 km and is near Marousi/);
@@ -445,15 +445,16 @@ await t("more notifications: night, open, moved, cabin, slow charging, plug-in r
   assert.ok(run({ lat: 38, lon: 23.7 }, { lat: 38.018, lon: 23.7 }, "2026-12-13T10:00:00Z", { away: true }).out.some((m) => m.tag === "moved"));
   // cabin ready once climate passes its ready time
   r = run(null, { climateOn: true, readyAt: "2026-12-12T07:10:00Z", targetC: 22 }, "2026-12-12T07:12:00Z");
-  assert.equal(r.out.find((m) => m.tag === "climate").body, "Rocky is at 22 °C.");
+  assert.deepEqual(["title", "body"].map((k) => r.out.find((m) => m.tag === "climate")[k]), ["Cabin ready · 22 °C", "Rocky is ready to drive."]);
   // charging slower than usual (AC 11 kW, then 3.7)
   let st = null;
   for (const kw of [11, 11, 11, 11]) st = run(st, { charging: true, powerKw: kw, socPct: 50 }, "2026-12-12T12:00:00Z").state;
   r = run(st, { charging: true, powerKw: 3.7, socPct: 55 }, "2026-12-12T12:15:00Z");
-  assert.match(r.out.find((m) => m.title === "Charging is slow").body, /3.7 kW, usually about 11 kW/);
+  assert.equal(r.out.find((m) => m.tag === "charge").title, "Slow charging · 3.7 kW");
+  assert.match(r.out.find((m) => m.tag === "charge").body, /usually charges at about 11 kW/);
   // plug in tonight at 20:00 Athens, below 40 %, once a day
   r = run(null, { socPct: 31, pluggedIn: false, rangeKm: 110 }, "2026-12-12T18:05:00Z");
-  assert.equal(r.out.find((m) => m.tag === "plug").body, "Rocky is at 31 % (110 km).");
+  assert.deepEqual(["title", "body"].map((k) => r.out.find((m) => m.tag === "plug")[k]), ["Plug in tonight? · 31 %", "Rocky has 110 km left."]);
   assert.ok(!run(r.state, { socPct: 30, pluggedIn: false }, "2026-12-12T18:20:00Z").out.some((m) => m.tag === "plug"));
   // service in 24 days, key in 10 days
   r = run(null, { keyExpiresAt: "2026-12-22T00:00:00Z" }, "2026-12-12T09:00:00Z");
@@ -473,6 +474,20 @@ await t("a heads-up before your usual departure, once a day", async () => {
   assert.equal(dueJobs(rec, Date.parse("2026-12-11T05:57:00Z")).length, 0, "not twice");
   assert.equal(dueJobs({ ...rec, leaveDay: null }, Date.parse("2026-12-12T05:52:00Z")).length, 0, "not on Saturday");
   assert.equal(dueJobs({ ...rec, events: [] }, Date.parse("2026-12-11T05:52:00Z")).length, 0, "only when switched on");
+});
+await t("watch-friendly alerts: the fact first, a level you pick, and one alert for unlocked and open", async () => {
+  const at = Date.parse("2026-12-12T10:00:00Z"), ctx = { at, prefs: { tz: "Europe/Athens", alertPct: 80 } };
+  const was = { charging: true, socPct: 76, targetPct: 100, flags: {} };
+  const r = detect(was, { charging: true, socPct: 81, targetPct: 100, rangeKm: 300, pluggedIn: true }, ["chargedTo"], "Rocky", ctx);
+  assert.deepEqual(r.out.map((m) => [m.title, m.body]), [["80 % reached · 300 km", "Rocky is still charging to 100 %."]]);
+  assert.equal(detect({ ...was, socPct: 82 }, { charging: true, socPct: 85, targetPct: 100 }, ["chargedTo"], "Rocky", ctx).out.length, 0, "only when it crosses the level");
+  assert.equal(detect(was, { charging: true, socPct: 81, targetPct: 80 }, ["chargedTo"], "Rocky", ctx).out.length, 0, "not when that's the limit anyway");
+  const done = detect({ charging: true, socPct: 99, targetPct: 100 }, { charging: false, socPct: 100, targetPct: 100, rangeKm: 367 }, ["charged"], "Rocky", ctx);
+  assert.equal(done.out[0].title, "Charged · 100 % · 367 km");
+  // left unlocked with the boot open, both for a while: one alert
+  const st = { locked: false, open: ["boot"], flags: {} };
+  const both = detect(st, { locked: false, open: ["boot"] }, ["unlocked", "open"], "Rocky", { at: Date.parse("2026-12-12T08:00:00Z"), prefs: { tz: "Europe/Athens" } });
+  assert.deepEqual(both.out.map((m) => m.title), ["Unlocked and open · boot"]);
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };
@@ -514,7 +529,7 @@ await t("storm, far from home, documents", async () => {
   assert.match(run(null, { storm: { hail: true, when: "Around 16:00", gust: 80 } }).out[0].body, /Around 16:00, gusts up to 80 km\/h/);
   // Nafplio (≈110 km away by air) with 120 km left: warn once
   let r = run(null, { lat: 37.567, lon: 22.806, rangeKm: 120 });
-  assert.equal(r.out[0].title, "Charge before heading home");
+  assert.match(r.out[0].title, /^Charge before home · \d+ km left$/);
   assert.equal(run(r.state, { lat: 37.567, lon: 22.806, rangeKm: 118 }).out.length, 0);
   assert.equal(run(null, { lat: 37.567, lon: 22.806, rangeKm: 260 }).out.length, 0);
   r = run(null, {}, { facts: { docs: [{ name: "Insurance", expires: "2026-12-20" }, { name: "Road tax", expires: "2027-06-01" }] } });

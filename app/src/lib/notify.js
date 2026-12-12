@@ -8,6 +8,7 @@ import { saveChargePlaces } from "./spend.js";
 export const EVENT_LABELS = [
   { id: "charged", group: "Charging", label: "Charging finished", sub: "When the car reaches its charge limit" },
   { id: "stopped", group: "Charging", label: "Charging stopped early", sub: "Stopped below the limit while still plugged in" },
+  { id: "chargedTo", group: "Charging", label: "Reached a level", sub: "While it keeps charging, like 80 % when you're waiting to leave" },
   { id: "chargeStarted", group: "Charging", label: "Charging started", sub: "With the power and the battery %" },
   { id: "chargeSlow", group: "Charging", label: "Charging slower than usual", sub: "Under half the usual power at home" },
   { id: "plugTonight", group: "Charging", label: "Plug in tonight", sub: "An evening reminder when the battery is low" },
@@ -72,7 +73,7 @@ function payload(sub) {
   const park = safeJson(localStorage.getItem("myskoda.parkend." + settings.vin));
   return { subscription: sub.toJSON(), vin: settings.vin, events: events(), name: carName(),
     prefs: { tz, nightFrom: settings.nightFrom || "23:00", nightTo: settings.nightTo || "06:00", plugPct: Number(settings.plugPct) || 40, plugAt: settings.plugAt || "20:00",
-      away: !!settings.away, home: home ? { lat: home.lat, lon: home.lon } : null, habits: settings.habits || {} },
+      away: !!settings.away, alertPct: settings.alertPct || 80, home: home ? { lat: home.lat, lon: home.lon } : null, habits: settings.habits || {} },
     facts: { serviceDue: m?.inspectionDays != null ? new Date(Date.now() + m.inspectionDays * 864e5).toISOString().slice(0, 10) : null, docs },
     limits: [...(settings.limitRules || []), ...tripRules()], trips: tripNotes(), parking: park?.endsAt && Date.parse(park.endsAt) > Date.now() ? park : null };
 }

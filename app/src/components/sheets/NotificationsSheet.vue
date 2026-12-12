@@ -18,6 +18,12 @@
             <ion-label class="ion-text-wrap">{{ e.label }}<span class="sub">{{ e.id === "leaveSoon" ? (habitsText() ? `You usually leave ${habitsText()}. A heads-up 20 minutes before, with the battery and the weather` : "Learning when you usually leave from your trips: it needs a few weeks of driving") : e.sub }}</span></ion-label>
             <ion-toggle slot="end" :key="e.id + rev" :checked="eventOn(e.id)" @ionChange="pick(e.id, $event.detail.checked)" :aria-label="e.label" />
           </ion-item>
+          <ion-item v-if="g === 'Charging' && eventOn('chargedTo')">
+            <ion-label>Tell me at</ion-label>
+            <ion-select slot="end" interface="action-sheet" :value="settings.alertPct || 80" @ionChange="settings.alertPct = $event.detail.value; save(); syncNotify()" aria-label="Level">
+              <ion-select-option v-for="v in [50, 60, 70, 75, 80, 85, 90, 95]" :key="v" :value="v">{{ v }} %</ion-select-option>
+            </ion-select>
+          </ion-item>
         </ion-list>
       </template>
 
@@ -50,7 +56,7 @@
 <script setup>
 import { habitsText } from "../../lib/habits.js";
 import { ref } from "vue";
-import { IonList, IonItem, IonLabel, IonIcon, IonToggle, IonButton, IonRange } from "@ionic/vue";
+import { IonList, IonItem, IonLabel, IonIcon, IonToggle, IonButton, IonRange, IonSelect, IonSelectOption } from "@ionic/vue";
 import { notificationsOutline, moonOutline, flashOutline, shieldOutline } from "ionicons/icons";
 import { settings, save, toast, ago } from "../../lib/store.js";
 import { N, EVENT_LABELS, checkNotify, enableNotify, disableNotify, setEvent, eventOn, testNotify, pushBlocker, syncNotify } from "../../lib/notify.js";

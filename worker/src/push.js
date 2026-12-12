@@ -97,7 +97,7 @@ export async function sendPush(env, sub, msg) {
   return r.status;
 }
 
-export const EVENTS = ["charged", "stopped", "unlocked", "low", "moved", "open", "unlockedNight", "plugTonight", "cabinReady", "chargeStarted", "chargeSlow", "service", "key", "weekly", "storm", "farHome", "docs", "leaveSoon", "tripStop"];
+export const EVENTS = ["charged", "stopped", "unlocked", "low", "moved", "open", "unlockedNight", "plugTonight", "cabinReady", "chargeStarted", "chargeSlow", "service", "key", "weekly", "storm", "farHome", "docs", "leaveSoon", "tripStop", "chargedTo"];
 
 // local clock in the person's time zone
 function local(ms, tz) {
@@ -121,51 +121,55 @@ export function detect(prev, now, events, name = "Your car", ctx = {}) {
   const night = inWindow(L.hm, toMin(pr.nightFrom, 23 * 60), toMin(pr.nightTo, 6 * 60));
   if (prev && prev.charging && !now.charging) {
     const target = now.targetPct ?? prev.targetPct ?? 100;
-    if (now.socPct != null && now.socPct >= target - 2) { if (on("charged")) out.push({ title: `${name} is charged`, body: `${now.socPct} %${now.rangeKm != null ? ` · ${now.rangeKm} km range` : ""}.`, tag: "charge" }); }
-    else if (now.pluggedIn && on("stopped")) out.push({ title: "Charging stopped", body: `${name} stopped at ${now.socPct ?? "?"} % and is still plugged in.`, tag: "charge", urgent: true });
+    if (now.socPct != null && now.socPct >= target - 2) { if (on("charged")) out.push({ title: `Charged · ${now.socPct} %${now.rangeKm != null ? ` · ${now.rangeKm} km` : ""}`, body: `${name} is ready to go.`, tag: "charge" }); }
+    else if (now.pluggedIn && on("stopped")) out.push({ title: `Charging stopped · ${now.socPct ?? "?"} %`, body: `${name} is still plugged in. Check the charger or the cable.`, tag: "charge", urgent: true });
   }
+  // a level you picked (like 80 % when you're waiting to leave), while it carries on charging
+  const ap = Number(pr.alertPct);
+  if (ap > 0 && on("chargedTo") && now.charging && now.socPct >= ap && prev?.socPct != null && prev.socPct < ap && (now.targetPct ?? 100) > ap + 2)
+    out.push({ title: `${ap} % reached${now.rangeKm != null ? ` · ${now.rangeKm} km` : ""}`, body: `${name} is still charging to ${now.targetPct ?? 100} %.`, tag: "charge" });
   // charging started, and charging much slower than usual (AC)
   if (prev && !prev.charging && now.charging && on("chargeStarted"))
-    out.push({ title: "Charging started", body: `${name} is charging${now.powerKw ? ` at ${now.powerKw} kW` : ""}${now.socPct != null ? `, now ${now.socPct} %` : ""}.`, tag: "charge" });
+    out.push({ title: `Charging${now.socPct != null ? ` · ${now.socPct} %` : ""}${now.powerKw ? ` · ${now.powerKw} kW` : ""}`, body: `${name} started charging.`, tag: "charge" });
   const kws = (prev?.kws || []).slice(-12);
   if (now.charging && now.powerKw > 0 && now.chargeType !== "DC") {
     const usual = kws.length >= 3 ? [...kws].sort((a, b) => a - b)[kws.length >> 1] : null;
     if (usual >= 3 && now.powerKw < usual * 0.5 && prev?.charging && now.socPct < 95 && !flags.slow) {
-      if (on("chargeSlow")) out.push({ title: "Charging is slow", body: `${name} is charging at ${now.powerKw} kW, usually about ${usual} kW. Check the charger or the cable.`, tag: "charge" });
+      if (on("chargeSlow")) out.push({ title: `Slow charging · ${now.powerKw} kW`, body: `${name} usually charges at about ${usual} kW here. Check the charger or the cable.`, tag: "charge" });
       flags.slow = true;
     }
     if (now.powerKw >= 1) kws.push(now.powerKw);
   }
   if (!now.charging) flags.slow = false;
   // unlocked on two checks in a row (so not while you're getting in), once per unlock
-  if (now.locked === false && prev?.locked === false && !flags.unlocked) { if (on("unlocked")) out.push({ title: `${name} is unlocked`, body: "It has been unlocked for a while. Lock it in the app.", tag: "lock", urgent: true }); flags.unlocked = true; }
+  if (now.locked === false && prev?.locked === false && !flags.unlocked) { if (on("unlocked")) out.push({ title: `Unlocked · ${name}`, body: "Unlocked for a while. Lock it in the app.", tag: "lock", urgent: true }); flags.unlocked = true; }
   if (now.locked !== false) flags.unlocked = false;
   // unlocked at night: once a night
   if (now.locked === false && night && flags.nightLock !== L.day && !now.inMotion) {
-    if (on("unlockedNight")) out.push({ title: `${name} is unlocked tonight`, body: "Lock it in the app before you go to sleep.", tag: "lock", urgent: true });
+    if (on("unlockedNight")) out.push({ title: `Unlocked tonight · ${name}`, body: "Lock it in the app before you go to sleep.", tag: "lock", urgent: true });
     flags.nightLock = L.day;
   }
   // something left open (doors, windows, boot, bonnet) on two checks in a row, while parked
   const open = now.open || [], wasOpen = prev?.open || [];
   const still = open.filter((x) => wasOpen.includes(x));
-  if (still.length && !now.inMotion && !flags.open) { if (on("open")) out.push({ title: `${name}: ${still.join(", ")} open`, body: "Left open for a while.", tag: "open", urgent: true }); flags.open = true; }
+  if (still.length && !now.inMotion && !flags.open) { if (on("open")) out.push({ title: `Open · ${still.join(", ")}`, body: `${name} has been left open for a while.`, tag: "open", urgent: true }); flags.open = true; }
   if (!open.length) flags.open = false;
   // moved while parked: at night, or any time in Away mode
   if (prev?.lat != null && now.lat != null && (night || pr.away) && metres(prev, now) > 300 && on("moved")) {
-    out.push({ title: `${name} is moving`, body: `It moved ${Math.round(metres(prev, now) / 100) / 10} km${now.address ? ` and is near ${now.address}` : ""}.${pr.away ? "" : " If that's you, ignore this."}`, tag: "moved", urgent: true });
+    out.push({ title: `Moving · ${Math.round(metres(prev, now) / 100) / 10} km`, body: `It moved ${Math.round(metres(prev, now) / 100) / 10} km${now.address ? ` and is near ${now.address}` : ""}.${pr.away ? "" : " If that's you, ignore this."}`, tag: "moved", urgent: true });
   }
   // cabin ready: climate on and its ready time passed
   if (now.climateOn && now.readyAt && Date.parse(now.readyAt) <= at && !flags.cabin) {
-    if (on("cabinReady")) out.push({ title: "Cabin ready", body: `${name} is at ${now.targetC ?? "the set"} °C.`, tag: "climate" });
+    if (on("cabinReady")) out.push({ title: `Cabin ready${now.targetC != null ? ` · ${now.targetC} °C` : ""}`, body: `${name} is ready to drive.`, tag: "climate" });
     flags.cabin = true;
   }
   if (!now.climateOn) flags.cabin = false;
-  if (now.socPct != null && now.socPct <= 20 && !now.pluggedIn && !flags.low) { if (on("low")) out.push({ title: "Battery low", body: `${name} is at ${now.socPct} %${now.rangeKm != null ? ` (${now.rangeKm} km)` : ""}.`, tag: "low" }); flags.low = true; }
+  if (now.socPct != null && now.socPct <= 20 && !now.pluggedIn && !flags.low) { if (on("low")) out.push({ title: `Battery low · ${now.socPct} %${now.rangeKm != null ? ` · ${now.rangeKm} km` : ""}`, body: `${name} needs charging soon.`, tag: "low" }); flags.low = true; }
   if (now.socPct != null && now.socPct > 25) flags.low = false;
   // plug in tonight: once a day, from the chosen time
   const plugPct = Number(pr.plugPct) || 40;
   if (L.hm >= toMin(pr.plugAt, 20 * 60) && L.h < 24 && flags.plug !== L.day && now.socPct != null) {
-    if (now.socPct < plugPct && !now.pluggedIn && on("plugTonight")) out.push({ title: "Plug in tonight?", body: `${name} is at ${now.socPct} %${now.rangeKm != null ? ` (${now.rangeKm} km)` : ""}.`, tag: "plug" });
+    if (now.socPct < plugPct && !now.pluggedIn && on("plugTonight")) out.push({ title: `Plug in tonight? · ${now.socPct} %`, body: `${name} has ${now.rangeKm != null ? `${now.rangeKm} km` : "this much"} left.`, tag: "plug" });
     flags.plug = L.day;
   }
   // service due in 30 days (the app tells the bridge the date), and the API key running out
@@ -189,7 +193,7 @@ export function detect(prev, now, events, name = "Your car", ctx = {}) {
   if (home?.lat != null && now.lat != null && now.rangeKm != null && !now.charging) {
     const km = (metres(home, now) * 1.3) / 1000;
     const short = km > 5 && now.rangeKm < km + 20;
-    if (short && !flags.far) { if (on("farHome")) out.push({ title: "Charge before heading home", body: `${now.rangeKm} km of range left and about ${Math.round(km)} km to get home.`, tag: "far", urgent: true }); flags.far = true; }
+    if (short && !flags.far) { if (on("farHome")) out.push({ title: `Charge before home · ${now.rangeKm} km left`, body: `About ${Math.round(km)} km to get home.`, tag: "far", urgent: true }); flags.far = true; }
     if (!short) flags.far = false;
   }
   // documents (insurance, registration, inspection) expiring in two weeks
@@ -206,6 +210,13 @@ export function detect(prev, now, events, name = "Your car", ctx = {}) {
   if (L.wd === 6 && L.h >= 19 && flags.weekly !== L.day && week.odo != null && now.odo != null) {
     if (on("weekly")) out.push({ title: "Your week", body: `${Math.max(0, now.odo - week.odo)} km this week. ${name} is at ${now.socPct ?? "?"} %${now.rangeKm != null ? `, ${now.rangeKm} km range` : ""}.`, tag: "weekly" });
     flags.weekly = L.day;
+  }
+  // on a watch, one alert reads better than two: unlocked and left open together become one
+  const lockI = out.findIndex((m) => m.tag === "lock"), openI = out.findIndex((m) => m.tag === "open");
+  if (lockI >= 0 && openI >= 0) {
+    const what = out[openI].title.replace(/^Open · /, "");
+    out[lockI] = { title: `Unlocked and open · ${what}`, body: `${name} is unlocked and ${what} ${/,/.test(what) ? "are" : "is"} open. Lock it in the app.`, tag: "lock", urgent: true };
+    out.splice(openI, 1);
   }
   return { out, state: { charging: now.charging, locked: now.locked, socPct: now.socPct, targetPct: now.targetPct, open, lat: now.lat ?? prev?.lat ?? null, lon: now.lon ?? prev?.lon ?? null, kws, week, flags } };
 }
@@ -259,7 +270,7 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
     .filter((r) => r.at ? !isNaN(Date.parse(r.at)) : r.days.length);
   const rec = { sub: { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } }, vin, apiKey,
     events: (events || []).filter((e) => EVENTS.includes(e)), name: String(name || "").slice(0, 40) || null,
-    prefs: { ...clean(prefs, ["tz", "nightFrom", "nightTo", "plugPct", "plugAt", "away", "home"]), ...(prefs?.habits ? { habits: cleanHabits(prefs.habits) } : {}) }, facts: clean(facts, ["serviceDue", "docs"]), limits: rules,
+    prefs: { ...clean(prefs, ["tz", "nightFrom", "nightTo", "plugPct", "plugAt", "away", "home", "alertPct"]), ...(prefs?.habits ? { habits: cleanHabits(prefs.habits) } : {}) }, facts: clean(facts, ["serviceDue", "docs"]), limits: rules,
     parking: parking?.endsAt && !isNaN(Date.parse(parking.endsAt)) ? { endsAt: new Date(parking.endsAt).toISOString(), note: String(parking.note || "").slice(0, 80) } : null,
     trips: (Array.isArray(trips) ? trips : []).slice(0, 5).filter((t) => t && !isNaN(Date.parse(t.when)) && Number.isFinite(Number(t.needPct)))
       .map((t) => ({ id: String(t.id || "").slice(0, 40), name: String(t.name || "Your trip").slice(0, 60), when: new Date(t.when).toISOString(), needPct: Math.round(Number(t.needPct)),
@@ -298,7 +309,7 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
             const s = rec.state || {}, out = s.outsideC;
             const bits = [s.socPct != null ? `${s.socPct} %${s.rangeKm != null ? ` (${s.rangeKm} km)` : ""}` : null,
               out != null ? `${Math.round(out)} °C outside${out < 12 ? ": tap to warm the cabin" : out > 26 ? ": tap to cool the cabin" : ""}` : null];
-            msgs.push({ title: `Leaving around ${j.time}?`, body: `${rec.name || "Your car"}${bits[0] ? " has " + bits[0] : ""}.${bits[1] ? " " + bits[1] + "." : ""}`, tag: "leave" });
+            msgs.push({ title: `Leaving at ${j.time}?${rec.state?.socPct != null ? ` · ${rec.state.socPct} %` : ""}`, body: `${rec.name || "Your car"}${bits[0] ? " has " + bits[0] : ""}.${bits[1] ? " " + bits[1] + "." : ""}`, tag: "leave" });
             rec.leaveDay = j.day;
           }
           if (j.kind === "parking") { msgs.push({ title: "Parking ends in 10 minutes", body: rec.parking.note || "Time to move the car or top up the ticket.", tag: "parking", urgent: true }); rec.parking = null; }

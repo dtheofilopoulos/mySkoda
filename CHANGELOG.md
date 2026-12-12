@@ -5,9 +5,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
+- **"Reached a level" notification**: pick a level (like 80 %) and get told when the car passes it while it keeps charging to your limit. Under Notifications › Charging.
 - **A splash screen** while the app opens, with the app icon and "Architected and designed by Dionysios Theofilopoulos". It shows straight away, stays just under a second, and covers the app getting ready.
 
 ### Changed
+- **Notifications that read at a glance, on the Apple Watch too**: the key fact comes first, in the title (like "Charged · 100 % · 367 km", "Battery low · 18 % · 60 km", "Unlocked · El Rocky"), with the details underneath. Left unlocked and open at the same time is one alert instead of two.
 - **Switching tabs is quicker**: behind the splash, the app builds each tab once, so the first visit to Climate, Charging, Location or Trips opens like a return visit. Those tabs only ask for your location, load maps and chargers, or fetch trips once you actually open them.
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 

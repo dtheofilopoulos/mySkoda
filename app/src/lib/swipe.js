@@ -17,7 +17,8 @@ const sideways = (el) => { // an element that scrolls sideways by itself
   return false;
 };
 const tabs = () => [...document.querySelectorAll("ion-tab-bar ion-tab-button")];
-const page = () => document.querySelector("ion-router-outlet .ion-page:not(.ion-page-hidden) ion-content");
+// what moves: the page's content (its cards), not the header, the background or the tab bar
+const page = () => { const c = document.querySelector("ion-router-outlet .ion-page:not(.ion-page-hidden) ion-content"); return c?.querySelector(":scope > .wrap") || c?.querySelector(".wrap") || null; };
 
 export function enableSwipe() {
   let s = null;

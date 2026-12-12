@@ -80,7 +80,7 @@ async function getZip(kind, maxAge) {
   const hit = c && (await c.match(key));
   if (hit && Date.now() - Number(hit.headers.get("X-Saved") || 0) < maxAge) return hit.arrayBuffer();
   try {
-    const r = await fetch(`${bridgeUrl()}/api/gr/${kind}`);
+    const r = await fetch(`${bridgeUrl()}/api/gr/${kind}`, { signal: AbortSignal.timeout(60000) });
     if (!r.ok) throw new Error();
     const buf = await r.arrayBuffer();
     if (c) await c.put(key, new Response(buf, { headers: { "X-Saved": String(Date.now()) } }));

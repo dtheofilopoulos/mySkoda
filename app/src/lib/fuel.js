@@ -18,7 +18,7 @@ async function whereIsCar() {
   const k = `${(Math.round(p.lat * 2) / 2).toFixed(1)},${(Math.round(p.lon * 2) / 2).toFixed(1)}`;
   const known = safeJson(localStorage.getItem("myskoda.countries")) || {};
   if (known[k]) return known[k];
-  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=${p.lat}&lon=${p.lon}`, { headers: { "Accept-Language": "en" } });
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&lat=${p.lat}&lon=${p.lon}`, { signal: AbortSignal.timeout(20000), headers: { "Accept-Language": "en" } });
   const code = ((await r.json()).address?.country_code || "").toUpperCase() || null;
   if (code) { known[k] = code; try { localStorage.setItem("myskoda.countries", JSON.stringify(known)); } catch {} }
   return code;
@@ -28,7 +28,7 @@ export async function loadFuel() {
   try { F.country = await whereIsCar(); } catch {}
   if (F.table && Date.now() - (F.table.at || 0) < 12 * 36e5) return;
   try {
-    const r = await fetch(`${bridgeUrl()}/api/fuel`);
+    const r = await fetch(`${bridgeUrl()}/api/fuel`, { signal: AbortSignal.timeout(20000) });
     if (!r.ok) return;
     F.table = { ...(await r.json()), at: Date.now() };
     localStorage.setItem("myskoda.fuel", JSON.stringify(F.table));

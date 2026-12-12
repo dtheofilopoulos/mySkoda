@@ -6,8 +6,8 @@
     <template v-for="x in pr.profiles" :key="x.id">
       <div class="h">{{ x.name }} <span v-if="x.id === pr.currentId" class="chip" style="margin-left:6px;vertical-align:1px">Car is here</span></div>
       <ion-list class="inset" lines="full">
-        <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charge to</ion-label><span slot="end" class="val">{{ num(x.targetSoc) }}%</span></ion-item>
-        <ion-item><ion-icon slot="start" :icon="leafOutline" /><ion-label>Charge right away up to</ion-label><span slot="end" class="val">{{ x.minSocOn === false ? "Off" : num(x.minSoc) + "%" }}</span></ion-item>
+        <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charge to</ion-label><span slot="end" class="val">{{ num(x.targetSoc) }} %</span></ion-item>
+        <ion-item><ion-icon slot="start" :icon="leafOutline" /><ion-label>Charge right away up to</ion-label><span slot="end" class="val">{{ x.minSocOn === false ? "Off" : num(x.minSoc) + " %" }}</span></ion-item>
         <ion-item><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Current</ion-label>
           <span slot="end" class="chips"><span class="chip off">{{ x.maxCurrent === "REDUCED" ? "Reduced" : "Maximum" }}</span><span v-if="x.autoUnlock && x.autoUnlock !== 'OFF'" class="chip off">Cable released</span></span></ion-item>
         <ion-item><ion-icon slot="start" :icon="moonOutline" /><ion-label>Cheaper-rate hours</ion-label><span slot="end" class="val">{{ (x.times || []).filter((t) => t.enabled).map((t) => `${t.start}–${t.end}`).join(", ") || "Any time" }}</span></ion-item>

@@ -13,7 +13,7 @@
       <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charge by then</ion-label><ion-toggle slot="end" v-model="charging" aria-label="Charge by then" /></ion-item>
       <div v-if="charging" class="seg-in">
         <ion-segment :value="String(soc)" @ionChange="(e) => (soc = Number(e.detail.value))">
-          <ion-segment-button v-for="v in [50, 60, 70, 80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
+          <ion-segment-button v-for="v in [50, 60, 70, 80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
         </ion-segment>
       </div>
       <ion-item><ion-icon slot="start" :icon="snowOutline" /><ion-label>Warm or cool the cabin</ion-label><ion-toggle slot="end" v-model="climate" aria-label="Warm or cool the cabin" /></ion-item>

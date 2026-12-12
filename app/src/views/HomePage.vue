@@ -49,7 +49,7 @@
           </span>
         </button>
         <ion-button v-if="trip && !ready && !frost && trip.p && !trip.p.enough && !trip.p.tooFar && S.data?.charging?.targetPct < trip.p.target" class="btn" expand="block" size="small"
-          @click="act('charge_limit', { limit: trip.p.target }, `Charge limit ${trip.p.target}%`)">Set charge limit to {{ trip.p.target }} % for {{ trip.t.name }}</ion-button>
+          @click="act('charge_limit', { limit: trip.p.target }, `Charge limit ${trip.p.target} %`)">Set charge limit to {{ trip.p.target }} % for {{ trip.t.name }}</ion-button>
 
         <div v-if="frost && !ready" class="notice frost">
           <span><ion-icon :icon="snowOutline" class="inl" /> {{ frost.c != null ? `${num(frost.c, 0)} °C` : "Frost" }}{{ frost.frost ? ", frost likely," : "" }} at your {{ frost.time }} departure{{ frost.tomorrow ? " tomorrow" : "" }}, and climate is off for that timer.</span>
@@ -75,7 +75,7 @@
           </div>
           <p v-if="ready.wx" class="wx"><ion-icon :icon="ready.wx.sky === 'rain' ? rainyOutline : ready.wx.sky === 'snow' ? snowOutline : ready.wx.sky === 'clear' ? sunnyOutline : cloudOutline" />
             {{ num(ready.wx.c, 0) }} °C at departure{{ ready.wx.rain >= 40 ? ` · ${ready.wx.rain} % chance of rain` : "" }}{{ ready.wx.frost ? " · frost likely" : "" }}</p>
-          <ion-button v-if="ready.wx?.advice && !climateOn && cl" class="btn" expand="block" size="small" @click="act('ac_start', { temperature: Number(temp) }, `Climate at ${temp} °C`)">
+          <ion-button v-if="ready.wx?.advice && !climateOn && cl" class="btn" expand="block" size="small" @click="act('ac_start', { temperature: Number(temp) }, `Climate at ${deg(temp)}`)">
             {{ ready.wx.advice === "warm" ? "Warm" : "Cool" }} the cabin now
           </ion-button>
         </div>
@@ -128,14 +128,14 @@ import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
-import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago } from "../lib/store.js";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago, safeJson } from "../lib/store.js";
 import { mapsUrl, mapsName } from "../lib/extra.js";
 import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
 import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
 import { A } from "../lib/achieveRun.js";
 import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
-import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL, socLevel } from "../lib/format.js";
+import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL, socLevel, deg, degNum } from "../lib/format.js";
 
 const router = useRouter();
 const d = computed(() => S.data);
@@ -154,12 +154,12 @@ const leave = computed(() => {
   const climate = cl.value && !climateOn.value && out != null && (out < 12 || out > 26) && has("AIR_CONDITIONING") ? (out < 12 ? "warm" : "cool") : null;
   const go = t?.lat != null && Date.parse(t.when) - Date.now() < 12 * 36e5 ? t : null;
   if (!climate && !go) return null;
-  return { climate, go, text: [climate ? `${climate === "warm" ? "Warms" : "Cools"} the cabin to ${temp.value} °C` : null, go ? `directions to ${go.name} in ${mapsName()}` : null].filter(Boolean).join(", then ").replace(/^d/, "D") };
+  return { climate, go, text: [climate ? `${climate === "warm" ? "Warms" : "Cools"} the cabin to ${deg(temp.value)}` : null, go ? `directions to ${go.name} in ${mapsName()}` : null].filter(Boolean).join(", then ").replace(/^d/, "D") };
 });
 function leaveNow() {
   const l = leave.value; if (!l) return;
   if (l.go) window.open(mapsUrl(l.go), "_blank"); // first, while it still counts as your tap
-  if (l.climate) act("ac_start", { temperature: Number(temp.value) }, `Climate at ${temp.value} °C`);
+  if (l.climate) act("ac_start", { temperature: Number(temp.value) }, `Climate at ${deg(temp.value)}`);
 }
 // Škoda's picture of the car; a copy is kept, so the photo stays when Škoda's link expires or isn't sent
 const imgStep = ref(0);
@@ -186,13 +186,13 @@ const lvl = computed(() => socLevel(pct.value));
 const cs = computed(() => carStatus(d.value));
 const updated = computed(() => st.value.updated || d.value?.range?.updated || ch.value.updated);
 const notice = computed(() => keyNotice());
-const temp = computed(() => (S.temp ?? cl.value?.targetC ?? 21).toFixed(1));
+const temp = computed(() => S.temp ?? cl.value?.targetC ?? 21);
 
 const heroSub = computed(() => {
   const c = ch.value;
   const parts = charging.value
-    ? [c.powerKw ? `${num(c.powerKw, 1)} kW` : null, c.fullAt ? `${num(target.value)}% at ${hhmmOf(c.fullAt)}` : c.minutesToFull != null ? `${num(target.value)}% in ${minutes(c.minutesToFull)}` : null, c.rateKmh ? `+${num(c.rateKmh)} km/h` : null]
-    : [target.value ? `Limit ${target.value}%` : null, ev.value && plugged.value ? "Plugged in" : ev.value ? "Not plugged in" : null];
+    ? [c.powerKw ? `${num(c.powerKw, 1)} kW` : null, c.fullAt ? `${num(target.value)} % at ${hhmmOf(c.fullAt)}` : c.minutesToFull != null ? `${num(target.value)} % in ${minutes(c.minutesToFull)}` : null, c.rateKmh ? `+${num(c.rateKmh)} km/h` : null]
+    : [target.value ? `Limit ${target.value} %` : null, ev.value && plugged.value ? "Plugged in" : ev.value ? "Not plugged in" : null];
   return parts.filter(Boolean).join(" · ");
 });
 
@@ -224,8 +224,8 @@ const ctls = computed(() => {
     change: (on) => act(on ? "lock" : "unlock", {}, on ? "Lock" : "Unlock") });
   if (cl.value) out.push({ name: "climate", group: "climate", icon: snowOutline, tone: climateOn.value ? "on" : "",
     label: climateOn.value ? nice(cl.value.state) : "Climate",
-    sub: climateOn.value ? (cl.value.readyAt ? `Ready ${hhmmOf(cl.value.readyAt)}` : "Running") : `Target ${temp.value} °C${cl.value.outsideC != null ? ` · ${num(cl.value.outsideC, 0)} °C outside` : ""}`,
-    on: climateOn.value, change: (on) => act(on ? "ac_start" : "ac_stop", on ? { temperature: Number(temp.value) } : {}, on ? `Climate at ${temp.value} °C` : "Stop climate") });
+    sub: climateOn.value ? (cl.value.readyAt ? `Ready ${hhmmOf(cl.value.readyAt)}` : "Running") : `Target ${deg(temp.value)}${cl.value.outsideC != null ? ` · ${num(cl.value.outsideC, 0)} °C outside` : ""}`,
+    on: climateOn.value, change: (on) => act(on ? "ac_start" : "ac_stop", on ? { temperature: Number(temp.value) } : {}, on ? `Climate at ${deg(temp.value)}` : "Stop climate") });
   if (d.value?.charging) out.push({ name: "charging", group: "charging", icon: flashOutline, tone: charging.value ? "on" : "",
     label: charging.value ? "Charging" : "Charging off", sub: plugged.value ? (charging.value ? `${num(c.powerKw, 1)} kW` : "Plugged in") : "Not plugged in",
     on: charging.value, disabled: !plugged.value && !charging.value, change: (on) => act(on ? "charge_start" : "charge_stop", {}, on ? "Start charging" : "Stop charging") });
@@ -276,7 +276,7 @@ const factOfDay = computed(() => {
   return f.length ? f[Math.floor(Date.now() / 864e5) % f.length] : "";
 });
 const anniv = computed(() => {
-  const odo = JSON.parse(localStorage.getItem("myskoda.odo." + settings.vin) || "{}").log || [];
+  const odo = safeJson(localStorage.getItem("myskoda.odo." + settings.vin)).log || [];
   const firstT = Math.min(odo[0]?.t || Infinity, ...((A.o?.days || []).slice(0, 1).map((x) => Date.parse(x.date)))); if (!isFinite(firstT)) return null;
   const start = new Date(firstT), now = new Date(), yrs = now.getFullYear() - start.getFullYear();
   if (yrs < 1) return null;
@@ -324,12 +324,12 @@ const widgets = computed(() => {
     go: () => router.push("/trips") });
   const dep = S.plans?.departure;
   const next = dep?.timers?.find((t) => t.id === dep.firstTimerId && t.enabled) || dep?.timers?.find((t) => t.enabled);
-  if (next) out.push({ icon: timeOutline, l: "Next departure", v: next.time, s: daysText(next) + (next.targetSoc ? ` · ${next.targetSoc}%` : ""), go: () => router.push("/charging/timers") });
+  if (next) out.push({ icon: timeOutline, l: "Next departure", v: next.time, s: daysText(next) + (next.targetSoc ? ` · ${next.targetSoc} %` : ""), go: () => router.push("/charging/timers") });
   const prof = d.value?.profiles || S.plans?.profiles;
   const cur = prof?.profiles?.find((x) => x.id === prof.currentId) || null;
   const win = cur?.times?.find((t) => t.enabled);
   if (ev.value && d.value?.charging) out.push({ icon: flashOutline, l: "Charging plan",
-    v: prof?.nextChargingTime && !charging.value ? `From ${prof.nextChargingTime}` : `Limit ${num(cur?.targetSoc ?? c.targetPct)}%`,
+    v: prof?.nextChargingTime && !charging.value ? `From ${prof.nextChargingTime}` : `Limit ${num(cur?.targetSoc ?? c.targetPct)} %`,
     s: cur ? `${cur.name} · ${win ? `${win.start}–${win.end}` : "any time"}` : c.mode === "MANUAL" ? "Charges when plugged in" : c.mode ? MODE_LABEL[c.mode] || nice(c.mode) : "", go: () => router.push("/charging/locations") });
   if (X()) {
     const wk = S.week && !S.week.failed ? weekDistance(S.week) : null;
@@ -369,14 +369,15 @@ const widgets = computed(() => {
 .nt-head small { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .nt-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: 14px; }
 .nt-line > .muted { flex: 1; min-width: 0; } .nt-line > .chip { flex: none; white-space: nowrap; }
-.scenes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--tile-gap); }
-.scene { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; text-align: left; padding: var(--s3); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); border: 0; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.scenes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: var(--tile-gap); }
+.scene { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; align-content: center; text-align: left; padding: var(--s3); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); border: 0; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
 .scene .sc-ic { grid-row: span 2; }
 .inl { vertical-align: -2px; margin-right: 2px; }
 :where(.tap) { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s; }
 .tap:active { transform: scale(.97); }
 .batt-tap { display: block; width: 100%; }
-.scene b, .scene small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene small { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .scene:disabled { opacity: .6; }
 .sc-ic { font-size: 22px; line-height: 1.2; }
 .scene b { font-size: 15px; }

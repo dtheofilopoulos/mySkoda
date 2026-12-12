@@ -13,9 +13,17 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ### Changed
 - **Notifications that read at a glance, on the Apple Watch too**: the key fact comes first, in the title (like "Charged · 100 % · 367 km", "Battery low · 18 % · 60 km", "Unlocked · El Rocky"), with the details underneath. Left unlocked and open at the same time is one alert instead of two.
 - **Switching tabs is quicker**: behind the splash, the app builds each tab once, so the first visit to Climate, Charging, Location or Trips opens like a return visit. Those tabs only ask for your location, load maps and chargers, or fetch trips once you actually open them.
+- **The tab you're on** shows a filled icon in the accent colour, so it stands out from the outlined ones. Trips now uses a map icon.
+- **Numbers read the same everywhere**: a space before % and °C throughout ("80 %", "21 °C"), and no ".0" on whole temperatures ("21 °C", not "21.0 °C").
+- **Car details**: Software, Model, Odometer and VIN have icons like the rest of the list.
+- **Requests can't hang**: calls to your bridge give up after a minute (two for commands) with a clear message, and weather, maps, routes and fuel prices after 20 seconds, instead of spinning forever on a bad connection.
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **Wasted requests without the Škoda ID sign-in**: opening Trips or Reports with only an API key asked the bridge for trips it can't get, every time. Those now load only when the sign-in is on.
+- **Quick actions on the dashboard**: a longer description (like "Charge to 80 %, at home 00:00–07:00") was cut off after one line; it now wraps to two, and all the tiles are the same height.
+- **The live charging dot** on This session sat half outside the card's corner.
+- **A damaged saved setting** (from an interrupted sync or a full phone) could stop the dashboard from opening; it's now ignored.
 - **"Offline" in red** when the car was simply asleep: it now says "Asleep" in neutral grey, and only warns ("Not reachable", amber) after a day without a report.
 - **The next-trip card** cut off its status chip (like "Needs a stop") at the edge of the screen.
 - **The reach map** showed "API key required" over the map: CARTO's maps now need a key. It's back on OpenStreetMap's own map (free, no key or account), shown with its colours turned round in dark mode.

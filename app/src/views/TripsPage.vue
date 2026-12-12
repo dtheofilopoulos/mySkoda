@@ -109,12 +109,12 @@ import { tripScore } from "../lib/achieve.js";
 import { markOf, toggleMark, shareFile, sessionCost, mapsUrl } from "../lib/extra.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, api, settings, weekDistance, carName, carPlate, openModal, money, price } from "../lib/store.js";
+import { S, api, settings, X, weekDistance, carName, carPlate, openModal, money, price } from "../lib/store.js";
 import { num, minutes, weekKm, parseWhen } from "../lib/format.js";
 const period = ref("week"), offset = ref(0), loading = ref(false), err = ref("");
 async function load() {
   const key = `${settings.vin}|${period.value}|${offset.value}`;
-  if (S.trips?.key === key) return;
+  if (S.trips?.key === key || !X()) return;
   loading.value = true; err.value = "";
   try { S.trips = { key, data: await api.trips(settings.vin, period.value, offset.value) }; }
   catch (e) { err.value = e.message; }
@@ -156,7 +156,7 @@ function printLog() {
   if (w) { w.document.write(html); w.document.close(); } else shareFile("trip-logbook.html", html, "text/html");
 }
 const tripExtra = (x) => [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
-  x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd}%` : null, tripCost(x) != null ? `≈${money(tripCost(x))}` : null].filter(Boolean).join(" · ");
+  x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd} %` : null, tripCost(x) != null ? `≈${money(tripCost(x))}` : null].filter(Boolean).join(" · ");
 // each trip's eco score (against what you usually use in that weather and at that speed) and one tip
 const scoreOf = (x) => (A.o ? tripScore(x, A.o) : null);
 // a trip's energy cost: its kWh at your average price per kWh (from your charging, else your AC price)

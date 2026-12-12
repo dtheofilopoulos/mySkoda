@@ -20,20 +20,20 @@
             <span class="state" :class="{ on }"><ion-icon :icon="snowOutline" />{{ on ? nice(c.state) : "Off" }}{{ on && c.readyAt ? " · ready " + hhmmOf(c.readyAt) : "" }}</span>
             <div class="dial">
               <button class="round" @click="bump(-0.5)" aria-label="Cooler"><ion-icon :icon="removeOutline" /></button>
-              <div class="temp">{{ temp.toFixed(1) }}<sup>°C</sup></div>
+              <div class="temp">{{ degNum(temp) }}<sup>°C</sup></div>
               <button class="round" @click="bump(0.5)" aria-label="Warmer"><ion-icon :icon="addOutline" /></button>
             </div>
             <div class="chips c" style="margin-bottom:var(--s4)">
-              <span v-if="c.outsideC != null" class="chip off">Outside {{ num(c.outsideC, 1) }} °C</span>
-              <span v-if="c.targetC != null && c.targetC !== temp" class="chip off">Car set to {{ num(c.targetC, 1) }} °C</span>
+              <span v-if="c.outsideC != null" class="chip off">Outside {{ deg(c.outsideC) }}</span>
+              <span v-if="c.targetC != null && c.targetC !== temp" class="chip off">Car set to {{ deg(c.targetC) }}</span>
             </div>
             <div class="btnrow">
               <template v-if="on">
                 <ion-button class="btn" color="danger" @click="act('ac_stop', {}, 'Stop climate')" :disabled="!!busy('climate')">Stop climate</ion-button>
-                <ion-button v-if="X()" class="btn soft" @click="act('target_temperature', { temperature: temp }, `Temperature ${temp.toFixed(1)} °C`)">Set {{ temp.toFixed(1) }} °C</ion-button>
+                <ion-button v-if="X()" class="btn soft" @click="act('target_temperature', { temperature: temp }, `Temperature ${deg(temp)}`)">Set {{ deg(temp) }}</ion-button>
               </template>
-              <ion-button v-else class="btn" expand="block" @click="act('ac_start', { temperature: temp }, `Climate ${temp.toFixed(1)} °C`)" :disabled="!!busy('climate')">
-                {{ busy("climate") ? "Sending…" : `Start climate at ${temp.toFixed(1)} °C` }}
+              <ion-button v-else class="btn" expand="block" @click="act('ac_start', { temperature: temp }, `Climate ${deg(temp)}`)" :disabled="!!busy('climate')">
+                {{ busy("climate") ? "Sending…" : `Start climate at ${deg(temp)}` }}
               </ion-button>
             </div>
           </div>
@@ -78,7 +78,7 @@
             <ion-list class="inset" lines="full">
               <ion-item>
                 <ion-icon slot="start" :icon="leafOutline" />
-                <ion-label class="ion-text-wrap">Keep the cabin at {{ temp.toFixed(1) }} °C<span class="sub">{{ c.camping ? (c.campingEndsAt ? "On until " + hhmmOf(c.campingEndsAt) : "On") : "Uses the high-voltage battery" }}</span></ion-label>
+                <ion-label class="ion-text-wrap">Keep the cabin at {{ deg(temp) }}<span class="sub">{{ c.camping ? (c.campingEndsAt ? "On until " + hhmmOf(c.campingEndsAt) : "On") : "Uses the high-voltage battery" }}</span></ion-label>
                 <Toggle slot="end" :on="!!c.camping" group="camping" label="Camping mode" @change="(v) => act(v ? 'camping_start' : 'camping_stop', v ? { temperature: temp } : {}, v ? 'Camping mode on' : 'Camping mode off')" />
               </ion-item>
             </ion-list>
@@ -123,7 +123,7 @@ import Refresher from "../components/Refresher.vue";
 import Toggle from "../components/Toggle.vue";
 import { S, act, busy, has, caps, X, ago } from "../lib/store.js";
 import { weather, forecastAt, nextDeparture } from "../lib/extra.js";
-import { num, nice, hhmmOf, daysText, DAYS, dayShort } from "../lib/format.js";
+import { num, nice, hhmmOf, daysText, DAYS, dayShort, deg, degNum } from "../lib/format.js";
 
 const c = computed(() => S.data?.climate);
 // editing a climate timer (Škoda ID extras)
@@ -147,7 +147,7 @@ const ventOn = computed(() => !!(vent.value.state && !["OFF", "UNKNOWN", "INVALI
 const aux = computed(() => S.data?.aux || {});
 const auxOn = computed(() => !!(aux.value.state && !["OFF", "UNKNOWN", "INVALID"].includes(aux.value.state)));
 const auxSub = computed(() => [aux.value.state ? nice(aux.value.state) : null, aux.value.startMode ? nice(aux.value.startMode) : null, aux.value.durationMin ? `${aux.value.durationMin} min` : null,
-  aux.value.targetC != null ? `${num(aux.value.targetC, 1)} °C` : null, aux.value.readyAt ? `ready ${hhmmOf(aux.value.readyAt)}` : null].filter(Boolean).join(" · "));
+  aux.value.targetC != null ? deg(aux.value.targetC) : null, aux.value.readyAt ? `ready ${hhmmOf(aux.value.readyAt)}` : null].filter(Boolean).join(" · "));
 function seat(side, v) {
   const body = { left: side === "left" ? v : !!c.value.seatLeft, right: side === "right" ? v : !!c.value.seatRight };
   act("seat_heating", body, `${side === "left" ? "Driver" : "Passenger"} seat heating ${v ? "on" : "off"}`);

@@ -1,7 +1,7 @@
 <template>
   <div ref="root" class="card live">
     <div class="top">
-      <span class="dot"></span><b>This session</b>
+      <span class="live-dot"></span><b>This session</b>
 
     </div>
     <svg viewBox="0 0 320 120" class="chart" role="img" :aria-label="`Power and battery % since ${start}`">
@@ -48,8 +48,7 @@ onBeforeUnmount(() => clearInterval(timer));
 <style scoped>
 .live { display: grid; gap: var(--s3); }
 .top { display: flex; align-items: center; gap: var(--s2); }
-.top .grow { flex: 1; }
-.dot { width: 10px; height: 10px; border-radius: 5px; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: pulse 1.6s infinite; }
+.live-dot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--ok); box-shadow: 0 0 0 0 var(--ok); animation: pulse 1.6s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(47, 214, 160, .6); } 100% { box-shadow: 0 0 0 10px rgba(47, 214, 160, 0); } }
 .chart { width: 100%; height: auto; }
 .grid { stroke: var(--border); stroke-width: 1; }

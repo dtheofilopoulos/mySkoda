@@ -69,3 +69,7 @@ export function distanceM(a, b) {
 // (20 % is also when the "Battery low" notification comes).
 export const socTone = (p) => (p == null ? "" : p >= 50 ? "ok" : p >= 20 ? "warn" : "bad");
 export const socLevel = (p) => (p == null ? "" : "lv-" + { ok: "ok", warn: "mid", bad: "low" }[socTone(p)]);
+
+/** Temperatures: "21 °C", or "21.5 °C" when there's a half (never "21.0"). */
+export const deg = (v) => (v == null || isNaN(v) ? "–" : `${num(Number(v), Number(v) % 1 ? 1 : 0)} °C`);
+export const degNum = (v) => (v == null || isNaN(v) ? "–" : num(Number(v), Number(v) % 1 ? 1 : 0));

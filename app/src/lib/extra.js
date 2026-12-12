@@ -159,7 +159,7 @@ export async function weather() {
   const fresh = Date.now() - wx.at < 30 * 60000 && wx.pos && distanceM(wx.pos, p) < 5000;
   if (fresh) return wx.data;
   try {
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=3&timezone=auto`);
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat.toFixed(3)}&longitude=${p.lon.toFixed(3)}&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=3&timezone=auto`, { signal: AbortSignal.timeout(20000) });
     const j = await r.json();
     wx.data = j.hourly ? j.hourly : null; wx.at = Date.now(); wx.pos = { lat: p.lat, lon: p.lon };
   } catch { /* offline: no suggestion */ }
@@ -180,7 +180,7 @@ export function forecastAt(h, when) {
 // ------------------------------------------------------------------ chargers nearby (OpenStreetMap via Overpass, no key)
 export async function chargersNear(lat, lon, radius = 4000) {
   const q = `[out:json][timeout:20];(node["amenity"="charging_station"](around:${radius},${lat},${lon});way["amenity"="charging_station"](around:${radius},${lat},${lon}););out center tags 60;`;
-  const r = await fetch("https://overpass-api.de/api/interpreter", { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+  const r = await fetch("https://overpass-api.de/api/interpreter", { signal: AbortSignal.timeout(20000), method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
   if (!r.ok) throw new Error("The charger map didn't answer. Try again in a minute.");
   const j = await r.json();
   return (j.elements || []).map((e) => {
@@ -195,7 +195,7 @@ export async function chargersNear(lat, lon, radius = 4000) {
 
 /** The road from the car to a place (OSRM), as points with the km from the start. */
 export async function routeLine(from, to) {
-  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`)).json();
+  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(20000) })).json();
   const r = j.routes?.[0]; if (!r) throw new Error("No road route found.");
   const pts = []; let km = 0, prev = null;
   for (const [lon, lat] of r.geometry?.coordinates || []) { const p = { lat, lon }; if (prev) km += distanceM(prev, p) / 1000; pts.push({ ...p, km }); prev = p; }

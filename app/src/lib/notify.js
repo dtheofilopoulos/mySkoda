@@ -46,7 +46,7 @@ let info = null;
 export async function checkNotify() {
   if (!bridgeUrl() || !settings.apiKey) { N.available = false; N.checked = true; return; }
   try {
-    info = await (await fetch(bridgeUrl() + "/api/notify")).json();
+    info = await (await fetch(bridgeUrl() + "/api/notify", { signal: AbortSignal.timeout(20000) })).json();
     N.available = !!info.available;
     if (N.available && !pushBlocker()) {
       const sub = await (await reg()).pushManager.getSubscription();

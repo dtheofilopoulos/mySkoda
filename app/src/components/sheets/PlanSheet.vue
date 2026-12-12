@@ -100,7 +100,7 @@
     <ion-list class="inset" lines="full">
       <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
         <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
-          <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
+          <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
         </ion-segment>
       </ion-item>
     </ion-list>
@@ -137,7 +137,7 @@ async function search() {
   const t = q.value.trim(); results.value = []; if (t.length < 3) return;
   const p = S.data?.position;
   const near = p?.lat ? `&viewbox=${p.lon - 3},${p.lat + 2},${p.lon + 3},${p.lat - 2}` : "";
-  try { results.value = (await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(t)}${near}`)).json()).slice(0, 5); } catch {}
+  try { results.value = (await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(t)}${near}`, { signal: AbortSignal.timeout(20000) })).json()).slice(0, 5); } catch {}
 }
 async function pick(r) {
   results.value = []; q.value = r.name || r.display_name.split(",")[0];
@@ -145,7 +145,7 @@ async function pick(r) {
   dest.value = to;
   if (!p?.lat) { routeNote.value = "The car's position isn't known, so type the distance."; return; }
   try {
-    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`)).json();
+    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`, { signal: AbortSignal.timeout(20000) })).json();
     const m = j.routes?.[0]?.distance; if (!m) throw new Error();
     km.value = String(Math.round(m / 1000)); routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(j.routes[0].duration / 60))}.`;
   } catch {
@@ -201,7 +201,7 @@ function saveIt() {
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }
 function remove() { deleteTrip(editing.id); syncNotify(); toast("Trip deleted", "ok"); S.modal = null; }
-function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target}%`); }
+function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target} %`); }
 </script>
 <style scoped>
 .need { font-size: 48px; font-weight: 700; letter-spacing: -.02em; }

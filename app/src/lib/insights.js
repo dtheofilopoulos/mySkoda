@@ -11,6 +11,7 @@ const monthKey = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${
 /** Škoda's trips per month for the last 12 months, cached on the phone (past months don't change). */
 export async function loadTripMonths() {
   const key = "myskoda.tripmonth." + settings.vin, cache = safeJson(localStorage.getItem(key));
+  if (!X()) return cache;
   const todo = [...Array(13).keys()].filter((o) => o <= 1 || !cache[monthKey(o)]);
   const run = async (o) => { try { cache[monthKey(o)] = await api.trips(settings.vin, "month", o); } catch {} };
   for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(run));
@@ -58,8 +59,8 @@ export async function pastTemps(lat, lon, from) {
   const put = (j) => { const t = j?.daily?.time || [], v = j?.daily?.temperature_2m_mean || []; t.forEach((d, i) => { if (v[i] != null) cache[d] = v[i]; }); };
   const ll = `latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&daily=temperature_2m_mean&timezone=auto`;
   try {
-    if (new Date(from) < cut && need(from, cut)) put(await (await fetch(`https://archive-api.open-meteo.com/v1/archive?${ll}&start_date=${from}&end_date=${fmt(cut)}`)).json());
-    if (need(cut, today)) put(await (await fetch(`https://api.open-meteo.com/v1/forecast?${ll}&past_days=7&forecast_days=1`)).json());
+    if (new Date(from) < cut && need(from, cut)) put(await (await fetch(`https://archive-api.open-meteo.com/v1/archive?${ll}&start_date=${from}&end_date=${fmt(cut)}`, { signal: AbortSignal.timeout(20000) })).json());
+    if (need(cut, today)) put(await (await fetch(`https://api.open-meteo.com/v1/forecast?${ll}&past_days=7&forecast_days=1`, { signal: AbortSignal.timeout(20000) })).json());
     localStorage.setItem(key, JSON.stringify(cache));
   } catch {}
   return cache;

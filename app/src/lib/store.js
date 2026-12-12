@@ -88,11 +88,13 @@ class BridgeApi {
     let res;
     try {
       res = await fetch(this.url + path, {
+        signal: AbortSignal.timeout(opts.method === "POST" ? 120000 : 60000),
         ...opts,
         headers: { ...(settings.access ? { Authorization: "Bearer " + settings.access } : {}), ...(settings.refresh ? { "X-Refresh-Token": settings.refresh } : {}),
           ...(settings.apiKey ? { "X-Api-Key": settings.apiKey } : {}), "Content-Type": "application/json", ...(opts.headers || {}) },
       });
-    } catch {
+    } catch (e) {
+      if (e?.name === "TimeoutError") throw new Error("The bridge took too long to answer. Try again in a moment.");
       throw Object.assign(new Error("Can't connect right now. Check your internet connection."), { offline: true });
     }
     const at = res.headers.get("X-Access-Token"), rt = res.headers.get("X-Refresh-Token");

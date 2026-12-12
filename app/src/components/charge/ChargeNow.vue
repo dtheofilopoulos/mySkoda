@@ -9,7 +9,7 @@
           <circle class="bar" cx="100" cy="100" r="88" :stroke-dasharray="C" :stroke-dashoffset="C * (1 - soc / 100)" />
           <line v-if="c.targetPct && c.targetPct < 100" class="lim" :x1="100 + 80 * Math.cos(ang)" :y1="100 + 80 * Math.sin(ang)" :x2="100 + 96 * Math.cos(ang)" :y2="100 + 96 * Math.sin(ang)" />
         </svg>
-        <div class="inner"><b>{{ num(soc) }}%</b><span>{{ num(c.rangeKm ?? S.data.range?.totalKm) }} km</span></div>
+        <div class="inner"><b>{{ num(soc) }} %</b><span>{{ num(c.rangeKm ?? S.data.range?.totalKm) }} km</span></div>
       </div>
       <span class="state" :class="{ on: charging }"><ion-icon :icon="flashOutline" />{{ nice(c.state || "Unknown") }}{{ charging && c.powerKw ? ` · ${num(c.powerKw, 1)} kW` : "" }}</span>
       <div v-if="liveChips.length" class="chips c" style="margin-top:var(--s3)"><span v-for="t in liveChips" :key="t" class="chip off">{{ t }}</span></div>
@@ -67,7 +67,7 @@
     <div class="h">Settings</div>
     <ion-list class="inset" lines="full">
       <ion-item v-if="c.batteryCare != null">
-        <ion-icon slot="start" :icon="leafOutline" /><ion-label>Battery care<span v-if="c.careTargetPct" class="sub">Holds at {{ c.careTargetPct }}%</span></ion-label>
+        <ion-icon slot="start" :icon="leafOutline" /><ion-label>Battery care<span v-if="c.careTargetPct" class="sub">Holds at {{ c.careTargetPct }} %</span></ion-label>
         <Toggle v-if="X()" slot="end" :on="c.batteryCare === 'ACTIVATED'" group="battery_care" label="Battery care" @change="(v) => act('battery_care', { enabled: v }, `Battery care ${v ? 'on' : 'off'}`)" />
         <span v-else slot="end" class="chip" :class="{ off: c.batteryCare !== 'ACTIVATED' }">{{ c.batteryCare === "ACTIVATED" ? "On" : "Off" }}</span>
       </ion-item>
@@ -122,9 +122,9 @@ const whenShort = (t) => new Date(t).toLocaleString(undefined, { weekday: "short
 function fullForTrip() { startTripMode(nextDeparture().at); }
 const liveChips = computed(() => {
   const x = c.value; if (!charging.value) return [];
-  return [x.fullAt ? `${num(x.targetPct)}% at ${hhmmOf(x.fullAt)}` : null, x.minutesToFull != null ? `${minutes(x.minutesToFull)} left` : null, x.rateKmh ? `+${num(x.rateKmh)} km/h` : null].filter(Boolean);
+  return [x.fullAt ? `${num(x.targetPct)} % at ${hhmmOf(x.fullAt)}` : null, x.minutesToFull != null ? `${minutes(x.minutesToFull)} left` : null, x.rateKmh ? `+${num(x.rateKmh)} km/h` : null].filter(Boolean);
 });
-function setLimit(l) { if (l && l !== c.value.targetPct) act("charge_limit", { limit: l }, `Charge limit ${l}%`); }
+function setLimit(l) { if (l && l !== c.value.targetPct) act("charge_limit", { limit: l }, `Charge limit ${l} %`); }
 
 const sCost = (sess, cap, added) => (cap && added > 0 ? sessionCost({ kwh: (cap.kwh * added) / 100, type: sess.type || c.value.type,
   start: new Date(sess.start).toISOString(), minutes: Math.max(1, Math.round(((sess.end || Date.now()) - sess.start) / 60000)) }) : null);
@@ -144,9 +144,9 @@ const insights = computed(() => {
   if (recent && !charging.value) out.push({ icon: timeOutline, l: charging.value ? "Tracked since" : "Charged",
     v: `${when(new Date(sess.start).toISOString())}${!charging.value && sess.end ? ` – ${hhmmOf(new Date(sess.end).toISOString())}` : ""}` });
   if (avg) out.push({ icon: trendingUpOutline, l: "Average power", v: `${num(avg, 1)} kW${peak > avg + 0.5 ? ` · peak ${num(peak, 1)} kW` : ""}` });
-  if (toLimitPct) out.push({ icon: leafOutline, l: `To ${target}%`, v: [`+${num(toLimitPct)}%`, toLimitKwh ? `≈${num(toLimitKwh, 1)} kWh` : null, p && toLimitKwh ? `≈${money(toLimitKwh * p)}` : null].filter(Boolean).join(" · ") });
-  if (kmPerPct && target) out.push({ icon: navigateOutline, l: `Range at ${target}%`, v: `≈${num(kmPerPct * target)} km` });
-  if (kmPerPct) out.push({ icon: navigateOutline, l: "Range per 1%", v: `${num(kmPerPct, 1)} km` });
+  if (toLimitPct) out.push({ icon: leafOutline, l: `To ${target} %`, v: [`+${num(toLimitPct)} %`, toLimitKwh ? `≈${num(toLimitKwh, 1)} kWh` : null, p && toLimitKwh ? `≈${money(toLimitKwh * p)}` : null].filter(Boolean).join(" · ") });
+  if (kmPerPct && target) out.push({ icon: navigateOutline, l: `Range at ${target} %`, v: `≈${num(kmPerPct * target)} km` });
+  if (kmPerPct) out.push({ icon: navigateOutline, l: "Range per 1 %", v: `${num(kmPerPct, 1)} km` });
   if (cap) out.push({ icon: batteryFullOutline, l: "Usable battery", v: `${cap.est ? "≈" : ""}${num(cap.kwh)} kWh` });
   return out;
 });

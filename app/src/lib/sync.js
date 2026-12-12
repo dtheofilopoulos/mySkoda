@@ -38,7 +38,7 @@ function snapshot() {
 function stripPhotos(k, v) { if (!/^myskoda\.park\.[^.]+$/.test(k)) return v; const o = safeJson(v); delete o.photo; return JSON.stringify(o); }
 
 async function pull() {
-  const r = await (await fetch(`${bridgeUrl()}/api/sync/${settings.syncId}`)).json();
+  const r = await (await fetch(`${bridgeUrl()}/api/sync/${settings.syncId}`, { signal: AbortSignal.timeout(20000) })).json();
   if (!r.blob) return null;
   const [iv, ct] = r.blob.split(".");
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(iv) }, await key(), unb64u(ct));
@@ -49,7 +49,7 @@ async function push(data) {
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await key(), await gz(JSON.stringify(data), "c"));
   const blob = `${b64u(iv)}.${b64u(ct)}`;
   if (blob.length > 124000) throw new Error("Too much to sync: remove some old logs or notes.");
-  const r = await fetch(`${bridgeUrl()}/api/sync/${settings.syncId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ blob }) });
+  const r = await fetch(`${bridgeUrl()}/api/sync/${settings.syncId}`, { signal: AbortSignal.timeout(20000), method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ blob }) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "The bridge didn't take the sync.");
 }
 /** Newest change wins, part by part; then this phone's newer parts go up. */
@@ -63,7 +63,7 @@ export async function syncNow({ quiet = true } = {}) {
     for (const [k, r] of Object.entries(remote?.keys || {})) {
       const mine = out.keys[k];
       if (!mine || r.at > mine.at) {
-        if (k === "settings") { Object.assign(settings, JSON.parse(r.v)); save(); }
+        if (k === "settings") { Object.assign(settings, safeJson(r.v)); save(); }
         else if (k === "myskoda.park." + (k.split(".")[2] || "") && localStorage.getItem(k)) { const o = safeJson(r.v), photo = safeJson(localStorage.getItem(k)).photo; localStorage.setItem(k, JSON.stringify(photo ? { ...o, photo } : o)); }
         else localStorage.setItem(k, r.v);
         meta[k] = { h: hash(r.v), at: r.at }; out.keys[k] = r; changed = true;
@@ -86,7 +86,7 @@ export async function startSync(code) {
   await syncNow({ quiet: false });
 }
 export async function stopSync(deleteRemote) {
-  if (deleteRemote && settings.syncId) await fetch(`${bridgeUrl()}/api/sync/${settings.syncId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ remove: true }) }).catch(() => {});
+  if (deleteRemote && settings.syncId) await fetch(`${bridgeUrl()}/api/sync/${settings.syncId}`, { signal: AbortSignal.timeout(20000), method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ remove: true }) }).catch(() => {});
   settings.syncKey = ""; settings.syncId = ""; save(); localStorage.removeItem("myskoda.syncmeta");
 }
 // keep in step: when the app opens, and when it goes to the background

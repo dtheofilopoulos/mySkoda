@@ -55,7 +55,7 @@ export async function routeWeather(line, departMs) {
   if (!pts.length || departMs - Date.now() > 6.5 * 864e5) return null;
   const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat.toFixed(3)).join(","), longitude: pts.map((p) => p.lon.toFixed(3)).join(","),
     hourly: "temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility", forecast_days: "7", timezone: "GMT" });
-  const r = await fetch("https://api.open-meteo.com/v1/forecast?" + qs);
+  const r = await fetch("https://api.open-meteo.com/v1/forecast?" + qs, { signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error("No weather forecast right now.");
   let data = await r.json(); if (!Array.isArray(data)) data = [data];
   const hours = pts.map((p, i) => {
@@ -80,7 +80,7 @@ const nameKey = (p) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
 export const nameNow = (p) => known.get(nameKey(p)) || null;
 export async function placeName(p) {
   const k = nameKey(p);
-  if (!names.has(k)) names.set(k, fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${p.lat}&lon=${p.lon}`, { headers: { "Accept-Language": "en" } })
+  if (!names.has(k)) names.set(k, fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${p.lat}&lon=${p.lon}`, { signal: AbortSignal.timeout(20000), headers: { "Accept-Language": "en" } })
     .then((r) => r.json()).then((j) => { const n = j.address?.town || j.address?.city || j.address?.village || j.address?.municipality || j.address?.county || null; if (n) known.set(k, n); return n; }).catch(() => null));
   return names.get(k);
 }

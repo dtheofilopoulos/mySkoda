@@ -227,7 +227,7 @@ button.chip { cursor: pointer; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--tile-gap); }
 .stat { background: var(--surface2); border-radius: var(--r-sm); padding: var(--s3) var(--s2); text-align: center; min-width: 0; }
 .stat b { display: block; font-size: 20px; font-weight: 700; white-space: nowrap; }
-.stat b small { font-size: 12px; color: var(--muted); margin-left: 2px; font-weight: 600; }
+.stat b small { font-size: 12px; color: var(--muted); margin-left: .2em; font-weight: 600; }
 .stat span { font-size: 12px; color: var(--muted); }
 .bars { display: flex; align-items: flex-end; gap: 4px; height: 130px; margin: var(--s4) 0 var(--s2); }
 .bars .b { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }

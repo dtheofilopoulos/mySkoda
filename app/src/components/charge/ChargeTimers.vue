@@ -10,7 +10,7 @@
           <b class="big">{{ t.time || "--:--" }}</b>
           <span class="sub">{{ daysText(t) }}{{ t.id === dep.firstTimerId && t.enabled ? " · next" : "" }}</span>
           <span class="chips" style="margin-top:6px">
-            <span v-if="t.charging" class="chip">Charge{{ t.targetSoc != null ? " to " + t.targetSoc + "%" : "" }}</span>
+            <span v-if="t.charging" class="chip">Charge{{ t.targetSoc != null ? " to " + t.targetSoc + " %" : "" }}</span>
             <span v-if="t.climatisation" class="chip acc">Climate</span>
             <span v-if="!t.charging && !t.climatisation" class="chip off">Reminder only</span>
           </span>
@@ -25,7 +25,7 @@
       <ion-item lines="none"><ion-icon slot="start" :icon="flashOutline" /><ion-label>Always charge to at least</ion-label></ion-item>
       <div class="seg-in">
         <ion-segment :key="'m' + S.rev" :value="String(dep.minSoc)" @ionChange="(e) => setMin(Number(e.detail.value))">
-          <ion-segment-button v-for="v in [0, 10, 20, 30, 40, 50]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
+          <ion-segment-button v-for="v in [0, 10, 20, 30, 40, 50]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
         </ion-segment>
       </div>
     </ion-list>
@@ -41,7 +41,7 @@ import { num, daysText } from "../../lib/format.js";
 const loading = ref(!S.plans), err = ref("");
 const dep = computed(() => S.plans?.departure);
 onMounted(() => loadPlans().catch((e) => (err.value = e.message)).finally(() => (loading.value = false)));
-function setMin(v) { if (v !== dep.value.minSoc) act("departure_min_soc", { minSoc: v }, `Minimum charge ${v}%`); }
+function setMin(v) { if (v !== dep.value.minSoc) act("departure_min_soc", { minSoc: v }, `Minimum charge ${v} %`); }
 </script>
 <style scoped>
 .tap { cursor: pointer; }

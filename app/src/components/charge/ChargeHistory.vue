@@ -21,7 +21,7 @@
         <span v-if="avgKw('AC')" class="chip off">AC avg {{ num(avgKw("AC"), 1) }} kW</span>
         <span v-if="avgKw('DC')" class="chip warn">DC avg {{ num(avgKw("DC")) }} kW</span>
         <span v-if="biggest" class="chip off">Biggest {{ num(biggest.kwh, 1) }} kWh</span>
-        <span v-if="cap" class="chip off">≈{{ num((100 * tot) / cap.kwh) }}% of a full battery</span>
+        <span v-if="cap" class="chip off">≈{{ num((100 * tot) / cap.kwh) }} % of a full battery</span>
         <span v-if="cost" class="chip">≈{{ money(cost) }} total</span>
         <button v-else class="chip acc" @click="openModal('settings')">Add your price per kWh</button>
         <span v-if="cost && hasNightTariff()" class="chip off">Night rate applied</span>

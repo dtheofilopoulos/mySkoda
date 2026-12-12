@@ -34,7 +34,7 @@
     <template v-if="S.software?.version">
       <div class="h">Software</div>
       <ion-list class="inset" lines="full">
-        <ion-item><ion-label>Version</ion-label><span slot="end" class="val">{{ S.software.version }}</span></ion-item>
+        <ion-item><ion-icon slot="start" :icon="hardwareChipOutline" /><ion-label>Version</ion-label><span slot="end" class="val">{{ S.software.version }}</span></ion-item>
         <ion-item v-if="S.software.status === 'UPDATE_AVAILABLE'" :href="S.software.notes || undefined" target="_blank" :button="!!S.software.notes" :detail="false">
           <ion-icon slot="start" :icon="cloudDownloadOutline" color="warning" /><ion-label class="ion-text-wrap">Update available<span class="sub">The car installs it when parked{{ S.software.notes ? ". Tap for what's new" : "" }}</span></ion-label></ion-item>
       </ion-list>
@@ -67,10 +67,10 @@
 
     <div class="h">Vehicle</div>
     <ion-list class="inset" lines="full">
-      <ion-item v-if="v.title || v.model"><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
-      <ion-item v-if="mileage != null"><ion-label>Odometer</ion-label><span slot="end" class="val">{{ num(mileage) }} km</span></ion-item>
-      <ion-item><ion-label>VIN</ion-label><span slot="end" class="val small pv">{{ v.vin || settings.vin }}</span></ion-item>
-      <ion-item v-if="v.software && !S.software?.version"><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
+      <ion-item v-if="v.title || v.model"><ion-icon slot="start" :icon="carSportOutline" /><ion-label>Model</ion-label><span slot="end" class="val">{{ v.title || v.model }} {{ v.modelYear || "" }}</span></ion-item>
+      <ion-item v-if="mileage != null"><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Odometer</ion-label><span slot="end" class="val">{{ num(mileage) }} km</span></ion-item>
+      <ion-item><ion-icon slot="start" :icon="barcodeOutline" /><ion-label>VIN</ion-label><span slot="end" class="val small pv">{{ v.vin || settings.vin }}</span></ion-item>
+      <ion-item v-if="v.software && !S.software?.version"><ion-icon slot="start" :icon="hardwareChipOutline" /><ion-label>Software</ion-label><span slot="end" class="val">{{ v.software }}{{ d.connection?.softwareUpdate ? " · " + nice(d.connection.softwareUpdate) : "" }}</span></ion-item>
       <ion-item v-if="d.range?.secondary"><ion-label>Second engine</ion-label><span slot="end" class="val">{{ num(d.range.secondary.km) }} km</span></ion-item>
       <ion-item v-if="d.range?.adBlueKm != null"><ion-label>AdBlue range</ion-label><span slot="end" class="val">{{ num(d.range.adBlueKm) }} km</span></ion-item>
     </ion-list>
@@ -93,8 +93,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { lockClosedOutline, lockOpenOutline, enterOutline, tabletLandscapeOutline, fileTrayOutline, carSportOutline, sunnyOutline, bulbOutline, thermometerOutline, batteryChargingOutline, constructOutline, waterOutline, warningOutline,
-  checkmarkCircleOutline, storefrontOutline, callOutline, navigateOutline, calendarOutline, documentTextOutline, buildOutline, cloudDownloadOutline, playCircleOutline, checkmarkOutline, ribbonOutline, medalOutline } from "ionicons/icons";
+import { barcodeOutline, batteryChargingOutline, buildOutline, bulbOutline, calendarOutline, callOutline, carSportOutline, checkmarkCircleOutline, checkmarkOutline, cloudDownloadOutline, constructOutline, documentTextOutline, enterOutline, fileTrayOutline, hardwareChipOutline, lockClosedOutline, lockOpenOutline, medalOutline, navigateOutline, playCircleOutline, ribbonOutline, speedometerOutline, storefrontOutline, sunnyOutline, tabletLandscapeOutline, thermometerOutline, warningOutline, waterOutline } from "ionicons/icons";
 import { S, settings, ago, X, api } from "../../lib/store.js";
 import { serviceIcs, shareFile } from "../../lib/extra.js";
 import { docs, maint, dueOf, daysTo } from "../../lib/garage.js";

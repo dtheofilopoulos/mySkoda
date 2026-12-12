@@ -2,11 +2,11 @@
   <div class="sheet" v-if="x">
     <div class="field-label">Charge to</div>
     <ion-segment :value="String(target)" @ionChange="(e) => (target = Number(e.detail.value))">
-      <ion-segment-button v-for="v in [50, 60, 70, 80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
+      <ion-segment-button v-for="v in [50, 60, 70, 80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
     </ion-segment>
     <div class="field-label">Charge right away up to</div>
     <ion-segment :value="String(min)" @ionChange="(e) => (min = Number(e.detail.value))">
-      <ion-segment-button v-for="v in [0, 10, 20, 30, 40, 50]" :key="v" :value="String(v)"><ion-label>{{ v }}%</ion-label></ion-segment-button>
+      <ion-segment-button v-for="v in [0, 10, 20, 30, 40, 50]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
     </ion-segment>
     <ion-list class="inset" lines="full">
       <ion-item><ion-icon slot="start" :icon="speedometerOutline" /><ion-label>Reduced current</ion-label><ion-toggle slot="end" v-model="reduced" aria-label="Reduced current" /></ion-item>

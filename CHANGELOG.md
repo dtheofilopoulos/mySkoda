@@ -5,6 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **The car's photo on the dashboard** disappeared when Škoda's link to it expired or wasn't sent. The app now keeps a copy of the last photo that loaded and shows that instead.
 - **Car details**: the inspection date no longer gets cut off, the software version shows once (not twice with different numbers), and the developer list of remote commands is gone.
 - **Trips**: each trip reads on its own lines, with Private/Business and Split underneath, instead of everything squeezed into one row.
 - **Insights**: the driving-score labels no longer break in the middle of a word, and "Best trip pace" only shows when it differs from your real range.

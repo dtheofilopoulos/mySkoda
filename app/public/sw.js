@@ -11,6 +11,11 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith("/version.json")) return; // always fresh
+  // the car's photo kept from the last time Škoda's picture loaded, for when the link has expired or is missing
+  if (url.pathname.endsWith("/car-photo")) {
+    e.respondWith(caches.open("myskoda-car").then((c) => c.match("photo-" + (url.searchParams.get("vin") || ""))).then((hit) => hit || new Response("", { status: 404 })));
+    return;
+  }
   const put = (r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; };
   if (url.pathname.includes("/assets/")) {
     // file names carry a hash, so they never change: cache first
@@ -19,6 +24,12 @@ self.addEventListener("fetch", (e) => {
   }
   // the page, config and icons: ask GitHub first (cheap "not modified"), cached copy when offline
   e.respondWith(fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put).catch(() => caches.match(e.request, { ignoreSearch: true })));
+});
+
+// keep a copy of the car's photo (an opaque copy is fine: it's only ever shown in an <img>)
+self.addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (m.type === "car-photo" && m.url && m.vin) e.waitUntil(fetch(m.url, { mode: "no-cors" }).then((r) => caches.open("myskoda-car").then((c) => c.put("photo-" + m.vin, r))).catch(() => {}));
 });
 
 // Opt-in notifications from the bridge (charged, charging stopped, left unlocked, battery low)

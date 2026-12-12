@@ -12,7 +12,7 @@
             <button v-if="canSpeak" class="speak" @click="speak" :aria-label="speaking ? 'Stop reading' : 'Read the car\'s status aloud'"><ion-icon :icon="speaking ? stopCircleOutline : volumeHighOutline" /></button>
           </div>
           <div class="hero-img">
-            <img v-if="d.vehicle?.render && !imgFailed" :src="d.vehicle.render" alt="" @error="imgFailed = true" />
+            <img v-if="photo" :src="photo" alt="" @load="keepPhoto" @error="photoFailed" />
             <Illus v-else name="car" />
           </div>
           <div class="hero-nums">
@@ -130,8 +130,14 @@ import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
 import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL, socLevel } from "../lib/format.js";
 
 const router = useRouter();
-const imgFailed = ref(false);
 const d = computed(() => S.data);
+// Škoda's picture of the car; a copy is kept, so the photo stays when Škoda's link expires or isn't sent
+const imgStep = ref(0);
+const savedPhoto = () => `car-photo?vin=${encodeURIComponent(settings.vin || "")}`;
+const photo = computed(() => [d.value?.vehicle?.render, savedPhoto()].filter(Boolean)[imgStep.value] || null);
+watch(() => d.value?.vehicle?.render, () => { imgStep.value = 0; });
+function photoFailed() { imgStep.value = photo.value === savedPhoto() ? 99 : (d.value?.vehicle?.render ? 1 : 99); }
+function keepPhoto() { const u = d.value?.vehicle?.render; if (u && photo.value === u) navigator.serviceWorker?.controller?.postMessage({ type: "car-photo", url: u, vin: settings.vin }); }
 const whenT = (iso) => (S.tick, when(iso));
 const st = computed(() => d.value?.status || {});
 const ch = computed(() => d.value?.charging || {});

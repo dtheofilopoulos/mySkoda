@@ -26,6 +26,11 @@ document.addEventListener("ionScroll", (e) => {
 // no zooming: Safari ignores user-scalable=no in the browser, so stop pinch and double-tap zoom here too
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// No back-and-forward history between screens: on iPhone, a Home Screen app turns that history into an edge swipe
+// that drags the whole app sideways to a picture of the last screen. Every move between screens replaces the
+// current one instead, so that gesture has nothing to go back to; moving between tabs is by tap or by swiping the content.
+const replace = router.replace.bind(router);
+router.push = (to) => replace(to);
 setRouter(router);
 enableSwipe();
 // #/do/climate-start?k=… : a Siri or Shortcuts link runs its action, then you're on the dashboard

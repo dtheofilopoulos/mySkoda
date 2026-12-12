@@ -74,6 +74,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ### Fixed
+- **The whole app slid sideways** when swiping from the edge of the screen: the iPhone treated moving between tabs as pages to go back to, and dragged the app towards a picture of the last one. Moving between screens no longer builds that history, so only the content moves when you swipe.
 - **Reports looked oversized on the phone**: the preview is now laid out like the printed page and shrunk to fit, so it reads like the PDF; the PDF button's label is normal size again.
 - **Tapping a notification** now opens the right screen (Charging for charging alerts, Location when the car moved, Trips for trip reminders, Car details for the service), also when the app is already open.
 - **The calendar works everywhere**: long lines are folded as Outlook and Google require, a stray line break in a note can no longer break the calendar, and an event with a broken end time no longer stops the whole calendar loading. Document reminders come two weeks before, as the app says.

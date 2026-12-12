@@ -8,7 +8,7 @@
           <div>{{ S.data.connection?.inMotion ? "The car is being driven. Its position shows once it's parked." : "No parked position yet." }}</div>
           <div class="small">{{ S.data.errors?.position }}</div></div>
         <div v-else class="map-wrap">
-          <iframe class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          <iframe v-if="entered" class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
             :src="`https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=17&hl=en&output=embed`"></iframe>
           <div class="map-card">
             <div class="map-title pv">{{ addrMain }}</div>
@@ -27,7 +27,7 @@
         </div>
         <template v-if="p && p.lat != null">
           <div class="h">How far you can go</div>
-          <ReachMap />
+          <ReachMap v-if="entered" />
 
           <div class="h">Parking note</div>
           <div class="card note">
@@ -104,6 +104,7 @@
 <script setup>
 import Illus from "../components/Illus.vue";
 import { computed, ref, onMounted, watch } from "vue";
+import { onIonViewDidEnter } from "@ionic/vue";
 import { IonList, IonItem, IonLabel } from "@ionic/vue";
 import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline } from "ionicons/icons";
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear, mapsUrl, mapsName } from "../lib/extra.js";
@@ -185,17 +186,20 @@ async function findChargers() {
   catch (e) { chErr.value = e.message || "Couldn't load chargers."; }
   finally { chLoading.value = false; }
 }
+const entered = ref(false);
 // load once the car's position is known, and again when the car has moved
 let loadedFor = null;
-watch(() => [p.value?.lat, p.value?.lon], () => {
-  if (p.value?.lat == null || (loadedFor && distanceM(loadedFor, p.value) < 200)) return;
+watch(() => [p.value?.lat, p.value?.lon, entered.value], () => {
+  if (!entered.value || p.value?.lat == null || (loadedFor && distanceM(loadedFor, p.value) < 200)) return;
   loadedFor = { lat: p.value.lat, lon: p.value.lon }; findChargers();
 }, { immediate: true });
-onMounted(() => navigator.geolocation?.getCurrentPosition?.((me) => {
+// things that only make sense once you're looking at this tab (not when the app builds it ahead of time)
+onIonViewDidEnter(() => { if (S.premount || entered.value) return; entered.value = true; whereAmI(); });
+const whereAmI = () => navigator.geolocation?.getCurrentPosition?.((me) => {
   if (!p.value?.lat) return;
   const m = distanceM({ lat: me.coords.latitude, lon: me.coords.longitude }, p.value);
   dist.value = m < 1000 ? Math.round(m / 10) * 10 + " m" : num(m / 1000, 1) + " km";
-}, () => {}, { timeout: 8000, maximumAge: 60000 }));
+}, () => {}, { timeout: 8000, maximumAge: 60000 });
 async function share() {
   const url = `https://maps.google.com/?q=${encodeURIComponent(ll.value)}`;
   const n = note.value && !note.value.old ? note.value : null;

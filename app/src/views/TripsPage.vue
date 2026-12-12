@@ -100,6 +100,7 @@
 <script setup>
 import Illus from "../components/Illus.vue";
 import { computed, ref, onMounted } from "vue";
+import { onIonViewWillEnter } from "@ionic/vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, downloadOutline, printOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
 import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
@@ -120,7 +121,9 @@ async function load() {
   finally { loading.value = false; }
 }
 const move = (n) => { offset.value = Math.max(0, offset.value + n); load(); };
-onMounted(load);
+// load when you open the tab, not when the app builds it ahead of time
+onIonViewWillEnter(() => { if (!S.premount && !loaded) { loaded = true; load(); } });
+let loaded = false;
 const t = computed(() => S.trips?.data);
 // saved trips, rechecked whenever the car's data or the sheet changes
 const planned = computed(() => (S.rev, S.modal, savedTrips()));

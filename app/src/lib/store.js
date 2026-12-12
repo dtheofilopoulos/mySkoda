@@ -1,6 +1,7 @@
 // mySkoda app state: settings, the bridge client, car data, commands and the app's own logs.
 import { reactive } from "vue";
 import { toastController, alertController } from "@ionic/vue";
+import { alertCircle, checkmarkCircle, informationCircle } from "ionicons/icons";
 import { nice, rel, weekKm } from "./format.js";
 
 export const VERSION = "2.1.0";
@@ -37,10 +38,16 @@ let router = null;
 export function setRouter(r) { router = r; }
 
 // ------------------------------------------------------------------ feedback
+// A small pill near the bottom (above the tabs), in the app's own colours with a coloured icon: quick to read,
+// out of the way, and swipe it down to dismiss. One at a time.
+let current = null;
 export async function toast(message, kind = "") {
-  const t = await toastController.create({ message, duration: kind === "bad" ? 6000 : 3000, position: "top",
-    color: kind === "bad" ? "danger" : kind === "ok" ? "success" : "medium", cssClass: "app-toast", buttons: kind === "bad" ? [{ text: "OK", role: "cancel" }] : [] });
-  await t.present();
+  const icon = kind === "bad" ? alertCircle : kind === "ok" ? checkmarkCircle : informationCircle;
+  current?.dismiss().catch(() => {});
+  const bar = [...document.querySelectorAll("ion-tab-bar")].find((b) => b.getBoundingClientRect().height > 0 && !S.modal);
+  const t = await toastController.create({ message, icon, duration: kind === "bad" ? 6000 : 2200, position: "bottom", positionAnchor: bar || undefined,
+    cssClass: ["app-toast", kind ? "t-" + kind : "t-info"], swipeGesture: "vertical", buttons: kind === "bad" ? [{ text: "OK", role: "cancel" }] : [] });
+  current = t; await t.present();
 }
 
 /** The S-PIN, asked for each time and never kept. */

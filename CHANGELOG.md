@@ -4,6 +4,16 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+### Added
+- **A splash screen** while the app opens, with the app icon and "Architected and designed by Dionysios Theofilopoulos". It shows straight away, stays just under a second, and covers the app getting ready.
+
+### Changed
+- **Switching tabs is quicker**: behind the splash, the app builds each tab once, so the first visit to Climate, Charging, Location or Trips opens like a return visit. Those tabs only ask for your location, load maps and chargers, or fetch trips once you actually open them.
+- **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
+
+### Fixed
+- **The live charging view kept asking Škoda for updates every 10 minutes after you left the Charging tab**, using up your hourly requests. It now only does so while you're looking at it.
+
 ## [2.1.0] – 2026-12-12
 
 ### Fixed

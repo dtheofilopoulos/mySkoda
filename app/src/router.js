@@ -1,4 +1,9 @@
 import HomePage from "./views/HomePage.vue";
+// the other tabs load separately, and are fetched once the app is idle, so switching to them doesn't wait
+const ClimatePage = () => import("./views/ClimatePage.vue"), ChargingPage = () => import("./views/ChargingPage.vue");
+const LocationPage = () => import("./views/LocationPage.vue"), TripsPage = () => import("./views/TripsPage.vue");
+const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1200));
+setTimeout(() => idle(() => [ClimatePage, ChargingPage, LocationPage, TripsPage].forEach((f) => f().catch(() => {}))), 2500);
 import { createRouter, createWebHashHistory } from "@ionic/vue-router";
 import TabsPage from "./views/TabsPage.vue";
 import { settings, bridgeUrl } from "./lib/store.js";
@@ -14,10 +19,10 @@ const routes = [
     component: TabsPage,
     children: [
       { path: "home", component: HomePage }, // the first screen: no extra round trip
-      { path: "climate", component: () => import("./views/ClimatePage.vue") },
-      { path: "charging/:view?", component: () => import("./views/ChargingPage.vue") },
-      { path: "location", component: () => import("./views/LocationPage.vue") },
-      { path: "trips", component: () => import("./views/TripsPage.vue") },
+      { path: "climate", component: ClimatePage },
+      { path: "charging/:view?", component: ChargingPage },
+      { path: "location", component: LocationPage },
+      { path: "trips", component: TripsPage },
     ],
   },
   { path: "/:pathMatch(.*)*", redirect: "/home" },

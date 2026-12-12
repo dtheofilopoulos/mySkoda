@@ -107,7 +107,15 @@ ion-modal { --border-radius: 22px; --background: var(--bg); }
   --ion-background-color: var(--bg); --ion-toolbar-background: var(--bg); --ion-item-background: var(--surface); --ion-card-background: var(--surface); }
 ion-modal ion-toolbar { --background: var(--bg); }
 ion-refresher ion-refresher-content { --color: var(--muted); }
-ion-toast.app-toast { --border-radius: 14px; font-weight: 550; }
+/* toasts: a compact pill above the tabs, not a full-width bar */
+ion-toast.app-toast { --background: var(--surface); --color: var(--text); --border-radius: 16px; --box-shadow: 0 10px 30px rgba(0, 0, 0, .28), 0 0 0 1px var(--line);
+  --width: fit-content; --max-width: min(92vw, 440px); --min-height: 46px; --start: 0; --end: 0; font-weight: 550; font-size: 14px; }
+ion-toast.app-toast::part(container) { padding-inline: 6px; }
+ion-toast.app-toast::part(icon) { font-size: 20px; }
+ion-toast.app-toast.t-ok::part(icon) { color: var(--ok); }
+ion-toast.app-toast.t-bad::part(icon) { color: var(--bad); }
+ion-toast.app-toast.t-info::part(icon) { color: var(--accent); }
+ion-toast.app-toast::part(button) { color: var(--accent); font-weight: 700; }
 ion-alert.pin-alert input { text-align: center; letter-spacing: .5em; font-size: 22px !important; }
 .ion-color-success { --ion-color-base: var(--ok) !important; --ion-color-contrast: #04140f !important; }
 :root:not(.ion-palette-dark) .ion-color-success { --ion-color-contrast: #fff !important; }
@@ -306,3 +314,7 @@ ion-item > ion-icon[slot="start"][color="medium"], .ic-badge.off { background: v
 ion-item > .ic-badge[slot="start"] { margin-inline-end: 14px; }
 /* empty states: a drawing, a line of text, maybe a button */
 .empty .illus { width: 120px; height: 90px; margin-bottom: var(--s1); }
+
+/* below the fold, the phone skips laying out and painting cards until they scroll near: pages open faster */
+ion-content .wrap > .card, ion-content .wrap > ion-list.inset, ion-content .wrap > .h + .card, ion-content .wrap > section:not(.hero) {
+  content-visibility: auto; contain-intrinsic-size: auto 240px; }

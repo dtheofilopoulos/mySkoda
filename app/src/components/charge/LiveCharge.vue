@@ -1,5 +1,5 @@
 <template>
-  <div class="card live">
+  <div ref="root" class="card live">
     <div class="top">
       <span class="dot"></span><b>This session</b>
 
@@ -21,7 +21,7 @@
   </div>
 </template>
 <script setup>
-import { computed, onMounted, onBeforeUnmount } from "vue";
+import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { S, chargeSessions, batteryKwh, refresh } from "../../lib/store.js";
 import { num } from "../../lib/format.js";
 const c = computed(() => S.data?.charging || {});
@@ -39,7 +39,10 @@ const gained = computed(() => { const a = session.value?.soc0 ?? pts.value[0]?.s
 const added = computed(() => { const cap = batteryKwh()?.kwh, a = session.value?.soc0; return cap && a != null && c.value.socPct != null ? ((c.value.socPct - a) * cap) / 100 : null; });
 const start = computed(() => new Date(t0.value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
 let timer = null;
-onMounted(() => { timer = setInterval(() => { if (!document.hidden && S.data?.charging?.state === "CHARGING") refresh(); }, 10 * 60e3); });
+// only while this screen is the one you're looking at (the tab stays in memory when you switch away)
+const root = ref(null);
+const onScreen = () => !document.hidden && !root.value?.closest(".ion-page")?.classList.contains("ion-page-hidden");
+onMounted(() => { timer = setInterval(() => { if (onScreen() && S.data?.charging?.state === "CHARGING") refresh(); }, 10 * 60e3); });
 onBeforeUnmount(() => clearInterval(timer));
 </script>
 <style scoped>

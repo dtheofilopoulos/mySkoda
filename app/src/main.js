@@ -12,7 +12,7 @@ import "@ionic/vue/css/display.css";
 import "@ionic/vue/css/palettes/dark.class.css";
 import "@fontsource-variable/geist";
 import "./theme.css";
-import { applyTheme, setRouter } from "./lib/store.js";
+import { applyTheme, setRouter, S, X } from "./lib/store.js";
 
 applyTheme();
 // hairline under a page's header while its content is scrolled
@@ -25,6 +25,23 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 setRouter(router);
 const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: true }).use(router);
-router.isReady().then(() => app.mount("#app"));
+router.isReady().then(async () => {
+  app.mount("#app");
+  await buildTabs().catch(() => {});
+  window.hideSplash?.();
+});
+// Behind the splash, open each tab once so it's built: switching tabs afterwards is instant. While this runs
+// (S.premount) pages don't ask for your location, load maps or fetch trips; that waits until you open them.
+async function buildTabs() {
+  const start = router.currentRoute.value.fullPath;
+  if (!start.startsWith("/home")) return;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  S.premount = true;
+  try {
+    await wait(30);
+    for (const p of ["/climate", "/charging", "/location", ...(X() ? ["/trips"] : [])]) { await router.replace(p); await wait(20); }
+    await router.replace(start); await wait(20);
+  } finally { S.premount = false; }
+}
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});

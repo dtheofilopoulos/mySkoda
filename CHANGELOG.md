@@ -13,6 +13,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **The reach map** was empty: it now draws the map and both rings, and fits them once the page has slid in. The rings are solid lines, and the OpenStreetMap credit is plain text.
 
 ### Changed
+- **The number on the app icon** now counts the notifications you haven't seen yet (opening the app clears it), instead of showing the battery %, which looked like a stuck count.
+- **How fresh the numbers are**, at the top of the dashboard: "Live" with a pulsing dot when the car reported in the last 15 minutes, "Checking the car…" while it updates, otherwise when the car last reported.
+- **Leave now** on the dashboard: one tap warms or cools the cabin when it's cold or hot outside, and opens directions for a saved trip in the next 12 hours.
 - **One look across the app**: every list row has its icon in a tinted rounded square, like the dashboard tiles. Blue means something to open or do; green, amber and red only say how something is. Charts, badge metals and the monthly story use one shared palette in both light and dark.
 - **Drawings instead of blank space**: empty lists (charging history, planned trips, chargers, documents, charge-limit rules, maintenance) show a small drawing and what to do next, and the dashboard shows a drawn car when Škoda's picture of your car doesn't load.
 - **Medals are now called badges**, and the Achievements screen is called Badges, everywhere in the app.

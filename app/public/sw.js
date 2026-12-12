@@ -36,9 +36,13 @@ self.addEventListener("message", (e) => {
 self.addEventListener("push", (e) => {
   let m = {};
   try { m = e.data ? e.data.json() : {}; } catch { m = { body: e.data && e.data.text() }; }
-  // battery % on the app icon, when the bridge sent it and the person wants it
-  const badge = typeof m.soc === "number" && self.navigator.setAppBadge ? caches.open("myskoda-prefs").then((c) => c.match("badge")).then((r) => (r ? r.text() : "1"))
-    .then((on) => (on === "1" ? self.navigator.setAppBadge(Math.round(m.soc)) : null)).catch(() => {}) : Promise.resolve();
+  // the number of notifications you haven't seen yet on the app icon (cleared when you open the app)
+  const badge = self.navigator.setAppBadge ? caches.open("myskoda-prefs").then(async (c) => {
+    if ((await c.match("badge").then((r) => (r ? r.text() : "1"))) !== "1") return;
+    const n = Number(await c.match("unseen").then((r) => (r ? r.text() : "0"))) + 1;
+    await c.put("unseen", new Response(String(n)));
+    await self.navigator.setAppBadge(n);
+  }).catch(() => {}) : Promise.resolve();
   // the icon picked in Settings (bolt or car)
   const icon = caches.open("myskoda-prefs").then((c) => c.match("icon")).then((r) => (r ? r.text() : "")).catch(() => "")
     .then((v) => (v === "car" ? "car-icon-192.png" : "icon-192.png"));

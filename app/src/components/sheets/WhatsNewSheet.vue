@@ -14,7 +14,7 @@
 </template>
 <script setup>
 import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
-import { appsOutline, barChartOutline, batteryHalfOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline } from "ionicons/icons";
+import { appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline } from "ionicons/icons";
 import { useRouter } from "vue-router";
 import { S, VERSION } from "../../lib/store.js";
 const router = useRouter();
@@ -37,7 +37,7 @@ const groups = [
   { t: "On your iPhone", items: [
     { e: appsOutline, t: "A new app icon", s: "A charging bolt, or keep the car. Pick it in Settings, then add the app to your Home Screen again.", go: "settings" },
     { e: lockClosedOutline, t: "Face ID lock and privacy mode", s: "Lock the app, or blur where the car is for screenshots.", go: "settings" },
-    { e: batteryHalfOutline, t: "Battery % on the app icon", s: "Updated when you open the app and with notifications.", go: "settings" } ] },
+    { e: notificationsOutline, t: "Count on the app icon", s: "How many notifications you haven't seen yet.", go: "settings" } ] },
 ];
 </script>
 <style scoped>

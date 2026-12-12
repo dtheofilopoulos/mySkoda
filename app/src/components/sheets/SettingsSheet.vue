@@ -22,7 +22,7 @@
       <ion-segment-button value="dark"><ion-label>Dark</ion-label></ion-segment-button>
     </ion-segment>
     <ion-list class="inset" lines="full">
-      <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="ion-text-wrap">Battery % on the app icon<span class="sub">Updated when the app opens and with notifications</span></ion-label>
+      <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="notificationsCircleOutline" /><ion-label class="ion-text-wrap">Count on the app icon<span class="sub">How many notifications you haven't seen yet. Opening the app clears it</span></ion-label>
         <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Battery percent on the app icon" /></ion-item>
       <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
@@ -111,7 +111,7 @@
 <script setup>
 import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, batteryHalfOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";

@@ -39,7 +39,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Charge limit by weekday**, run by the bridge even with the app closed
 - **Car documents** (insurance, registration, inspection) with photos and expiry reminders, and a **maintenance log** with reminders by date or km
 - **Sync your devices** (end-to-end encrypted), **read-only links** for family, a **Home Assistant** setup, a **calendar feed**, and **more than one car**
-- **Face ID lock**, **privacy mode** for screenshots, and the **battery % on the app icon**
+- **Face ID lock**, **privacy mode** for screenshots, and a **count of unseen notifications on the app icon**
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points

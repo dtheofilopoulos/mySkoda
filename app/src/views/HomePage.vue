@@ -8,7 +8,7 @@
         <section class="hero" :class="[lvl, { charging }]">
           <div class="hero-top">
             <button class="pill" :class="cs.k" @click="toast(cs.why)">{{ cs.t }}</button>
-            <span class="muted small">{{ S.offline ? "Offline · " : "" }}{{ updated ? "Updated " + whenT(updated) : "" }}</span>
+            <span class="fresh small" :class="fresh.k">{{ fresh.t }}</span>
             <button v-if="canSpeak" class="speak" @click="speak" :aria-label="speaking ? 'Stop reading' : 'Read the car\'s status aloud'"><ion-icon :icon="speaking ? stopCircleOutline : volumeHighOutline" /></button>
           </div>
           <div class="hero-img">
@@ -63,6 +63,11 @@
           <span class="ic-badge"><ion-icon :icon="giftOutline" /></span><div><b>{{ anniv.title }}</b><span class="muted small">{{ anniv.sub }}</span></div>
         </div>
 
+        <button v-if="leave" class="card leave" @click="leaveNow">
+          <span class="ic-badge"><ion-icon :icon="navigateOutline" /></span>
+          <span class="grow"><b>Leave now</b><span class="muted small">{{ leave.text }}</span></span><ion-icon :icon="chevronForward" class="muted" />
+        </button>
+
         <div v-if="ready" class="card ready">
           <h3><ion-icon :icon="alarmOutline" />Ready to leave? <small>{{ ready.label }}</small></h3>
           <div class="chips">
@@ -116,12 +121,13 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
 import { carSportOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
-  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline } from "ionicons/icons";
+  alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline, navigateOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
-import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings } from "../lib/store.js";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago } from "../lib/store.js";
+import { mapsUrl, mapsName } from "../lib/extra.js";
 import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
 import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
@@ -131,6 +137,28 @@ import { num, nice, when, hhmmOf, minutes, daysText, MODE_LABEL, socLevel } from
 
 const router = useRouter();
 const d = computed(() => S.data);
+// how new the numbers are: live when the car reported in the last 15 minutes, otherwise when it last did
+const fresh = computed(() => {
+  S.tick;
+  if (S.offline) return { k: "old", t: `Offline${updated.value ? " · car reported " + ago(updated.value) : ""}` };
+  if (S.loading && S.stale) return { k: "busy", t: "Checking the car…" };
+  if (!updated.value) return { k: "", t: "" };
+  return Date.now() - Date.parse(updated.value) < 15 * 60e3 ? { k: "live", t: "Live" } : { k: "", t: "Car reported " + ago(updated.value) };
+});
+// Leave now: one tap to warm or cool the cabin when it needs it, and directions to a trip in the next 12 hours
+const leave = computed(() => {
+  S.tick; S.rev;
+  const out = cl.value?.outsideC, t = trip.value?.t;
+  const climate = cl.value && !climateOn.value && out != null && (out < 12 || out > 26) && has("AIR_CONDITIONING") ? (out < 12 ? "warm" : "cool") : null;
+  const go = t?.lat != null && Date.parse(t.when) - Date.now() < 12 * 36e5 ? t : null;
+  if (!climate && !go) return null;
+  return { climate, go, text: [climate ? `${climate === "warm" ? "Warms" : "Cools"} the cabin to ${temp.value} °C` : null, go ? `directions to ${go.name} in ${mapsName()}` : null].filter(Boolean).join(", then ").replace(/^d/, "D") };
+});
+function leaveNow() {
+  const l = leave.value; if (!l) return;
+  if (l.go) window.open(mapsUrl(l.go), "_blank"); // first, while it still counts as your tap
+  if (l.climate) act("ac_start", { temperature: Number(temp.value) }, `Climate at ${temp.value} °C`);
+}
 // Škoda's picture of the car; a copy is kept, so the photo stays when Škoda's link expires or isn't sent
 const imgStep = ref(0);
 const savedPhoto = () => `car-photo?vin=${encodeURIComponent(settings.vin || "")}`;
@@ -354,4 +382,10 @@ const widgets = computed(() => {
 .speak { background: none; border: 0; color: var(--accent); font-size: 22px; display: grid; padding: 2px; margin-left: var(--s2); cursor: pointer; }
 .anniv { display: flex; gap: var(--s3); align-items: center; } .anniv div { display: grid; gap: 2px; }
 .storyb { display: flex; gap: var(--s3); align-items: center; width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; } .storyb .grow { flex: 1; display: grid; gap: 2px; }
+.fresh { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.fresh.live { color: var(--ok); font-weight: 600; } .fresh.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 2s ease-in-out infinite; }
+.fresh.busy { color: var(--accent); } .fresh.old { color: var(--warn); }
+@keyframes pulse { 50% { opacity: .35; } }
+.leave { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; padding: var(--s3) var(--s4); }
+.leave .grow { flex: 1; display: grid; gap: 2px; }
 </style>

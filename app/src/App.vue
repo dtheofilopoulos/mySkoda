@@ -3,6 +3,7 @@
     <ion-router-outlet />
     <Sheets />
     <Celebrate />
+    <ReportViewer />
     <div v-if="settings.faceLock && lock.locked" class="lockscreen" @click="unlock">
       <img :src="iconUrl" alt="" />
       <b>mySkoda is locked</b>
@@ -15,6 +16,7 @@ import { IonApp, IonRouterOutlet, IonButton } from "@ionic/vue";
 import { lock, unlock } from "./lib/device.js";
 import Sheets from "./components/Sheets.vue";
 import Celebrate from "./components/Celebrate.vue";
+import ReportViewer from "./components/ReportViewer.vue";
 import { runAchievements } from "./lib/achieveRun.js";
 import { watch, computed } from "vue";
 import { S, settings, checkForUpdate, VERSION, iconFile, applyAppIcon } from "./lib/store.js";

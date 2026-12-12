@@ -28,6 +28,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **Reports had no way back**: the trip logbook and the home charging statement opened in a separate window with no Close button (from the Home Screen there was no way out). They now open inside the app, with Close, Share and Print or PDF at the top, and a wide table scrolls sideways on the phone instead of being cut off.
 - **The cold was counted twice** in trip plans: in winter this week's average already includes it, and the forecast added it again. Now the forecast only adds what's colder than your recent driving (and takes a little off when it's milder).
 - **Early bird, Night owl and Weekend warrior** never counted trips where Škoda sends only the time of day; they now do.
 - **Badges › Next up**: it read awkwardly ("Bronze Planted a forest · 0.4 trees to Bronze Planted a forest"). Now the badge's name comes first, with the level you're working towards underneath ("Planted a forest · Bronze · 0.4 trees to go"), and the percentages line up.

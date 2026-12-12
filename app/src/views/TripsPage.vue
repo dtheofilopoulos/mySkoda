@@ -107,6 +107,7 @@ import { savedTrips, planFor, statusOf, whenText } from "../lib/plans.js";
 import { A } from "../lib/achieveRun.js";
 import { tripScore } from "../lib/achieve.js";
 import { markOf, toggleMark, shareFile, sessionCost, mapsUrl } from "../lib/extra.js";
+import { openReport } from "../lib/report.js";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import { S, api, settings, X, weekDistance, carName, carPlate, openModal, money, price } from "../lib/store.js";
@@ -152,8 +153,7 @@ function printLog() {
 <h1>Trip logbook · ${esc(carName())}${carPlate() ? " · " + esc(carPlate()) : ""}</h1><p>${esc(rangeTxt.value)} · business ${Math.round(bizKm.value)} km · private ${Math.round(totalListKm.value - bizKm.value)} km</p>
 <table><thead><tr><th>Date</th><th>Time</th><th>From</th><th>To</th><th>km</th><th>Min</th><th>kWh/100</th><th>Purpose</th><th>Cost</th></tr></thead><tbody>${body}</tbody>
 <tfoot><tr><td colspan="4">Total</td><td class="n">${Math.round(totalListKm.value)}</td><td colspan="4"></td></tr></tfoot></table><script>onload=()=>print()<\/script>`;
-  const w = window.open("", "_blank");
-  if (w) { w.document.write(html); w.document.close(); } else shareFile("trip-logbook.html", html, "text/html");
+  openReport(html, "Trip logbook", `trip-logbook-${rangeTxt.value.replace(/[^\w]+/g, "-")}.html`);
 }
 const tripExtra = (x) => [x.minutes != null ? minutes(x.minutes) : null, x.electric != null ? `${num(x.electric, 1)} kWh/100` : x.fuel != null ? `${num(x.fuel, 1)} l/100` : null,
   x.socStart != null && x.socEnd != null ? `${x.socStart}→${x.socEnd} %` : null, tripCost(x) != null ? `≈${money(tripCost(x))}` : null].filter(Boolean).join(" · ");

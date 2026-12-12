@@ -111,6 +111,7 @@
   </div>
 </template>
 <script setup>
+import { openReport } from "../../lib/report.js";
 import { fuelPrice, co2PerLitre, fuelNow, fuelType, countryName, F, loadFuel } from "../../lib/fuel.js";
 import { computed, ref, onMounted, watch } from "vue";
 import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput, IonToggle } from "@ionic/vue";
@@ -208,8 +209,7 @@ function expenseReport() {
 <table><thead><tr><th>Date</th><th>Start</th><th class="n">kWh</th><th class="n">Price/kWh</th><th class="n">Cost</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.d.toLocaleDateString()}</td><td>${r.d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</td><td class="n">${r.kwh.toFixed(1)}</td><td class="n">${f3(r.unit)}</td><td class="n">${f2(r.c)}</td></tr>`).join("")}</tbody>
 <tfoot><tr><td colspan="2">Total, ${rows.length} sessions</td><td class="n">${kwh.toFixed(1)}</td><td></td><td class="n">${eur != null ? f2(eur) + " " + esc(settings.currency || "EUR") : ""}</td></tr></tfoot></table>
 <p style="margin-top:16px;color:#666">kWh per session as recorded by Škoda for AC charging. Costs use the tariff above.</p><div class="sig"><div>Date</div><div>Signature</div></div><script>onload=()=>print()<\/script>`;
-  const w = window.open("", "_blank");
-  if (w) { w.document.write(html); w.document.close(); } else shareFile(`home-charging-${keyOf(off.value)}.html`, html, "text/html");
+  openReport(html, `Home charging · ${monthName(off.value)}`, `home-charging-${keyOf(off.value)}.html`);
 }
 // this month against the one before and the same month last year
 const prevName = computed(() => monthStart(off.value + 1).toLocaleDateString(undefined, { month: "short" }));

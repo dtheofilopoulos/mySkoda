@@ -16,7 +16,7 @@ import { S, settings } from "../lib/store.js";
 import { num } from "../lib/format.js";
 
 const el = ref(null);
-let map = null, rings = [], ro = null, bounds = null, tiles = null, themeObs = null;
+let map = null, rings = [], ro = null, bounds = null, tiles = null;
 const p = computed(() => S.data?.position);
 const soc = computed(() => S.data?.charging?.socPct ?? S.data?.range?.primary?.socPct ?? null);
 const spare = computed(() => Number(settings.reservePct) || 15);
@@ -38,22 +38,20 @@ function draw() {
   ];
   fit();
 }
-const tileUrl = () => `https://{s}.basemaps.cartocdn.com/${document.documentElement.dataset.theme === "light" ? "light_all" : "dark_all"}/{z}/{x}/{y}{r}.png`;
 const fit = () => { if (map && bounds && el.value?.clientWidth) { map.invalidateSize(); map.fitBounds(bounds, { padding: [8, 8] }); } };
 onMounted(() => {
   if (!p.value?.lat) return;
   map = L.map(el.value, { zoomControl: false, attributionControl: false, scrollWheelZoom: false });
   L.control.attribution({ prefix: false }).addTo(map);
-  // CARTO's map style (free, no key), dark or light to match the app
-  tiles = L.tileLayer(tileUrl(), { maxZoom: 18, subdomains: "abcd", attribution: "© OpenStreetMap © CARTO" }).addTo(map);
-  themeObs = new MutationObserver(() => tiles?.setUrl(tileUrl()));
-  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  // OpenStreetMap's own map: free, no key and no account (CARTO's maps now need a key). In dark mode the
+  // same map is shown with its colours turned round, so it matches the app (see the style below).
+  tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap" }).addTo(map);
   draw();
   // the page slides in, so the map often starts with no size: draw again once it has one
   ro = new ResizeObserver(fit); ro.observe(el.value);
 });
 watch([() => p.value?.lat, usable], draw);
-onBeforeUnmount(() => { ro?.disconnect(); themeObs?.disconnect(); map?.remove(); map = null; });
+onBeforeUnmount(() => { ro?.disconnect(); map?.remove(); map = null; });
 </script>
 <style scoped>
 .reach { display: grid; gap: var(--s3); }

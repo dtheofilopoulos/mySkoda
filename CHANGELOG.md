@@ -12,7 +12,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
-- **The reach map in light mode** showed "API key required" over the map: it now uses CARTO's free light style, the same family as the dark one.
+- **The reach map** showed "API key required" over the map: CARTO's maps now need a key. It's back on OpenStreetMap's own map (free, no key or account), shown with its colours turned round in dark mode.
 - **The live charging view kept asking Škoda for updates every 10 minutes after you left the Charging tab**, using up your hourly requests. It now only does so while you're looking at it.
 
 ## [2.1.0] – 2026-12-12

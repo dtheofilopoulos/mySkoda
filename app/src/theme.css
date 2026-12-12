@@ -318,3 +318,6 @@ ion-item > .ic-badge[slot="start"] { margin-inline-end: 14px; }
 /* below the fold, the phone skips laying out and painting cards until they scroll near: pages open faster */
 ion-content .wrap > .card, ion-content .wrap > ion-list.inset, ion-content .wrap > .h + .card, ion-content .wrap > section:not(.hero) {
   content-visibility: auto; contain-intrinsic-size: auto 240px; }
+
+/* the reach map in dark mode: OpenStreetMap's map with its colours turned round */
+[data-theme="dark"] .reach .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }

@@ -49,7 +49,7 @@
             <ion-icon slot="start" :icon="via?.id === c.id ? checkmarkCircle : flashOutline" :color="via?.id === c.id ? 'success' : 'warning'" />
             <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "right by the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
               <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
-                <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span></span></ion-label>
+                <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span><span v-if="c.registry && chargerHint(c.id)" class="chip" :class="chargerHint(c.id).k">{{ chargerHint(c.id).t }}</span></span></ion-label>
             <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
           </ion-item>
         </ion-list>
@@ -93,6 +93,7 @@ import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
+import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { num, distanceM, minutes, socTone } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
@@ -138,7 +139,7 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
   if (!dest.value || !p?.lat || !pl?.needStop) { stops.value = []; return; }
   const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${Math.round(pl.rangeNow / 10)}|${settings.pitStops !== false}`; if (key === lastKey) return; lastKey = key;
   stopsLoading.value = true; stopsErr.value = ""; via.value = null;
-  try { if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; } stops.value = await stopsOnRoute(line, pl.rangeNow, settings.pitStops !== false); via.value = stops.value[stops.value.length - 1] || null; }
+  try { if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; } stops.value = await stopsOnRoute(line, pl.rangeNow, settings.pitStops !== false); remember(stops.value); via.value = stops.value[stops.value.length - 1] || null; }
   catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
   finally { stopsLoading.value = false; }
 }, { immediate: true });

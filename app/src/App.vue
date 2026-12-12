@@ -37,6 +37,8 @@ watch(() => !!S.data, (has) => {
   if (seen && major(seen) !== major(VERSION)) setTimeout(() => { if (!S.modal) S.modal = "whatsnew"; }, 1200);
   localStorage.setItem("myskoda.seenversion", VERSION);
 }, { immediate: true });
+// charger memory: a look at your saved chargers each time the app opens (in Greece's registry)
+setTimeout(() => import("./lib/chargerMemory.js").then((m) => { m.sampleSaved(); document.addEventListener("visibilitychange", () => { if (!document.hidden) m.sampleSaved(); }); }), 5000);
 // medals in the background, a few seconds after the car's data first arrives
 watch(() => !!S.data, (has) => { if (has) setTimeout(() => runAchievements(), 3000); }, { immediate: true });
 // and again as soon as the Škoda ID extras (trips, charging history) become available

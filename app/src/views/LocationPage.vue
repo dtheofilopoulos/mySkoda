@@ -81,11 +81,12 @@
                 <ion-label class="ion-text-wrap"><b class="cn">{{ c.name }}</b>
                   <span class="sub">{{ [far(c.m), c.operator && c.operator !== c.name ? c.operator : null, c.types?.join(", ") || null].filter(Boolean).join(" · ") }}</span>
                   <span class="chips mini">
-                    <span v-if="c.avail?.known" class="chip" :class="c.avail.free ? '' : 'bad'">{{ c.avail.free ? `${c.avail.free} of ${c.avail.total} free` : "All in use" }}</span>
+                    <span v-if="c.avail?.known" class="chip" :class="c.avail.free ? '' : 'bad'">{{ c.avail.free ? `${c.avail.free} of ${c.avail.total} free` : c.avail.down >= c.avail.known ? "Out of order" : "All in use" }}</span>
                     <span v-if="c.maxKw" class="chip" :class="c.fast ? 'warn' : 'off'">{{ num(c.maxKw) }} kW</span>
                     <span v-if="priceOf(c) != null" class="chip off">{{ money(priceOf(c)) }}/kWh</span>
                     <span v-if="c.fee === 'no'" class="chip">Free to use</span>
                     <span v-if="c.mine" class="chip acc">Your network</span>
+                    <span v-if="hintOf(c) && !(c.avail?.known && c.avail.down >= c.avail.known)" class="chip" :class="hintOf(c).k">{{ hintOf(c).t }}</span>
                   </span></ion-label>
                 <button slot="end" class="starbtn" :class="{ on: isFav(c) }" @click.prevent.stop="toggleFav(c)" :aria-label="isFav(c) ? 'Remove from saved' : 'Save this charger'"><ion-icon :icon="isFav(c) ? star : starOutline" /></button>
               </ion-item>
@@ -108,6 +109,8 @@ import { cameraOutline, flashOutline, batteryChargingOutline, star, starOutline 
 import { parkingCurrent, saveParking, clearParking, shrinkPhoto, chargersNear, mapsUrl, mapsName } from "../lib/extra.js";
 import { N, syncNotify, checkNotify } from "../lib/notify.js";
 import { inGreece, registryNear } from "../lib/registry.js";
+import { remember, chargerHint } from "../lib/chargerMemory.js";
+const hintOf = (c) => (c.registry ? chargerHint(c.id) : null);
 import { defineAsyncComponent } from "vue";
 const ReachMap = defineAsyncComponent(() => import("../components/ReachMap.vue"));
 import { alarmOutline } from "ionicons/icons";
@@ -177,6 +180,7 @@ async function findChargers() {
     fromRegistry.value = inGreece(p.value);
     chargers.value = fromRegistry.value ? (await registryNear(p.value.lat, p.value.lon, 5000)).map((x) => ({ ...x, operator: x.op })) : await chargersNear(p.value.lat, p.value.lon);
     loadedAt.value = new Date().toISOString();
+    if (fromRegistry.value) remember(chargers.value);
   }
   catch (e) { chErr.value = e.message || "Couldn't load chargers."; }
   finally { chLoading.value = false; }

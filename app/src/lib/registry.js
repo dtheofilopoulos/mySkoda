@@ -100,9 +100,15 @@ async function liveStatus() {
 }
 /** Free and total charging points of a station, with live status where the registry has it. */
 function freeOf(s, status) {
-  let free = 0, known = 0;
-  for (const e of s.evses) { const x = status[e.uid] || status[e.id] || e.status; if (x && x !== "UNKNOWN") known++; if (x === "AVAILABLE") free++; }
-  return { free, total: s.evses.length, known };
+  let free = 0, known = 0, down = 0;
+  for (const e of s.evses) { const x = status[e.uid] || status[e.id] || e.status; if (x && x !== "UNKNOWN") known++; if (x === "AVAILABLE") free++; if (x === "OUTOFORDER" || x === "INOPERATIVE") down++; }
+  return { free, total: s.evses.length, known, down };
+}
+/** Live status of particular stations by id (for the charger memory). */
+export async function statusOf(ids) {
+  const [all, status] = await Promise.all([stations(), liveStatus()]);
+  const want = new Set(ids);
+  return all.filter((s) => want.has(s.id)).map((s) => ({ id: s.id, avail: freeOf(s, status) }));
 }
 
 // ---------------------------------------------------------------- your networks

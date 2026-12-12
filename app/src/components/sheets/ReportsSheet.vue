@@ -1,5 +1,5 @@
 <template>
-  <div class="sheet">
+  <div class="sheet" ref="root">
     <CarPic class="sheet-car" />
     <ion-segment :value="view" @ionChange="(e) => (view = e.detail.value)">
       <ion-segment-button value="month"><ion-label>Month</ion-label></ion-segment-button>
@@ -118,6 +118,7 @@ import CarPic from "../CarPic.vue";
 import { openReport } from "../../lib/report.js";
 import { fuelPrice, co2PerLitre, fuelNow, fuelType, countryName, F, loadFuel } from "../../lib/fuel.js";
 import { computed, ref, onMounted, watch } from "vue";
+import { swipeOn } from "../../lib/swipe.js";
 import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput, IonToggle } from "@ionic/vue";
 import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline, documentTextOutline, bookOutline, homeOutline, helpCircleOutline } from "ionicons/icons";
 import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, openModal } from "../../lib/store.js";
@@ -126,6 +127,9 @@ import { spendBy } from "../../lib/spend.js";
 import { num, minutes } from "../../lib/format.js";
 import { loadTripMonths } from "../../lib/insights.js";
 
+// swipe sideways for the month before or after
+const root = ref(null);
+onMounted(() => root.value && swipeOn(root.value, (d) => { if (view.value !== "month") return; off.value = d > 0 ? Math.min(11, off.value + 1) : Math.max(0, off.value - 1); }));
 const view = ref("month"), off = ref(0), loading = ref(true), hist = ref([]), trips = ref({});
 const monthStart = (o) => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - o); return d; };
 const keyOf = (o) => { const d = monthStart(o); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };

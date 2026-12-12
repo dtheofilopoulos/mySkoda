@@ -7,6 +7,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [2.1.0] – 2026-12-12
 
 ### Added
+- **Swipe between tabs**: swipe left or right anywhere on Car, Climate, Charging, Location or Trips to go to the next one; the page follows your finger and the new tab slides in. Maps, sliders, switches and rows that scroll sideways keep their own swipes, and so do the screen edges. In Reports, swipe for the month before or after.
 - **Real PDF files** for every report: Share hands over a .pdf straight away (to Mail, Files, WhatsApp), Print stays next to it. Every page has your car, its details, the key figures, a table with totals, page numbers and when it was made; Greek place names print properly.
   - **Monthly report** (Reports › Month): distance, consumption, cost per 100 km and how they compare with the month before and last year, charging, savings, CO₂, and where your charging money went.
   - **Annual report** (Reports › Last 12 months): month by month, with totals, the busiest month, the longest trip and winter against summer.

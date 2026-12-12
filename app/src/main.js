@@ -13,6 +13,7 @@ import "@ionic/vue/css/palettes/dark.class.css";
 import "@fontsource-variable/geist";
 import "./theme.css";
 import { applyTheme, setRouter, S, X, openModal } from "./lib/store.js";
+import { enableSwipe } from "./lib/swipe.js";
 
 applyTheme();
 // hairline under a page's header while its content is scrolled
@@ -24,6 +25,7 @@ document.addEventListener("ionScroll", (e) => {
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 setRouter(router);
+enableSwipe();
 const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: true }).use(router);
 router.isReady().then(async () => {
   app.mount("#app");

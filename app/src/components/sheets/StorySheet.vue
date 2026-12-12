@@ -12,7 +12,7 @@
           <div v-if="st.medals.length" class="mrow"><div v-for="(f, i) in st.medals.slice(0, 6)" :key="i" class="mm"><Medal :icon="f.icon" :tier="f.tier" :size="64" /><small>{{ f.title }}</small></div></div>
           <span v-else class="muted">None this month. {{ A.m?.nextUp?.[0] ? `Closest: ${togoText(A.m.nextUp[0])}.` : "" }}</span>
           <span v-if="A.m">Level {{ A.m.level }} · {{ A.m.title }}</span></section>
-        <section class="slide s5"><span class="eyebrow">For the planet</span><b class="huge">{{ st.co2 != null ? num(st.co2) : "–" }}<small> kg CO₂</small></b><span>saved against a petrol car</span>
+        <section class="slide s5"><span class="eyebrow">For the planet</span><b class="huge">{{ st.co2 != null ? num(st.co2) : "–" }}<small> kg CO₂</small></b><span>saved against a {{ fuelType() }} car</span>
           <span v-if="st.petrolSaved != null" class="ok">and {{ money(st.petrolSaved) }} kept in your pocket</span></section>
       </div>
       <div class="dots"><i v-for="i in 5" :key="i" :class="{ on: i - 1 === idx }"></i></div>
@@ -21,6 +21,7 @@
   </div>
 </template>
 <script setup>
+import { fuelPrice, co2PerLitre, fuelType } from "../../lib/fuel.js";
 import { ref, computed, onMounted } from "vue";
 import { IonButton, IonIcon } from "@ionic/vue";
 import { shareOutline } from "ionicons/icons";
@@ -45,11 +46,11 @@ const st = computed(() => {
   const cs = hs.map(sessionCost).filter((c) => c != null), cost = cs.length ? cs.reduce((a, c) => a + c, 0) : null;
   const best = ts.filter((t) => t.km >= 10 && t.electric > 5).sort((a, b) => a.electric - b.electric)[0], longest = ts.reduce((a, t) => ((t.km || 0) > (a?.km || 0) ? t : a), null);
   const route = (t) => t && ([t.from, t.to].filter(Boolean).join(" → ") || "A drive");
-  const pl = dec(settings.petrolL100), pp = dec(settings.petrolPrice);
+  const pl = dec(settings.petrolL100), pp = fuelPrice();
   const medals = (safeJson(localStorage.getItem("myskoda.medallog." + settings.vin)).list || []).filter((m) => m.at >= start.getTime() && m.at < end.getTime());
   return { month: start.toLocaleDateString(undefined, { month: "long" }), km, minutes: ds.reduce((a, d) => a + (d.minutes || 0), 0), trips: ts.length, daysDriven: ds.filter((d) => d.km > 0).length,
     cons, kwh, cost, vsPrev: cons && pkm && pe ? cons - pe / pkm : null, best: best && { ...best, route: route(best) }, longest: longest && { ...longest, route: route(longest) }, medals,
-    co2: pl > 0 && km ? Math.max(0, (km * pl * 2.31) / 100 - kwh * 0.3) : null, petrolSaved: pl > 0 && pp > 0 && cost != null && km ? Math.max(0, (km * pl * pp) / 100 - cost) : null };
+    co2: pl > 0 && km ? Math.max(0, (km * pl * co2PerLitre()) / 100 - kwh * 0.3) : null, petrolSaved: pl > 0 && pp > 0 && cost != null && km ? Math.max(0, (km * pl * pp) / 100 - cost) : null };
 });
 function onScroll() { const el = deck.value; if (el) idx.value = Math.round(el.scrollLeft / el.clientWidth); }
 async function share() {

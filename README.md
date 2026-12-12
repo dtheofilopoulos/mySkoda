@@ -166,7 +166,7 @@ Turn them on in **Settings › Notifications** and pick what you want to hear ab
 
 Nothing to set up on the bridge: it keeps subscriptions and its own push key in a Durable Object that Cloudflare creates on deploy, and looks at subscribed cars every 15 minutes. While notifications are on, the bridge keeps your API key and this phone's push address; that uses up to 4 of the 20 hourly requests, fewer when the app has just looked. Turning them off, or signing out, deletes both.
 
-The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim), road distance (OSRM) and the reach map (OpenStreetMap) come from free services, asked directly by your phone without any personal data beyond the place.
+The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim), road distance (OSRM), the reach map (OpenStreetMap) and this week's fuel prices (European Commission's Weekly Oil Bulletin) come from free services, asked directly by your phone without any personal data beyond the place.
 
 ## Good to know
 

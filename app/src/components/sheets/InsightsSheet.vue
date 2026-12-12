@@ -214,7 +214,7 @@
         <div class="stats">
           <div class="stat"><b>{{ num(o.lifetime.km) }}<small>km</small></b><span>on the odometer</span></div>
           <div class="stat"><b>{{ o.lifetime.eur != null ? money(o.lifetime.eur) : num(o.lifetime.kwh) + " kWh" }}</b><span>energy, about</span></div>
-          <div class="stat"><b>{{ o.lifetime.petrol != null && o.lifetime.eur != null ? money(Math.max(0, o.lifetime.petrol - o.lifetime.eur)) : o.lifetime.co2 != null ? num(o.lifetime.co2) + " kg" : "–" }}</b><span>{{ o.lifetime.petrol != null && o.lifetime.eur != null ? "saved vs petrol" : "CO₂ saved" }}</span></div>
+          <div class="stat"><b>{{ o.lifetime.petrol != null && o.lifetime.eur != null ? money(Math.max(0, o.lifetime.petrol - o.lifetime.eur)) : o.lifetime.co2 != null ? num(o.lifetime.co2) + " kg" : "–" }}</b><span>{{ o.lifetime.petrol != null && o.lifetime.eur != null ? "saved vs " + fuelType() : "CO₂ saved" }}</span></div>
         </div>
       </template>
 
@@ -223,12 +223,12 @@
         <div class="h">Money and planet, last 12 months</div>
         <div class="stats">
           <div class="stat"><b>{{ o.money.kmPerEuro ? num(o.money.kmPerEuro) : "–" }}<small>km</small></b><span>per € of energy</span></div>
-          <div class="stat"><b>{{ o.money.petrolKmPerEuro ? num(o.money.petrolKmPerEuro, 1) : "–" }}<small>km</small></b><span>per € of petrol</span></div>
+          <div class="stat"><b>{{ o.money.petrolKmPerEuro ? num(o.money.petrolKmPerEuro, 1) : "–" }}<small>km</small></b><span>per € of {{ fuelType() }}</span></div>
           <div class="stat"><b>{{ o.money.co2 != null ? num(o.money.co2) : "–" }}<small>kg</small></b><span>CO₂ saved</span></div>
         </div>
         <div class="fun">
           <div><span class="ic-badge"><ion-icon :icon="earthOutline" /></span><span><b>{{ num(o.money.earth, 1) }} %</b> of the way around the Earth</span></div>
-          <div v-if="o.money.litres"><span class="ic-badge"><ion-icon :icon="waterOutline" /></span><span><b>{{ num(o.money.litres) }} litres</b> of petrol never burned</span></div>
+          <div v-if="o.money.litres"><span class="ic-badge"><ion-icon :icon="waterOutline" /></span><span><b>{{ num(o.money.litres) }} litres</b> of {{ fuelType() }} never burned</span></div>
           <div v-if="o.money.trees"><span class="ic-badge"><ion-icon :icon="leafOutline" /></span><span>the CO₂ of <b>{{ num(o.money.trees, o.money.trees < 10 ? 1 : 0) }} trees</b> for a year</span></div>
           <div v-if="o.money.phones"><span class="ic-badge"><ion-icon :icon="phonePortraitOutline" /></span><span>enough energy for <b>{{ num(Math.round(o.money.phones / 100) * 100) }} phone charges</b></span></div>
           <div v-if="o.money.kettles"><span class="ic-badge"><ion-icon :icon="cafeOutline" /></span><span>or <b>{{ num(Math.round(o.money.kettles / 10) * 10) }} kettles</b> of tea</span></div>
@@ -251,6 +251,7 @@
 </template>
 
 <script setup>
+import { fuelType } from "../../lib/fuel.js";
 import { computed, ref, onMounted } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon } from "@ionic/vue";
 import { bulbOutline, homeOutline, swapHorizontalOutline, locationOutline, footstepsOutline, leafOutline, navigateOutline, batteryHalfOutline, bedOutline,

@@ -5,6 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Added
+- **This week's fuel price where the car is**: the "versus a petrol car" figures (savings, cost per km, CO₂, the monthly story) use this week's price in the country the car is in, from the European Commission's Weekly Oil Bulletin (all EU countries, free, updated weekly; your bridge reads it at most twice a day and keeps the last copy). Outside the EU, or with it switched off, your own price is used. Compare with a petrol or a diesel car: Reports › Compared with.
 - **Weather on the way**, in the trip planner: snow, ice, thunderstorms, heavy rain, strong wind and fog where and when you'd pass them (like "Snow near Lamia, around 9:00"), for leaving now or at the time you set. Cold, rain and a headwind take more energy, so what you'll need and "Needs a stop" allow for it. Saved trips keep the road, and 15 minutes before you leave the notification checks the forecast again and mentions anything to watch for. From Open-Meteo, free.
 - **"Reached a level" notification**: pick a level (like 80 %) and get told when the car passes it while it keeps charging to your limit. Under Notifications › Charging.
 - **A splash screen** while the app opens, with the app icon and "Architected and designed by Dionysios Theofilopoulos". It shows straight away, stays just under a second, and covers the app getting ready.

@@ -2,6 +2,8 @@
 // refresh, data shapes and commands. `node test/run.mjs`
 import worker from "../src/index.js";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor } from "../src/push.js";
@@ -503,6 +505,20 @@ await t("weather along a trip: snow and wind where you'll pass, and extra energy
   assert.deepEqual(w.hazards.map((z) => [z.k, z.from.name, !!z.bad]), [["snow", "Lamia", true], ["wind", "Lamia", true]]);
   assert.ok(w.factor > 1.1 && w.factor < 1.45, "cold and a headwind take more energy: " + w.factor);
   assert.equal(weatherFactor([{ temp: 20, rain: 0, wind: 0, wdir: 0, dir: 0 }]), 1, "a mild, dry, still day adds nothing");
+});
+await t("fuel prices from the EU Weekly Oil Bulletin: by country, per litre, kept when the site is down", async () => {
+  const b = readFileSync(new URL("./fixtures/wob-sample.xlsx", import.meta.url)), ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  const r = pricesFrom(await readSheet(ab));
+  assert.deepEqual(r.prices.GR, { petrol: 1.789, diesel: 1.616 });
+  assert.equal(r.date, "2026-12-08");
+  assert.ok(!("EU" in r.prices), "averages aren't countries");
+  const store = new Map(), cache = { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => store.set(k.url, v) };
+  let calls = 0; const ok = async () => { calls++; return new Response(ab); };
+  await fuelPrices(cache, ok); await fuelPrices(cache, ok);
+  assert.equal(calls, 1, "fetched once, then from the cache");
+  const j = await (await store.values().next().value.clone()).json(); store.clear(); store.set("https://myskoda.cache/fuel-v1", new Response(JSON.stringify({ ...j, fetched: 0 })));
+  const kept = await fuelPrices(cache, async () => new Response("", { status: 503 }));
+  assert.equal(kept.stale, true); assert.equal(kept.prices.GR.petrol, 1.789);
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

@@ -1,5 +1,6 @@
 // Insights: everything here is worked out on the phone from data the app already has
 // (Škoda's trips and charging history, the app's own logs) plus past weather from Open-Meteo.
+import { fuelPrice, co2PerLitre } from "./fuel.js";
 import { S, settings, api, safeJson, dec, chargeSessions, batteryKwh, parkSamples, X, price } from "./store.js";
 import { sessionCost } from "./extra.js";
 
@@ -221,11 +222,11 @@ export function compute({ months, history, temps = {}, now = new Date() }) {
   // --- money and planet
   const totKm = days.reduce((a, d) => a + (d.km || 0), 0) || null;
   const costs = hist.map(sessionCost).filter((c) => c != null);
-  const pp = dec(settings.petrolPrice), pl = dec(settings.petrolL100);
+  const pp = fuelPrice(), pl = dec(settings.petrolL100);
   if (totKm) {
     const energy = costs.length ? costs.reduce((a, c) => a + c, 0) : null;
     const petrol = pp > 0 && pl > 0 ? (totKm * pl * pp) / 100 : null;
-    const co2 = pl > 0 ? Math.max(0, (totKm * pl * 2.31) / 100 - kwh * 0.3) : null;
+    const co2 = pl > 0 ? Math.max(0, (totKm * pl * co2PerLitre()) / 100 - kwh * 0.3) : null;
     out.money = { km: totKm, energy, petrol, perKm: energy != null ? energy / totKm : null, kmPerEuro: energy ? totKm / energy : null, petrolKmPerEuro: pp > 0 && pl > 0 ? 100 / (pl * pp) : null,
       co2, trees: co2 != null ? co2 / 21 : null, earth: (100 * totKm) / 40075, litres: pl > 0 ? (totKm * pl) / 100 : null,
       phones: kwh ? kwh / 0.015 : null, kettles: kwh ? kwh / 0.1 : null };
@@ -310,8 +311,8 @@ export function compute({ months, history, temps = {}, now = new Date() }) {
   const odoAll = S.data?.odometer?.km ?? null;
   if (odoAll && cons) {
     const kwh = (odoAll * cons) / 100, eur = kwhPrice ? kwh * kwhPrice : null;
-    const pp2 = dec(settings.petrolPrice), pl2 = dec(settings.petrolL100);
-    out.lifetime = { km: odoAll, kwh, eur, petrol: pp2 > 0 && pl2 > 0 ? (odoAll * pl2 * pp2) / 100 : null, co2: pl2 > 0 ? Math.max(0, (odoAll * pl2 * 2.31) / 100 - kwh * 0.3) : null };
+    const pp2 = fuelPrice(), pl2 = dec(settings.petrolL100);
+    out.lifetime = { km: odoAll, kwh, eur, petrol: pp2 > 0 && pl2 > 0 ? (odoAll * pl2 * pp2) / 100 : null, co2: pl2 > 0 ? Math.max(0, (odoAll * pl2 * co2PerLitre()) / 100 - kwh * 0.3) : null };
   }
   out.kwhPrice = kwhPrice;
 

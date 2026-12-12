@@ -1,3 +1,4 @@
+import { fuelPrices } from "./fuel.js";
 import { withStore, Notifier, b64u, pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
 /**
  * mySkoda bridge for Cloudflare Workers.
@@ -1022,6 +1023,13 @@ export default {
         return json({ accessToken: api.tokens.accessToken, refreshToken: api.tokens.refreshToken, vehicles: list }, 200, cors);
       }
       if (path === "/api/logout") return json({ ok: true }, 200, cors);
+
+      // petrol and diesel prices in EU countries (European Commission, Weekly Oil Bulletin), for the "versus a petrol car" figures
+      if (path === "/api/fuel" && req.method === "GET") {
+        const j = await fuelPrices(typeof caches !== "undefined" ? caches.default : null).catch(() => null);
+        if (!j) throw new HttpError(502, "Fuel prices aren't available right now.");
+        return json(j, 200, { ...cors, "Cache-Control": "max-age=3600" });
+      }
 
       // Greece's national charger registry (ΜΥΦΑΗ, open OCPI 2.2 data): passed through as is, cached, so the phone can read it
       if ((path === "/api/gr/static" || path === "/api/gr/dynamic") && req.method === "GET") {

@@ -117,6 +117,7 @@
 </template>
 
 <script setup>
+import { fuelType } from "../lib/fuel.js";
 import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -268,7 +269,7 @@ function openStory() { localStorage.setItem(storyKey(), "1"); openModal("story",
 // fact of the day (changes daily), and anniversaries with the car
 const factOfDay = computed(() => {
   const o = A.o; if (!o) return "";
-  const f = [o.money?.petrol && o.money?.energy != null && o.money.petrol > o.money.energy ? `Saved ${money(o.money.petrol - o.money.energy)} vs petrol this year` : null,
+  const f = [o.money?.petrol && o.money?.energy != null && o.money.petrol > o.money.energy ? `Saved ${money(o.money.petrol - o.money.energy)} vs ${fuelType()} this year` : null,
     o.money?.trees >= 1 ? `CO₂ of ${num(o.money.trees, 0)} trees saved` : null, o.money?.earth ? `${num(o.money.earth, 1)} % of the way round the Earth` : null,
     o.routes?.[0]?.best ? `Best ${o.routes[0].a.split(",")[0]} run: ${num(o.routes[0].best.electric, 1)} kWh/100` : null,
     o.temp?.sweet != null ? `Most efficient at about ${Math.round(o.temp.sweet)} °C` : null, o.charging?.gap ? `You charge every ${num(o.charging.gap, 1)} days` : null].filter(Boolean);

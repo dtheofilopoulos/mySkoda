@@ -34,7 +34,7 @@
           <ion-item v-if="cur.per100 != null"><ion-icon slot="start" :icon="cashOutline" /><ion-label>Cost per 100 km</ion-label><span slot="end" class="val">{{ money(cur.per100) }}</span></ion-item>
           <ion-item v-if="cur.minutes"><ion-icon slot="start" :icon="timeOutline" /><ion-label>Driving time</ion-label><span slot="end" class="val">{{ minutes(cur.minutes) }}</span></ion-item>
           <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charging sessions</ion-label><span slot="end" class="val">{{ cur.sessions }}{{ cur.dcShare ? ` · ${num(cur.dcShare)} % fast` : "" }}</span></ion-item>
-          <ion-item v-if="cur.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label class="ion-text-wrap">{{ cur.petrol >= (cur.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}<span class="sub">A petrol car would have cost {{ money(cur.petrol) }}</span></ion-label><span slot="end" class="val" :class="cur.petrol >= (cur.cost || 0) ? 'ok' : 'warn'">{{ cur.petrol >= (cur.cost || 0) ? money(cur.petrol - (cur.cost || 0)) : money((cur.cost || 0) - cur.petrol) }}</span></ion-item>
+          <ion-item v-if="cur.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label class="ion-text-wrap">{{ cur.petrol >= (cur.cost || 0) ? "Saved vs " + fuelType() : "Cost more than " + fuelType() }}<span class="sub">A {{ fuelType() }} car would have cost {{ money(cur.petrol) }}</span></ion-label><span slot="end" class="val" :class="cur.petrol >= (cur.cost || 0) ? 'ok' : 'warn'">{{ cur.petrol >= (cur.cost || 0) ? money(cur.petrol - (cur.cost || 0)) : money((cur.cost || 0) - cur.petrol) }}</span></ion-item>
           <ion-item v-if="cur.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(cur.co2) }} kg</span></ion-item>
         </ion-list>
         <template v-if="spend?.list.length">
@@ -85,23 +85,35 @@
           <ion-item v-if="year.busiest"><ion-icon slot="start" :icon="trophyOutline" /><ion-label>Busiest month</ion-label><span slot="end" class="val">{{ year.busiest.label }} · {{ num(year.busiest.km) }} km</span></ion-item>
           <ion-item v-if="year.longest"><ion-icon slot="start" :icon="navigateOutline" /><ion-label class="ion-text-wrap">Longest trip<span class="sub">{{ year.longest.where }}</span></ion-label><span slot="end" class="val">{{ num(year.longest.km) }} km</span></ion-item>
           <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label>Charging sessions</ion-label><span slot="end" class="val">{{ year.sessions }}{{ year.dcShare ? ` · ${num(year.dcShare)} % fast` : "" }}</span></ion-item>
-          <ion-item v-if="year.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label>{{ year.petrol >= (year.cost || 0) ? "Saved vs petrol" : "Cost more than petrol" }}</ion-label><span slot="end" class="val" :class="year.petrol >= (year.cost || 0) ? 'ok' : 'warn'">{{ year.petrol >= (year.cost || 0) ? money(year.petrol - (year.cost || 0)) : money((year.cost || 0) - year.petrol) }}</span></ion-item>
+          <ion-item v-if="year.petrol != null"><ion-icon slot="start" :icon="walletOutline" /><ion-label>{{ year.petrol >= (year.cost || 0) ? "Saved vs " + fuelType() : "Cost more than " + fuelType() }}</ion-label><span slot="end" class="val" :class="year.petrol >= (year.cost || 0) ? 'ok' : 'warn'">{{ year.petrol >= (year.cost || 0) ? money(year.petrol - (year.cost || 0)) : money((year.cost || 0) - year.petrol) }}</span></ion-item>
           <ion-item v-if="year.co2"><ion-icon slot="start" :icon="leafOutline" /><ion-label>CO₂ saved</ion-label><span slot="end" class="val ok">≈{{ num(year.co2) }} kg</span></ion-item>
         </ion-list>
       </template>
     </template>
 
-    <div class="h">Compared with a petrol car</div>
+    <div class="h">Compared with a {{ fuelType() }} car</div>
     <ion-list class="inset" lines="full">
-      <ion-item><ion-input v-model="settings.petrolPrice" type="text" inputmode="decimal" label="Petrol price per litre" label-placement="stacked" @ionChange="save" /></ion-item>
-      <ion-item><ion-input v-model="settings.petrolL100" type="text" inputmode="decimal" label="Petrol car's litres per 100 km" label-placement="stacked" @ionChange="save" /></ion-item>
+      <ion-item>
+        <ion-label>The other car runs on</ion-label>
+        <ion-segment slot="end" class="seg2" :value="fuelType()" @ionChange="setFuel($event.detail.value)">
+          <ion-segment-button value="petrol"><ion-label>Petrol</ion-label></ion-segment-button>
+          <ion-segment-button value="diesel"><ion-label>Diesel</ion-label></ion-segment-button>
+        </ion-segment>
+      </ion-item>
+      <ion-item>
+        <ion-label class="ion-text-wrap">This week's price where the car is<span class="sub">{{ liveText }}</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.fuelAuto !== false" @ionChange="settings.fuelAuto = $event.detail.checked; save()" aria-label="Use this week's price where the car is" />
+      </ion-item>
+      <ion-item v-if="!fuelNow().live"><ion-input v-model="settings.petrolPrice" type="text" inputmode="decimal" :label="`${fuelType() === 'diesel' ? 'Diesel' : 'Petrol'} price per litre`" label-placement="stacked" @ionChange="save" /></ion-item>
+      <ion-item><ion-input v-model="settings.petrolL100" type="text" inputmode="decimal" :label="`The ${fuelType()} car's litres per 100 km`" label-placement="stacked" @ionChange="save" /></ion-item>
     </ion-list>
-    <p class="muted small" style="margin:0 var(--s1)">CO₂ counts 2.31 kg per litre of petrol and 0.3 kg per kWh of electricity (a European grid average). Costs use your prices in Settings.</p>
+    <p class="muted small" style="margin:0 var(--s1)">CO₂ counts {{ fuelType() === "diesel" ? "2.68 kg per litre of diesel" : "2.31 kg per litre of petrol" }} and 0.3 kg per kWh of electricity (a European grid average). Charging costs use your prices in Settings.</p>
   </div>
 </template>
 <script setup>
+import { fuelPrice, co2PerLitre, fuelNow, fuelType, countryName, F, loadFuel } from "../../lib/fuel.js";
 import { computed, ref, onMounted, watch } from "vue";
-import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput } from "@ionic/vue";
+import { IonSegment, IonSegmentButton, IonLabel, IonButton, IonIcon, IonList, IonItem, IonInput, IonToggle } from "@ionic/vue";
 import { chevronBack, chevronForward, speedometerOutline, cashOutline, timeOutline, flashOutline, walletOutline, leafOutline, trophyOutline, navigateOutline, documentTextOutline, bookOutline, homeOutline, helpCircleOutline } from "ionicons/icons";
 import { S, api, settings, save, X, money, safeJson, chargeSessions, batteryKwh, dec, price, carName, carPlate, openModal } from "../../lib/store.js";
 import { sessionCost, shareFile } from "../../lib/extra.js";
@@ -148,9 +160,9 @@ function monthData(o) {
   const tKm = t ? Math.max(Number(t.totalKm) || 0, (t.days || []).reduce((a, d) => a + (Number(d.km) || 0), 0)) : 0;
   const km = tKm || odoKm(o);
   const cons = t?.avgElectric > 3 ? t.avgElectric : km && kwh ? (100 * kwh) / km : null;
-  const pp = dec(settings.petrolPrice), pl = dec(settings.petrolL100);
+  const pp = fuelPrice(), pl = dec(settings.petrolL100);
   const petrol = km && pp > 0 && pl > 0 ? (km * pl * pp) / 100 : null;
-  const co2 = km && pl > 0 ? (km * pl * 2.31) / 100 - kwh * 0.3 : null;
+  const co2 = km && pl > 0 ? (km * pl * co2PerLitre()) / 100 - kwh * 0.3 : null;
   const longest = (t?.tripList || []).reduce((a, x) => ((x.km || 0) > (a?.km || 0) ? x : a), null);
   return { key: k, label: monthStart(o).toLocaleDateString(undefined, { month: "short" }), km, kwh, cost, sessions: ss.length, dcShare: kwh ? (100 * dcK) / kwh : 0,
     cons, per100: cost != null && km ? (100 * cost) / km : null, petrol, co2: co2 != null ? Math.max(0, co2) : null, minutes: t?.totalMinutes || null, longest, month: monthStart(o).getMonth() };
@@ -162,6 +174,20 @@ watch([off, hist], async () => {
   const k = keyOf(off.value), ss = hist.value.filter((x) => String(x.start).slice(0, 7) === k || keyOfDate(x.start) === k);
   spend.value = ss.length ? await spendBy(ss).catch(() => null) : null;
 }, { immediate: true });
+// the fuel car to compare with: petrol or diesel, at this week's price where the car is (EU countries) or your own
+loadFuel();
+const liveText = computed(() => {
+  const f = fuelNow();
+  if (settings.fuelAuto === false) return "Off: your own price below";
+  if (f.live) return `${money(f.price)} a litre in ${countryName(f.country)} · EU Weekly Oil Bulletin${f.date ? ", " + new Date(f.date).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""}`;
+  return F.country && F.table ? `No EU figure for ${countryName(F.country)}: your own price below` : "Not available yet: your own price below";
+});
+function setFuel(v) {
+  const was = fuelType(); settings.fuelType = v;
+  // a typical figure for the other kind of car, unless you've set your own
+  if (v !== was && String(settings.petrolL100) === (was === "diesel" ? "5.5" : "6.5")) settings.petrolL100 = v === "diesel" ? "5.5" : "6.5";
+  save();
+}
 const cur = computed(() => {
   if (loading.value) return null;
   const m = monthData(off.value), sp = spend.value;

@@ -37,6 +37,8 @@ watch(() => !!S.data, (has) => {
   if (seen && major(seen) !== major(VERSION)) setTimeout(() => { if (!S.modal) S.modal = "whatsnew"; }, 1200);
   localStorage.setItem("myskoda.seenversion", VERSION);
 }, { immediate: true });
+// this week's fuel price where the car is, for the "versus a petrol car" figures (once the car's position is known)
+watch(() => S.data?.position?.lat != null, (ok) => { if (ok) import("./lib/fuel.js").then((m) => m.loadFuel()); }, { immediate: true });
 // charger memory: a look at your saved chargers each time the app opens (in Greece's registry)
 setTimeout(() => import("./lib/chargerMemory.js").then((m) => { m.sampleSaved(); document.addEventListener("visibilitychange", () => { if (!document.hidden) m.sampleSaved(); }); }), 5000);
 // medals in the background, a few seconds after the car's data first arrives

@@ -145,7 +145,7 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
     km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
-    auto: dated.value && auto.value && N.on, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
+    auto: dated.value && auto.value && N.on, stop: plan.value?.needStop && via.value ? { name: via.value.name, lat: via.value.lat, lon: via.value.lon, km: via.value.routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
   syncNotify();
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }

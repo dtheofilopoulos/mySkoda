@@ -1108,7 +1108,7 @@ export default {
           if (!validSub(b.subscription)) throw bad("invalid subscription");
           const vin = check(String(b.vin || ""));
           await pubVehicle(new PublicApi(key), vin, "normal"); // the key works for this car (uses the cache when it can)
-          const rec = await subscribe(env, { subscription: b.subscription, vin, apiKey: key, events: b.events, name: b.name, prefs: b.prefs, facts: b.facts, limits: b.limits, parking: b.parking });
+          const rec = await subscribe(env, { subscription: b.subscription, vin, apiKey: key, events: b.events, name: b.name, prefs: b.prefs, facts: b.facts, limits: b.limits, parking: b.parking, trips: b.trips });
           return json({ ok: true, events: rec.events, limits: rec.limits, parking: rec.parking }, 200, cors);
         }
         if (path === "/api/notify/unsubscribe") { await unsubscribe(env, endpoint); return json({ ok: true }, 200, cors); }

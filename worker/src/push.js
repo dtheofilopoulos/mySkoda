@@ -229,6 +229,11 @@ export function dueJobs(rec, at, lastRun) {
     }
     if (when != null && when <= at && when > from && when > at - 36e5) jobs.push({ kind: "limit", rule: r });
   }
+  // a saved trip leaving soon: whether today's battery needs the planned charging stop, 15 minutes before
+  if ((rec.events || []).includes("tripStop")) for (const t of rec.trips || []) {
+    const due = Date.parse(t.when) - 15 * 60e3;
+    if (due <= at && due > at - 30 * 60e3 && !(rec.tripSent || []).includes(t.id + t.when)) jobs.push({ kind: "tripStop", trip: t });
+  }
   // your usual departure on this weekday, learned from your trips: a heads-up 20 minutes before, once a day
   const hab = (rec.events || []).includes("leaveSoon") && pr.habits ? pr.habits[String(local(at, pr.tz).wd)] : null;
   if (hab) {
@@ -247,7 +252,7 @@ export function validSub(s) {
 const clean = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
 // weekday (0 = Monday) → usual departure "HH:MM"
 const cleanHabits = (h) => Object.fromEntries(Object.entries(h || {}).filter(([d, t]) => /^[0-6]$/.test(d) && /^\d{1,2}:\d{2}$/.test(t)));
-export async function subscribe(env, { subscription, vin, apiKey, events, name, prefs, facts, limits, parking }) {
+export async function subscribe(env, { subscription, vin, apiKey, events, name, prefs, facts, limits, parking, trips }) {
   const k = await subKey(subscription.endpoint), old = JSON.parse((await env.NOTIFY.get(k)) || "null");
   const rules = (Array.isArray(limits) ? limits : []).slice(0, 20).map((r) => ({ id: String(r.id || "").slice(0, 40), limit: Math.max(50, Math.min(100, Math.round(Number(r.limit) / 10) * 10)),
     ...(r.at ? { at: new Date(r.at).toISOString() } : { days: (r.days || []).filter((d) => d >= 0 && d < 7), time: /^\d{1,2}:\d{2}$/.test(r.time) ? r.time : "18:00" }), label: String(r.label || "").slice(0, 60) }))
@@ -256,6 +261,10 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
     events: (events || []).filter((e) => EVENTS.includes(e)), name: String(name || "").slice(0, 40) || null,
     prefs: { ...clean(prefs, ["tz", "nightFrom", "nightTo", "plugPct", "plugAt", "away", "home"]), ...(prefs?.habits ? { habits: cleanHabits(prefs.habits) } : {}) }, facts: clean(facts, ["serviceDue", "docs"]), limits: rules,
     parking: parking?.endsAt && !isNaN(Date.parse(parking.endsAt)) ? { endsAt: new Date(parking.endsAt).toISOString(), note: String(parking.note || "").slice(0, 80) } : null,
+    trips: (Array.isArray(trips) ? trips : []).slice(0, 5).filter((t) => t && !isNaN(Date.parse(t.when)) && Number.isFinite(Number(t.needPct)))
+      .map((t) => ({ id: String(t.id || "").slice(0, 40), name: String(t.name || "Your trip").slice(0, 60), when: new Date(t.when).toISOString(), needPct: Math.round(Number(t.needPct)),
+        stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
+    tripSent: old?.tripSent || [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };
   await env.NOTIFY.put(k, JSON.stringify(rec));
   return rec;
@@ -275,6 +284,16 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
       const msgs = [];
       try {
         for (const j of dueJobs(rec, at, rec.lastRun)) {
+          if (j.kind === "tripStop") {
+            const t = j.trip, soc = rec.state?.socPct;
+            if (soc != null) {
+              const enough = soc >= t.needPct, need = t.needPct > 100 ? "more than a full battery" : `about ${t.needPct} %`;
+              msgs.push(enough
+                ? { title: `${t.name}: no charging stop needed`, body: `${soc} % is enough (the trip needs ${need}).${t.stop ? ` You can skip ${t.stop.name}.` : ""}`, tag: "trip" }
+                : { title: `${t.name}: plan a charging stop`, body: t.stop ? `Stop at ${t.stop.name}${t.stop.km ? ` after about ${t.stop.km} km` : ""}. You have ${soc} %, the trip needs ${need}.` : `You have ${soc} %, the trip needs ${need}. Pick a stop in the trip planner.`, tag: "trip" });
+            }
+            rec.tripSent = [...(rec.tripSent || []), t.id + t.when].slice(-20);
+          }
           if (j.kind === "leave") {
             const s = rec.state || {}, out = s.outsideC;
             const bits = [s.socPct != null ? `${s.socPct} %${s.rangeKm != null ? ` (${s.rangeKm} km)` : ""}` : null,

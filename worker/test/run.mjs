@@ -474,6 +474,14 @@ await t("a heads-up before your usual departure, once a day", async () => {
   assert.equal(dueJobs({ ...rec, leaveDay: null }, Date.parse("2026-12-12T05:52:00Z")).length, 0, "not on Saturday");
   assert.equal(dueJobs({ ...rec, events: [] }, Date.parse("2026-12-11T05:52:00Z")).length, 0, "only when switched on");
 });
+await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
+  const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };
+  const rec = { events: ["tripStop"], prefs: { tz: "Europe/Athens" }, trips: [trip] };
+  assert.equal(dueJobs(rec, Date.parse("2026-12-13T07:00:00Z")).length, 0, "too early");
+  assert.deepEqual(dueJobs(rec, Date.parse("2026-12-13T07:17:00Z")).map((j) => j.kind), ["tripStop"]);
+  assert.equal(dueJobs({ ...rec, tripSent: ["t1" + trip.when] }, Date.parse("2026-12-13T07:22:00Z")).length, 0, "not twice");
+  assert.equal(dueJobs(rec, Date.parse("2026-12-13T08:00:00Z")).length, 0, "not after it left");
+});
 await t("scheduled charge limits and the parking reminder", async () => {
   const rec = { prefs: { tz: "Europe/Athens" }, limits: [{ id: "fri", days: [4], time: "18:00", limit: 100, label: "Weekend" }, { id: "trip", at: "2026-12-12T18:00:00Z", limit: 90 }],
     parking: { endsAt: "2026-12-11T16:00:00Z" } };

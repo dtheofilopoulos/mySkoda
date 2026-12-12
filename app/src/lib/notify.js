@@ -2,7 +2,7 @@
 // push address and the API key, looks at the car every 15 minutes and runs reminders every 5.
 import { reactive } from "vue";
 import { S, settings, save, bridgeUrl, api, carName, safeJson } from "./store.js";
-import { tripRules } from "./plans.js";
+import { tripRules, tripNotes } from "./plans.js";
 
 export const EVENT_LABELS = [
   { id: "charged", group: "Charging", label: "Charging finished", sub: "When the car reaches its charge limit" },
@@ -72,7 +72,7 @@ function payload(sub) {
     prefs: { tz, nightFrom: settings.nightFrom || "23:00", nightTo: settings.nightTo || "06:00", plugPct: Number(settings.plugPct) || 40, plugAt: settings.plugAt || "20:00",
       away: !!settings.away, home: home ? { lat: home.lat, lon: home.lon } : null, habits: settings.habits || {} },
     facts: { serviceDue: m?.inspectionDays != null ? new Date(Date.now() + m.inspectionDays * 864e5).toISOString().slice(0, 10) : null, docs },
-    limits: [...(settings.limitRules || []), ...tripRules()], parking: park?.endsAt && Date.parse(park.endsAt) > Date.now() ? park : null };
+    limits: [...(settings.limitRules || []), ...tripRules()], trips: tripNotes(), parking: park?.endsAt && Date.parse(park.endsAt) > Date.now() ? park : null };
 }
 async function send(sub) {
   const r = await api.req("/api/notify/subscribe", { method: "POST", body: JSON.stringify(payload(sub)) });

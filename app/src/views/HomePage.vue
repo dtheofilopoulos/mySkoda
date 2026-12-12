@@ -366,6 +366,7 @@ const widgets = computed(() => {
 .nt-head b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nt-head small { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .nt-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); font-size: 14px; }
+.nt-line > .muted { flex: 1; min-width: 0; } .nt-line > .chip { flex: none; white-space: nowrap; }
 .scenes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
 .scene { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); align-items: center; text-align: left; padding: var(--s3); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); border: 0; color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
 .scene .sc-ic { grid-row: span 2; }

@@ -12,6 +12,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Messages after Save and other actions** are a small pill just above the tabs, in the app's colours with a coloured icon, instead of a full-width green bar at the top. They go after about 2 seconds (errors stay longer), and you can swipe them away.
 
 ### Fixed
+- **"Offline" in red** when the car was simply asleep: it now says "Asleep" in neutral grey, and only warns ("Not reachable", amber) after a day without a report.
+- **The next-trip card** cut off its status chip (like "Needs a stop") at the edge of the screen.
 - **The reach map** showed "API key required" over the map: CARTO's maps now need a key. It's back on OpenStreetMap's own map (free, no key or account), shown with its colours turned round in dark mode.
 - **The live charging view kept asking Škoda for updates every 10 minutes after you left the Charging tab**, using up your hourly requests. It now only does so while you're looking at it.
 

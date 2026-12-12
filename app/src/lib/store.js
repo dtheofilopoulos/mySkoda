@@ -172,7 +172,13 @@ export const carPlate = () => settings.plate || S.data?.vehicle?.plate || "";
 export function carStatus(d = S.data) {
   const c = d?.connection || {}, ch = d?.charging || {}, cl = d?.climate || {};
   const climateOn = cl.state && !["OFF", "INVALID"].includes(cl.state);
-  if (c.unreachable) return { k: "off", t: "Offline", why: "The car can't be reached right now (no mobile signal, or it's in deep sleep). Data shown is the last it sent." };
+  // not answering: usually just deep sleep (normal when parked); only worth a warning after a day of silence
+  if (c.unreachable) {
+    const last = Date.parse(d?.status?.updated || ch.updated || d?.range?.updated || "") || 0;
+    return Date.now() - last < 24 * 36e5
+      ? { k: "idle", t: "Asleep", why: "The car is in deep sleep (or has no signal), so it isn't answering right now. What you see is from when it last reported. Commands wake it, which can take a minute." }
+      : { k: "warn", t: "Not reachable", why: "The car hasn't answered for over a day: it may have no mobile signal where it's parked. What you see is from when it last reported." };
+  }
   if (c.inMotion) return { k: "drive", t: "Driving", why: "The car is moving. Its parked position updates when it stops." };
   if (ch.state === "CHARGING") return { k: "ok", t: "Charging", why: "The car is charging." };
   if (c.ignitionOn) return { k: "drive", t: "Ready", why: "The car is switched on." };

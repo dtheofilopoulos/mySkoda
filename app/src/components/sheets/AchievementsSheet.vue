@@ -113,7 +113,7 @@ onMounted(() => { if (!A.m) runAchievements(true); });
 .okt { color: var(--ok); font-weight: 600; }
 .x { background: none; border: 0; color: var(--muted); font-size: 20px; cursor: pointer; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; } .chips .chip { border: 0; cursor: pointer; }
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--tile-gap); }
 .medalCard { display: grid; justify-items: center; gap: 3px; padding: var(--s3) var(--s2); border-radius: var(--r-sm); background: var(--surface); border: 0; color: var(--text); font: inherit; cursor: pointer; text-align: center; }
 .medalCard b { font-size: 12px; line-height: 1.2; } .medalCard small { font-size: 10px; color: var(--muted); }
 .medalCard.gold small { color: var(--gold); } .medalCard.silver small { color: var(--silver); } .medalCard.bronze small { color: var(--bronze); } .medalCard.platinum small { color: var(--platinum); }

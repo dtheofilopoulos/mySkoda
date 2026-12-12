@@ -261,6 +261,41 @@ export function validSub(s) {
 }
 
 const clean = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => keys.includes(k)));
+// ---- weather along a saved trip's road, at the time it passes each point (same rules as the app's planner)
+export function hazardsOf(h) {
+  const out = [], code = h.code ?? 0;
+  if ((h.snow ?? 0) > 0.1 || [71, 73, 75, 77, 85, 86].includes(code)) out.push({ k: "snow", t: "Snow", bad: true });
+  else if ([56, 57, 66, 67].includes(code) || (h.temp != null && h.temp <= 1 && (h.rain ?? 0) > 0.1)) out.push({ k: "ice", t: "Ice risk", bad: true });
+  if ([95, 96, 99].includes(code)) out.push({ k: "storm", t: "Thunderstorm", bad: true });
+  else if ((h.rain ?? 0) >= 4 || [65, 82].includes(code)) out.push({ k: "rain", t: "Heavy rain" });
+  if ((h.gust ?? 0) >= 60) out.push({ k: "wind", t: `Strong wind (gusts ${Math.round(h.gust)} km/h)`, bad: h.gust >= 80 });
+  if ([45, 48].includes(code) || (h.vis != null && h.vis < 1000)) out.push({ k: "fog", t: "Fog" });
+  return out;
+}
+export function weatherFactor(hours) {
+  if (!hours.length) return 1;
+  const avg = (f) => hours.reduce((a, h) => a + (f(h) || 0), 0) / hours.length;
+  const cold = Math.min(0.35, Math.max(0, 15 - avg((h) => h.temp)) * 0.013), wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
+  const head = avg((h) => (h.wind != null && h.wdir != null && h.dir != null ? h.wind * Math.cos(((h.wdir - h.dir) * Math.PI) / 180) : 0));
+  return 1 + Math.min(0.45, cold + wet + Math.max(0, head - 10) * 0.005);
+}
+export async function routeWeatherNow(pts, departMs, fetcher = fetch) {
+  const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat).join(","), longitude: pts.map((p) => p.lon).join(","),
+    hourly: "temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility", forecast_days: "3", timezone: "GMT" });
+  const r = await fetcher("https://api.open-meteo.com/v1/forecast?" + qs);
+  if (!r.ok) return null;
+  let data = await r.json(); if (!Array.isArray(data)) data = [data];
+  const hours = pts.map((p, i) => {
+    const H = data[i]?.hourly; if (!H) return null;
+    const at = departMs + p.min * 60e3;
+    let j = 0; for (let k = 1; k < H.time.length; k++) if (Math.abs(Date.parse(H.time[k] + "Z") - at) < Math.abs(Date.parse(H.time[j] + "Z") - at)) j = k;
+    return { ...p, temp: H.temperature_2m[j], rain: H.rain[j], snow: H.snowfall[j], code: H.weather_code[j], wind: H.wind_speed_10m[j], wdir: H.wind_direction_10m[j], gust: H.wind_gusts_10m[j], vis: H.visibility?.[j] };
+  }).filter(Boolean);
+  const hazards = [];
+  for (const h of hours) for (const z of hazardsOf(h)) if (!hazards.some((x) => x.k === z.k)) hazards.push({ ...z, from: h });
+  return { hours, hazards, factor: weatherFactor(hours) };
+}
+
 // weekday (0 = Monday) → usual departure "HH:MM"
 const cleanHabits = (h) => Object.fromEntries(Object.entries(h || {}).filter(([d, t]) => /^[0-6]$/.test(d) && /^\d{1,2}:\d{2}$/.test(t)));
 export async function subscribe(env, { subscription, vin, apiKey, events, name, prefs, facts, limits, parking, trips }) {
@@ -274,6 +309,8 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
     parking: parking?.endsAt && !isNaN(Date.parse(parking.endsAt)) ? { endsAt: new Date(parking.endsAt).toISOString(), note: String(parking.note || "").slice(0, 80) } : null,
     trips: (Array.isArray(trips) ? trips : []).slice(0, 5).filter((t) => t && !isNaN(Date.parse(t.when)) && Number.isFinite(Number(t.needPct)))
       .map((t) => ({ id: String(t.id || "").slice(0, 40), name: String(t.name || "Your trip").slice(0, 60), when: new Date(t.when).toISOString(), needPct: Math.round(Number(t.needPct)),
+        drivePct: Number.isFinite(Number(t.drivePct)) && t.drivePct !== null ? Number(t.drivePct) : null, reservePct: Number.isFinite(Number(t.reservePct)) && t.reservePct !== null ? Number(t.reservePct) : null,
+        wx: Array.isArray(t.wx) ? t.wx.slice(0, 8).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => ({ lat: p.lat, lon: p.lon, min: Math.round(Number(p.min) || 0), km: Math.round(Number(p.km) || 0), dir: Number(p.dir) || 0, name: p.name ? String(p.name).slice(0, 40) : null })) : null,
         stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
     tripSent: old?.tripSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };
@@ -297,11 +334,15 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
         for (const j of dueJobs(rec, at, rec.lastRun)) {
           if (j.kind === "tripStop") {
             const t = j.trip, soc = rec.state?.socPct;
+            // the weather along the road, checked again now: what to watch for, and what it does to the battery
+            const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when)).catch(() => null) : null;
+            const needPct = w && t.drivePct != null && t.reservePct != null ? Math.ceil(t.drivePct * w.factor + t.reservePct) : t.needPct;
+            const warn = w?.hazards.length ? ` ${w.hazards.slice(0, 2).map((z) => `${z.t} ${z.from.name ? `near ${z.from.name}` : `about ${z.from.km} km in`}`).join("; ")}.` : "";
             if (soc != null) {
-              const enough = soc >= t.needPct, need = t.needPct > 100 ? "more than a full battery" : `about ${t.needPct} %`;
+              const enough = soc >= needPct, need = needPct > 100 ? "more than a full battery" : `about ${needPct} %${w && w.factor > 1.03 ? " with the weather" : ""}`;
               msgs.push(enough
-                ? { title: `${t.name}: no charging stop needed`, body: `${soc} % is enough (the trip needs ${need}).${t.stop ? ` You can skip ${t.stop.name}.` : ""}`, tag: "trip" }
-                : { title: `${t.name}: plan a charging stop`, body: t.stop ? `Stop at ${t.stop.name}${t.stop.km ? ` after about ${t.stop.km} km` : ""}. You have ${soc} %, the trip needs ${need}.` : `You have ${soc} %, the trip needs ${need}. Pick a stop in the trip planner.`, tag: "trip" });
+                ? { title: `${t.name}: no charging stop needed${w?.hazards.some((z) => z.bad) ? " · ⚠︎ weather" : ""}`, body: `${soc} % is enough (the trip needs ${need}).${t.stop ? ` You can skip ${t.stop.name}.` : ""}${warn}`, tag: "trip" }
+                : { title: `${t.name}: plan a charging stop${w?.hazards.some((z) => z.bad) ? " · ⚠︎ weather" : ""}`, body: (t.stop ? `Stop at ${t.stop.name}${t.stop.km ? ` after about ${t.stop.km} km` : ""}. You have ${soc} %, the trip needs ${need}.` : `You have ${soc} %, the trip needs ${need}. Pick a stop in the trip planner.`) + warn, tag: "trip" });
             }
             rec.tripSent = [...(rec.tripSent || []), t.id + t.when].slice(-20);
           }

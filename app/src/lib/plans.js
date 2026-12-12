@@ -22,7 +22,7 @@ export function saveTrip(t) {
   load();
   const trip = { id: t.id || Math.random().toString(36).slice(2, 10), name: String(t.name || "Trip").trim().slice(0, 60), place: t.place || null,
     lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, round: !!t.round, when: t.when || null, auto: !!t.auto, back: t.back ?? null,
-    stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), lat: t.stop.lat ?? null, lon: t.stop.lon ?? null, km: Math.round(t.stop.km || 0) } : t.stop === null ? null : (saved.list.find((x) => x.id === t.id)?.stop ?? null), at: Date.now() };
+    stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), lat: t.stop.lat ?? null, lon: t.stop.lon ?? null, km: Math.round(t.stop.km || 0) } : t.stop === null ? null : (saved.list.find((x) => x.id === t.id)?.stop ?? null), wx: Array.isArray(t.wx) ? t.wx.slice(0, 8) : t.wx === undefined ? (saved.list.find((x) => x.id === t.id)?.wx ?? null) : null, wxf: t.wxf ?? null, at: Date.now() };
   const i = saved.list.findIndex((x) => x.id === trip.id);
   if (i >= 0) saved.list.splice(i, 1, trip); else { saved.list.push(trip); const k = "myskoda.plannedcount." + settings.vin; localStorage.setItem(k, String((Number(localStorage.getItem(k)) || 0) + 1)); }
   store(); return trip;
@@ -31,7 +31,7 @@ export function deleteTrip(id) { load(); saved.list = saved.list.filter((t) => t
 
 /** The plan for a saved trip, with today's battery and consumption. */
 export function planFor(t) {
-  return planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, departAt: t.when ? new Date(t.when) : null });
+  return planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, departAt: t.when ? new Date(t.when) : null, weather: t.wxf || 1 });
 }
 /** One short status for a list: ready, charge to X %, or needs a stop. */
 export function statusOf(p) {
@@ -61,7 +61,10 @@ export function tripNotes() {
   const now = Date.now();
   return saved.list.filter((t) => t.when && Date.parse(t.when) > now && Date.parse(t.when) - now < 36 * 36e5).slice(0, 5).map((t) => {
     const p = planFor(t);
-    return { id: t.id, name: t.name, when: t.when, needPct: p ? (p.tooFar ? 101 : p.needPct) : null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
+    // without the weather: the bridge checks the forecast again that morning and adds it
+    const dry = planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15 });
+    return { id: t.id, name: t.name, when: t.when, needPct: p ? (p.tooFar ? 101 : p.needPct) : null, drivePct: dry?.drivePct ?? null, reservePct: dry?.reservePct ?? null,
+      wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
   }).filter((t) => t.needPct != null);
 }
 export function tripRules() {

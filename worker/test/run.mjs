@@ -4,7 +4,7 @@ import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
-import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid } from "../src/push.js";
+import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor } from "../src/push.js";
 
 const ORIGIN = "https://dtheofilopoulos.github.io";
 async function call(method, path, { body, access, refresh, key, env = {} } = {}) {
@@ -488,6 +488,21 @@ await t("watch-friendly alerts: the fact first, a level you pick, and one alert 
   const st = { locked: false, open: ["boot"], flags: {} };
   const both = detect(st, { locked: false, open: ["boot"] }, ["unlocked", "open"], "Rocky", { at: Date.parse("2026-12-12T08:00:00Z"), prefs: { tz: "Europe/Athens" } });
   assert.deepEqual(both.out.map((m) => m.title), ["Unlocked and open · boot"]);
+});
+await t("weather along a trip: snow and wind where you'll pass, and extra energy in the cold", async () => {
+  const leave = Date.parse("2026-12-13T07:00:00Z");
+  const pts = [{ lat: 37.98, lon: 23.73, min: 0, km: 0, dir: 330, name: "Athens" }, { lat: 38.9, lon: 22.43, min: 120, km: 210, dir: 330, name: "Lamia" }];
+  const hrs = ["2026-12-13T07:00", "2026-12-13T08:00", "2026-12-13T09:00"];
+  const at = (vals) => ({ hourly: { time: hrs, temperature_2m: vals.t, rain: [0, 0, 0], snowfall: vals.s, weather_code: vals.c, wind_speed_10m: [10, 10, 40], wind_direction_10m: [330, 330, 330], wind_gusts_10m: vals.g, visibility: [20000, 20000, 20000] } });
+  const fetcher = async (url) => {
+    assert.match(String(url), /latitude=37.98%2C38.9/);
+    return { ok: true, json: async () => [at({ t: [9, 9, 9], s: [0, 0, 0], c: [1, 1, 1], g: [20, 20, 20] }), at({ t: [3, 2, -1], s: [0, 0, 1.2], c: [3, 3, 73], g: [30, 30, 85] })] };
+  };
+  const w = await routeWeatherNow(pts, leave, fetcher);
+  // Lamia is passed two hours in, at 09:00: snow and a strong wind there, nothing at Athens
+  assert.deepEqual(w.hazards.map((z) => [z.k, z.from.name, !!z.bad]), [["snow", "Lamia", true], ["wind", "Lamia", true]]);
+  assert.ok(w.factor > 1.1 && w.factor < 1.45, "cold and a headwind take more energy: " + w.factor);
+  assert.equal(weatherFactor([{ temp: 20, rain: 0, wind: 0, wdir: 0, dir: 0 }]), 1, "a mild, dry, still day adds nothing");
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

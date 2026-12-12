@@ -86,11 +86,13 @@ export function consumption() {
   const w = S.week && !S.week.failed ? S.week.avgElectric : null;
   return w > 5 && w < 50 ? { v: w, est: false } : { v: 18, est: true };
 }
-export function planTrip({ km, roundTrip, reservePct = 15, departAt }) {
-  const cap = batteryKwh(), soc = S.data?.charging?.socPct, cons = consumption();
+export function planTrip({ km, roundTrip, reservePct = 15, departAt, weather = 1 }) {
+  const cap = batteryKwh(), soc = S.data?.charging?.socPct, base = consumption();
   if (!cap || soc == null || !(km > 0)) return null;
+  // weather on the way (cold, rain, headwind) makes each km cost more
+  const cons = { ...base, v: base.v * (weather || 1) };
   const dist = km * (roundTrip ? 2 : 1);
-  const needKwh = (dist * cons.v) / 100, needPct = Math.ceil((100 * needKwh) / cap.kwh + reservePct);
+  const needKwh = (dist * cons.v) / 100, drivePct = (100 * needKwh) / cap.kwh, needPct = Math.ceil(drivePct + reservePct);
   const target = Math.min(100, Math.max(50, Math.ceil(needPct / 10) * 10));
   const enough = soc >= needPct;
   const kw = typicalAcKw();
@@ -100,7 +102,7 @@ export function planTrip({ km, roundTrip, reservePct = 15, departAt }) {
   // range you can use from a full battery down to the spare (the planner suggests charging to the target first)
   const usable = (pct) => ((Math.max(0, pct - reservePct) / 100) * cap.kwh * 100) / cons.v;
   const rangeNow = usable(Math.max(soc, Math.min(100, target)));
-  return { dist, needKwh, needPct, target, enough, soc, kw, hours, startBy, cons, cap, tooFar: needPct > 100, rangeNow, needStop: km > usable(100) * 0.98 || needPct > 100 && km > rangeNow };
+  return { drivePct: Math.round(drivePct), reservePct, weather: weather || 1, dist, needKwh, needPct, target, enough, soc, kw, hours, startBy, cons, cap, tooFar: needPct > 100, rangeNow, needStop: km > usable(100) * 0.98 || needPct > 100 && km > rangeNow };
 }
 /** The car's usual AC charging power from the app's own log (11 kW if unknown). */
 function typicalAcKw() {

@@ -24,7 +24,7 @@
       <div class="field-label">You'll need</div>
       <div class="card center">
         <div class="need" :class="plan.tooFar ? 'bad' : plan.enough ? 'ok' : 'warn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div>
-        <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : "" }} · {{ settings.reservePct }} % to spare</div>
+        <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : "" }}{{ plan.weather > 1.03 ? `, with the weather` : "" }} · {{ settings.reservePct }} % to spare</div>
         <div class="chips c" style="margin-top:var(--s3)">
           <span class="chip" :class="socTone(plan.soc)">Now {{ num(plan.soc) }} %</span>
           <span v-if="plan.enough" class="chip">Enough already</span>
@@ -36,6 +36,27 @@
         </div>
       </div>
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget">Set charge limit to {{ plan.target }} %</ion-button>
+
+      <template v-if="dest && (wx || wxLoading || wxErr)">
+        <div class="field-label">Weather on the way</div>
+        <div v-if="wxLoading && !wx" class="skeleton" style="height:90px"></div>
+        <ion-list v-else-if="wx" class="inset" lines="full">
+          <ion-item v-for="(h, i) in wxLines" :key="i">
+            <ion-icon slot="start" :icon="h.icon" :color="h.bad ? 'danger' : 'warning'" />
+            <ion-label class="ion-text-wrap">{{ h.text }}</ion-label>
+          </ion-item>
+          <ion-item v-if="!wx.hazards.length">
+            <ion-icon slot="start" :icon="sunnyOutline" color="success" />
+            <ion-label class="ion-text-wrap">No bad weather on the way<span class="sub">{{ wxTemps }}</span></ion-label>
+          </ion-item>
+          <ion-item v-if="wx.factor > 1.03">
+            <ion-icon slot="start" :icon="thermometerOutline" />
+            <ion-label class="ion-text-wrap">About {{ Math.round((wx.factor - 1) * 100) }} % more energy<span class="sub">{{ wxWhy }}, already counted in what you'll need</span></ion-label>
+          </ion-item>
+        </ion-list>
+        <p v-else class="muted small" style="margin:0 var(--s1)">{{ wxErr }}</p>
+        <p v-if="wx" class="muted small" style="margin:0 var(--s1)">For {{ dated && leave ? "when you leave" : "if you leave now" }}, at the time you'd pass each place. From Open-Meteo.</p>
+      </template>
       <template v-if="dest && plan.needStop">
         <div class="field-label">Charging stop on the way</div>
         <ion-list class="inset" lines="none">
@@ -88,12 +109,13 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline } from "ionicons/icons";
+import { locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
+import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes, socTone } from "../../lib/format.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
@@ -130,10 +152,35 @@ async function pick(r) {
     km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
 }
-const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null }));
+let lastKey = "", lineFor = "", line = null;
+const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null, weather: wx.value?.factor || 1 }));
+// weather along the road, at the time you'd pass each place
+const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
+const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
+let wxKey = "";
+watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async () => {
+  const p = S.data?.position;
+  if (!dest.value || !p?.lat) { wx.value = null; return; }
+  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}`; if (k === wxKey) return; wxKey = k;
+  wxLoading.value = true; wxErr.value = "";
+  try {
+    const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
+    if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; }
+    wx.value = await routeWeather(line, departMs());
+    if (!wx.value) wxErr.value = "The forecast only reaches about a week ahead.";
+    const icons = { snow: snowOutline, ice: snowOutline, storm: thunderstormOutline, rain: rainyOutline, wind: flagOutline, fog: cloudOutline };
+    wxLines.value = await Promise.all((wx.value?.hazards || []).map(async (z) => ({ icon: icons[z.k], bad: z.bad, text: await hazardText(z) })));
+  } catch (e) { wx.value = null; wxErr.value = e.message || "No weather forecast right now."; }
+  finally { wxLoading.value = false; }
+}, { immediate: true });
+const wxTemps = computed(() => (wx.value?.min != null ? (Math.round(wx.value.min) === Math.round(wx.value.max) ? `${Math.round(wx.value.min)} °C` : `${Math.round(wx.value.min)} to ${Math.round(wx.value.max)} °C`) + " along the way" : ""));
+const wxWhy = computed(() => {
+  const h = wx.value?.hours || []; if (!h.length) return "";
+  const avg = h.reduce((a, x) => a + (x.temp ?? 15), 0) / h.length, wet = h.some((x) => (x.rain ?? 0) > 0.5);
+  return [avg < 12 ? `${Math.round(avg)} °C on average` : null, wet ? "rain" : null, wx.value.factor > 1 + Math.max(0, 15 - avg) * 0.013 + (wet ? 0.06 : 0) + 0.01 ? "wind against you" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "The weather";
+});
 // where to stop for a charge: the road, then fast chargers where the battery gets low
 const stops = ref([]), stopsLoading = ref(false), stopsErr = ref(""), via = ref(null);
-let lastKey = "", lineFor = "", line = null;
 watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settings.pitStops], async () => {
   const p = S.data?.position, pl = plan.value;
   if (!dest.value || !p?.lat || !pl?.needStop) { stops.value = []; return; }
@@ -146,7 +193,10 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
     km: dec(km.value), round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
-    auto: dated.value && auto.value && N.on, stop: plan.value?.needStop && via.value ? { name: via.value.name, lat: via.value.lat, lon: via.value.lon, km: via.value.routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
+    auto: dated.value && auto.value && N.on,
+    // the points along the road, so the morning-of note can check the weather again
+    wx: line && dest.value ? samplePoints(line).map((p) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), min: p.min, km: p.km, dir: Math.round(p.dir), name: nameNow(p) })) : null, wxf: wx.value?.factor || null,
+    stop: plan.value?.needStop && via.value ? { name: via.value.name, lat: via.value.lat, lon: via.value.lon, km: via.value.routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
   syncNotify();
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }

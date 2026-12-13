@@ -8,7 +8,7 @@ It works in any browser and can be installed on a phone's home screen.<br>
 Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.1.0-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.1.1-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -28,12 +28,20 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
   - *Now*: a **live charging view** while it charges (power and % for the session, and a countdown to your limit), charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit). **Plan a trip**: search a destination (or type the km), and see the charge you'll need with a spare margin, whether you need a charging stop, and when to plug in; one tap sets the limit. Save trips with a date or as favourites: they're listed in Trips › Planned with whether the car is ready, and an upcoming one shows on the dashboard. **Full charge for the next trip**: 100 % until you leave, then back to your usual limit
   - *Timers*: departure timers that charge the battery and warm or cool the cabin by the time you leave (repeating or one-off), plus the minimum charge level
   - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours, with one tap to use your night hours from Settings
-  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session (with your night rate when you have one), CSV export, and **battery health**: the battery's usable capacity estimated from your own charges
+  - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session (with your night rate when you have one), a PDF export, and **battery health**: the battery's usable capacity estimated from your own charges
 - **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps; a **parking note** with an optional photo (level, spot), kept on your phone and marked old once the car moves; **chargers nearby**, in Greece from the national registry with live free points and prices per kWh (PPC blue, EKO Charge&Go and every other network), elsewhere from OpenStreetMap; **favourite chargers**; a **reach map** of how far you can go on today's battery; a **parking reminder** before your ticket runs out; and **share the parked spot** with your note and photo
-- **Trips** opens on **Planned**: "Where to?", your saved trips with whether the car is ready, **charging stops on the way** (your networks first), **weather on the way** (snow, ice, storms, wind and fog where you'd pass them, with the extra energy counted) and directions in Apple Maps or Google Maps. Saved trips can **charge themselves** the evening before. *Driven*: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Each trip has an **eco score with a tip** and its cost, which you can **split**. Tag trips as business or private and export a **logbook** as CSV or print it to PDF
+- **Trips** opens on **Planned**: "Where to?", and your saved trips with whether the car is ready. **Plan a trip** answers first whether you can just go, charge first or must stop on the way, then:
+  - **Charging stops for the whole trip**, leg after leg: only on your side of the road and right at it (motorway service areas, ΣΕΑ, first), at your charging networks (PPC blue, InCharge, EKO Charge&Go…), avoiding chargers that are usually busy when you'd get there. You pull in with at least your minimum (20 % to start) and charge to at least 80 % (or 90 or 100 %), more where the next stretch needs it; a stop the battery doesn't need is left out.
+  - **Every variable of the road**: the hills (climbing costs, a descent gives some back), the speed of each stretch, the weather and wind where you'd pass, what the heating or air conditioning draws at your cabin temperature (less with a heat pump), the people and luggage on board and a roof box or bikes.
+  - **Motorway tolls** in Greece, station by station, at the operators' prices for the day you travel (next year's from 1 January), with your e-pass and its discounts (set once in Settings); and the same trip **avoiding tolls**, with what it really saves.
+  - **The best time to leave**: the usual traffic (rush hours, Friday exodus, Sunday return, holiday weekends) and the weather, weighed together.
+  - **The trip on a map** (Google Maps, or the plan map with every stop and toll station), the cost of charging at each stop's own price, and a **trip plan as PDF**.
+  - **Off you go**: Apple Maps or Google Maps with every stop (or with tolls avoided). *Beta*: **send it to the car's own navigation**, or save the stops as **favourite places in the car**.
+  - Saved trips can **charge themselves** the evening before, go to your calendar, and show on **family links** with the stops and when you'll arrive. **On the way**, the dashboard shows the next stop and the charge you'd get there with, and can **say it through the car** (CarPlay or Bluetooth).
+  - *Driven*: distance, driving time, consumption and estimated cost per week or month, a daily chart, and every trip (route, distance, time, consumption, battery used). Each trip has an **eco score with a tip** and its cost, which you can **split**. Tag trips as business or private and export a **logbook** as PDF
 - **Reports**: each month's km, kWh, cost, consumption and cost per 100 km, what a petrol car would have cost and the CO₂ saved; this month against last month and last year, a **monthly energy budget**, a **home charging statement** (PDF), a **monthly story** to swipe and share, and a **year in review**
 - **Insights**: your real range (and how it changes with the cold and the heat), consumption against outside temperature, your speed sweet spot, when and where you drive, trip and charging habits, parked battery drain, your yearly pace and service forecast, charging speed by battery %, home vs fast charging and charging losses, rush hour, personal records, next month's forecast, totals since new, Škoda's driving score, and savings and CO₂ in everyday terms
-- **Badges**: 28 badges in bronze, silver, gold and platinum, levels, the badges you're closest to, a weekly challenge, your own goals, celebrations and personal bests; share any badge as a picture
+- **Badges**: 28 badges in bronze, silver, gold and platinum, levels, the badges you're closest to, a weekly challenge, your own goals (which move up by themselves once reached), celebrations and personal bests; share any badge as a picture
 - **Ready to leave?**: in the 3 hours before a departure timer, one card on the dashboard checks lock, charge, cable, climate and doors, with the weather when you set off
 - **Notifications** (opt-in in Settings): charging finished, stopped early, started or slow; plug in tonight; battery low or too low to get home; left unlocked, unlocked at night, left open; car moving at night or in Away mode; storm or hail; cabin ready; service, API key and documents expiring; a Sunday summary
 - **Charge limit by weekday**, run by the bridge even with the app closed
@@ -42,6 +50,8 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Face ID lock**, **privacy mode** for screenshots, and a **count of unseen notifications on the app icon**
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
+- **Škoda account**: who can use the car (main user and guests, and remove a guest), the favourite places in the car's navigation, and your car's owner's manual
+- **A back button wherever you jumped from**: a sheet opened from another returns to it as you left it; a jump to another section (the battery to Charging, a card to Trips) returns to where you were
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points
 
 An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.
@@ -136,6 +146,12 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 | GET | `/api/vehicles/{vin}/trips?period=week\|month&offset=0` | Trip statistics (extras) |
 | GET | `/api/vehicles/{vin}/charging-history?months=6` | Charging sessions and monthly totals (extras) |
 | POST | `/api/vehicles/{vin}/actions/{action}` | See below |
+| GET | `/api/vehicles/{vin}/access` | Main user and guests (extras) |
+| POST | `/api/vehicles/{vin}/access/remove` | `{id}`: remove a guest (extras) |
+| GET | `/api/vehicles/{vin}/manual` | The owner's manual address (extras) |
+| GET, POST | `/api/favourites` | Favourite places; POST `{places:[{lat, lon, name}], prefer}` adds them (beta, extras) |
+| POST | `/api/favourites/remove` | `{id, v}` (extras) |
+| POST | `/api/vehicles/{vin}/route` | Beta: `{dest, stops, prefer}` to the car's navigation. Škoda never published this request, so the bridge tries the likely forms (at most 8 requests) and answers `{sent, via}` or `{sent: false, why, said, tried}` (extras) |
 | GET | `/api/notify` | Whether this bridge offers notifications, and its public VAPID key |
 | POST | `/api/notify/subscribe` | `{subscription, vin, events, name}` with `X-Api-Key` |
 | POST | `/api/notify/status`, `/api/notify/test`, `/api/notify/unsubscribe` | `{endpoint}` |
@@ -166,7 +182,7 @@ Turn them on in **Settings › Notifications** and pick what you want to hear ab
 
 Nothing to set up on the bridge: it keeps subscriptions and its own push key in a Durable Object that Cloudflare creates on deploy, and looks at subscribed cars every 15 minutes. While notifications are on, the bridge keeps your API key and this phone's push address; that uses up to 4 of the 20 hourly requests, fewer when the app has just looked. Turning them off, or signing out, deletes both.
 
-The weather (Open-Meteo), chargers (OpenStreetMap Overpass), destination search (Nominatim), road distance (OSRM), the reach map (OpenStreetMap) and this week's fuel prices (European Commission's Weekly Oil Bulletin) come from free services, asked directly by your phone without any personal data beyond the place.
+The weather and the height of the road (Open-Meteo), chargers (Greece's charger registry and OpenStreetMap Overpass), destination search (Nominatim), roads and their speeds (OSRM), maps (OpenStreetMap and Google Maps' free embed) and this week's fuel prices (European Commission's Weekly Oil Bulletin) come from free services, asked directly by your phone without any personal data beyond the place. The motorway toll stations ship with the app as `tolls.json`, rebuilt every Monday from OpenStreetMap by a GitHub workflow that also checks the totals on five real roads.
 
 ## Good to know
 

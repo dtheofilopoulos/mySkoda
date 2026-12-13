@@ -17,18 +17,28 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.open("myskoda-car").then((c) => c.match("photo-" + (url.searchParams.get("vin") || ""))).then((hit) => hit || new Response("", { status: 404 })));
     return;
   }
+  const mine = (req) => caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })); // only this version's copies
   const put = (r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; };
   if (url.pathname.includes("/assets/")) {
     // file names carry a hash, so they never change: cache first
-    e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then(put)));
+    e.respondWith(mine(e.request).then((hit) => hit || fetch(e.request).then(put)));
     return;
   }
-  // the page, config and icons: the copy on the phone right away, refreshed from GitHub in the background
-  // (a new version still arrives: version.json is always fresh, and the app reloads into it)
+  // the page itself: from the web first (it names the app's files, which change with every version), the copy on
+  // the phone only when offline or after 4 seconds without an answer
+  if (e.request.mode === "navigate" || /\/(index\.html)?$/.test(url.pathname)) {
+    const net = fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put);
+    e.respondWith(new Promise((resolve) => {
+      const late = setTimeout(() => mine(e.request).then((hit) => hit && resolve(hit)), 4000);
+      net.then((r) => { clearTimeout(late); resolve(r); }).catch(() => { clearTimeout(late); mine(e.request).then((hit) => resolve(hit || mine("index.html").then((x) => x || Response.error()))); });
+    }));
+    return;
+  }
+  // config and icons: the copy on the phone right away, refreshed in the background
   const fresh = fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put);
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => {
+  e.respondWith(mine(e.request).then((hit) => {
     if (hit) { e.waitUntil(fresh.catch(() => {})); return hit; }
-    return fresh.catch(() => caches.match("index.html"));
+    return fresh;
   }));
 });
 

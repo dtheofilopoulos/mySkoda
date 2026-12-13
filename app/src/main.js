@@ -63,15 +63,26 @@ document.addEventListener("keydown", (e) => {
 const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: false, animated: !still }).use(router);
 app.directive("longpress", longpress);
-router.isReady().then(async () => {
+// a part of the app that won't load (the phone running an older copy than the one on the web): start again, fresh
+// (once for each version of the page, so it can't go round in circles)
+function reloadFresh() {
+  const k = "myskoda.reloaded." + (document.querySelector('script[type="module"]')?.src || "");
+  try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { return; }
+  window.__booted = false; window.__rescue?.();
+}
+window.addEventListener("vite:preloadError", (e) => { e.preventDefault?.(); reloadFresh(); });
+router.onError((err) => { if (/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(err?.message || err))) reloadFresh(); });
+router.isReady().catch(() => {}).then(async () => {
   app.mount("#app");
+  // it started: the start-up rescue in index.html stands down
+  window.__booted = true; try { sessionStorage.removeItem("myskoda.rescued"); } catch { /* private mode */ }
   await buildTabs().catch(() => {});
   window.hideSplash?.();
   openFromLink(router.currentRoute.value.fullPath);
   router.afterEach((to) => { if (to.query?.open && !S.premount) openFromLink(to.fullPath); });
 });
 // a link or a tapped notification can open a sheet: #/home?open=details
-const SHEET_LINKS = new Set(["find", "account", "shortcuts", "details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
+const SHEET_LINKS = new Set(["find", "account", "limits", "cars", "sync", "shortcuts", "details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
 function openFromLink(path) {
   const q = new URLSearchParams(path.split("?")[1] || ""), name = q.get("open");
   if (name && SHEET_LINKS.has(name)) { openModal(name); router.push(path.split("?")[0]); }

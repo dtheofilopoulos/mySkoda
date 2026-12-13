@@ -57,7 +57,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **A back button wherever you jumped from**: a sheet opened from another returns to it as you left it; a jump to another section (the battery to Charging, a card to the Planner) returns to where you were
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points
 
-An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.
+The bar at the top has **About** (ⓘ, on the left; a red dot on it means an update is available: the app and bridge versions, how your data is handled, links to report a problem), and **Find** and **Settings** on the right. Pull down on any page to refresh.
 
 Every value shows when the car last reported it, so you can tell fresh data from stale data. The app opens instantly on the last-known status and still works offline.
 

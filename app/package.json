@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "release": "vite build && rm -rf ../docs && cp -r dist ../docs"
+    "release": "vite build && node ../scripts/release.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.0",

@@ -44,9 +44,30 @@
   <script>try{if((JSON.parse(localStorage.getItem("myskoda.settings")||"{}").appIcon)==="bolt")document.getElementById("splash-icon").src="bolt-apple-touch-icon.png";}catch(x){}
     window.__splashAt = Date.now();
     // the app calls this when it's ready; it stays at least 0.9 s so it can be read
-    window.hideSplash = function () { var s = document.getElementById("splash"); if (!s || s.classList.contains("out")) return;
+    window.hideSplash = function () { var s = document.getElementById("splash"); if (!s || s.classList.contains("out") || window.__stuck) return;
       setTimeout(function () { s.classList.add("out"); setTimeout(function () { s.remove(); }, 400); }, Math.max(0, 900 - (Date.now() - window.__splashAt))); };
     setTimeout(function () { window.hideSplash(); }, 6000); // never stuck
+    // Never stuck on start, either: if the app's code doesn't load (an old copy on the phone pointing at files a
+    // newer version replaced, say), clear mySkoda's own cached files and start once more, fresh from the web. Only
+    // once in a row; if that doesn't do it either, say so with a button, rather than a blank screen.
+    window.__rescue = function () {
+      if (window.__booted) return;
+      if (navigator.onLine === false) return; // offline: keep what's on the phone, it may yet work
+      var k = "myskoda.rescued", again = false; try { again = sessionStorage.getItem(k) === "1"; sessionStorage.setItem(k, "1"); } catch (x) {}
+      var clear = function () { return Promise.all([
+        window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (n) { return /^myskoda-\d/.test(n); }).map(function (n) { return caches.delete(n); })); }) : 0,
+        navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }) : 0
+      ]).catch(function () {}); };
+      if (!again) { clear().then(function () { location.reload(); }); return; }
+      if (window.__stuck) return; window.__stuck = true;
+      var s = document.getElementById("splash"); if (!s) { s = document.createElement("div"); s.id = "splash"; document.body.appendChild(s); }
+      s.classList.remove("out");
+      s.innerHTML = '<div class="mid"><b>mySkoda</b><p style="max-width:280px;text-align:center;opacity:.8">It didn\'t start this time. Check the internet connection and try again.</p><button id="retry" style="font:inherit;font-weight:600;padding:12px 22px;border:0;border-radius:14px;background:#6e9bff;color:#fff">Try again</button></div>';
+      document.getElementById("retry").onclick = function () { try { sessionStorage.removeItem(k); } catch (x) {} window.__stuck = false; clear().then(function () { location.reload(); }); };
+    };
+    // the app's own code failing to load
+    window.addEventListener("error", function (e) { var t = e.target; if (t && (t.tagName === "SCRIPT" || (t.tagName === "LINK" && t.rel === "modulepreload"))) window.__rescue(); }, true);
+    setTimeout(function () { window.__rescue(); }, 15000);
   </script>
 </div>
 <div id="app"></div>

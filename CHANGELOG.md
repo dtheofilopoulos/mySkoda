@@ -4,6 +4,12 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+### Fixed
+- **Starting after an update could stop at a blank screen**: the phone could keep an earlier copy of the page, which named app files a newer release had already removed. Now the page comes from the web first (the copy on the phone only offline, or after 4 seconds without an answer), the app files of the last 14 days of releases stay published, and a part that won't load starts the app again, fresh. If the app's code doesn't load at all, it clears mySkoda's own cached files and starts once more; if even that fails, it says so with a Try again button instead of a blank screen.
+
+### Changed
+- **A cleaner bar at the top**: About on the left; Find and Settings on the right, all three at one size, and the car's name centred between them. The refresh button is gone: pull down on any page to refresh.
+
 ## [2.2.0] – 2026-12-14
 
 ### Added

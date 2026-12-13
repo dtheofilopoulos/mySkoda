@@ -2,7 +2,7 @@
 // the operators' prices for a car), with the discounts of the passes the user has.
 import { reactive } from "vue";
 import { settings, safeJson } from "./store.js";
-import { tollBooths } from "./tollPrices.js";
+import { tollBooths, boothsOnRoute, priceOn, NEXT_FROM } from "./tollPrices.js";
 
 const KEY = "myskoda.tolls.v2";
 const kept = safeJson(localStorage.getItem(KEY));
@@ -24,48 +24,12 @@ export async function loadTolls() {
     try {
       if (T.table && Date.now() - (T.table.at || 0) < 7 * 864e5) return T.table;
       const j = await tollBooths();
-      T.table = { asOf: j.asOf, operators: j.operators, at: Date.now(), booths: j.booths.map(({ lat, lon, name, kind, key, op, price, green, drivEV, fromName }) => ({ lat, lon, name, kind, key, op, price, green, drivEV, fromName })) };
+      T.table = { asOf: j.asOf, nextFrom: j.nextFrom, operators: j.operators, at: Date.now(), booths: j.booths.map(({ lat, lon, name, kind, key, op, price, next, green, drivEV, fromName }) => ({ lat, lon, name, kind, key, op, price, next, green, drivEV, fromName })) };
       try { localStorage.setItem(KEY, JSON.stringify(T.table)); } catch { /* full: keep it for this session */ }
     } catch (e) { if (!T.table) throw e; }
     return T.table;
   })().finally(() => { loading = null; });
   return loading;
-}
-
-// metres from p to the segment a–b (flat-earth: fine for a few hundred metres)
-function segDist(p, a, b) {
-  const kx = 111320 * Math.cos((p.lat * Math.PI) / 180), ky = 110540;
-  const ax = (a.lon - p.lon) * kx, ay = (a.lat - p.lat) * ky, bx = (b.lon - p.lon) * kx, by = (b.lat - p.lat) * ky;
-  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-  const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
-  return { d: Math.hypot(ax + t * dx, ay + t * dy), t };
-}
-
-/** The toll stations a road goes through, in order: [{name, op, price, km}]. One per station even when it has a booth per lane. */
-export function boothsOnRoute(line, booths, nearM = 50) {
-  const pts = line?.pts || []; if (pts.length < 2 || !booths?.length) return [];
-  let s = 90, n = -90, w = 180, e = -180;
-  for (const p of pts) { s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lon); e = Math.max(e, p.lon); }
-  const hits = [];
-  for (const b of booths) {
-    if (b.lat < s - 0.01 || b.lat > n + 0.01 || b.lon < w - 0.01 || b.lon > e + 0.01) continue;
-    let best = { d: Infinity, km: 0 };
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], c = pts[i];
-      if (Math.abs(a.lat - b.lat) > 0.02 && Math.abs(c.lat - b.lat) > 0.02) continue;
-      const r = segDist(b, a, c);
-      if (r.d < best.d) best = { d: r.d, km: a.km + r.t * (c.km - a.km) };
-    }
-    if (best.d <= nearM) hits.push({ ...b, km: best.km });
-  }
-  hits.sort((a, b) => a.km - b.km);
-  const out = [];
-  for (const h of hits) {
-    const same = out.find((o) => o.key === h.key && Math.abs(o.km - h.km) < 3);
-    if (!same) out.push(h);
-  }
-  // Attiki Odos charges once each time you get on it: one charge for each stretch on it
-  return out.filter((h, i) => h.kind !== "attiki" || !out.slice(0, i).some((o) => o.kind === "attiki" && h.km - o.km < 40));
 }
 
 // the e-passes (transponders) of Greek motorways: any one opens the e-pass lanes everywhere,
@@ -86,23 +50,29 @@ export function myPasses() {
   if (!Array.isArray(settings.tollPasses)) { if (settings.drivEV) p.push("nea"); if (settings.rioGreen) p.push("bridge"); }
   return p;
 }
-/** What a car pays at a station with the user's passes. */
-export function boothPrice(b) {
-  if (b.price == null) return null;
-  const mine = myPasses();
-  if (b.kind === "bridge") return settings.rioGreen && mine.includes("bridge") ? b.green ?? b.price : b.price;
-  if (b.drivEV && settings.drivEV && (mine.includes("nea") || mine.includes("kentriki"))) return Math.round(b.price * 0.8 * 100) / 100;
-  return b.price;
+/** What a car pays at a station with the user's passes, on the day of the trip (next year's prices from 1 January,
+ *  where the operator has announced them). */
+export function boothPrice(b, whenMs = Date.now()) {
+  const nextFrom = T.table?.nextFrom || NEXT_FROM, base = priceOn(b, whenMs, nextFrom);
+  if (base == null) return null;
+  const mine = myPasses(), nextYear = whenMs >= Date.parse(nextFrom + "T00:00:00+02:00");
+  // the bridge's Green e-pass and DrivEV Green are this year's offers: next year only once they're announced again
+  if (b.kind === "bridge") return settings.rioGreen && mine.includes("bridge") && !nextYear ? b.green ?? base : base;
+  if (b.drivEV && settings.drivEV && !nextYear && (mine.includes("nea") || mine.includes("kentriki"))) return Math.round(base * 0.8 * 100) / 100;
+  return base;
 }
 
-/** Tolls for one way of a road: { total, n, unknown, list, ops }. */
-export function tollsFor(line) {
+/** Tolls for one way of a road on a day: { total, n, unknown, list, ops, asOf, year, pending }.
+ *  pending: operators on the road that haven't announced that year's prices yet (this year's are used for them). */
+export function tollsFor(line, whenMs = Date.now()) {
   const t = T.table; if (!t?.booths || !line) return null;
-  const list = boothsOnRoute(line, t.booths).map((b) => ({ ...b, pay: boothPrice(b) }));
+  const nextFrom = t.nextFrom || NEXT_FROM, nextYear = whenMs >= Date.parse(nextFrom + "T00:00:00+02:00");
+  const list = boothsOnRoute(line, t.booths).map((b) => ({ ...b, base: priceOn(b, whenMs, nextFrom), pay: boothPrice(b, whenMs) }));
   const priced = list.filter((b) => b.pay != null);
   const total = Math.round(priced.reduce((a, b) => a + b.pay, 0) * 100) / 100;
   const ops = [...new Set(priced.map((b) => t.operators?.[b.op]?.name).filter(Boolean))];
-  return { total, n: priced.length, unknown: list.length - priced.length, list, ops, asOf: t.asOf };
+  const pending = nextYear ? [...new Set(priced.filter((b) => b.next == null).map((b) => t.operators?.[b.op]?.name).filter(Boolean))] : [];
+  return { total, n: priced.length, unknown: list.length - priced.length, list, ops, asOf: t.asOf, year: nextYear ? nextFrom.slice(0, 4) : (t.asOf || "").slice(0, 4), pending };
 }
 
 /** "€9.10 (4 stations: Nea Odos, Aegean Motorway)" */

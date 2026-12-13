@@ -39,23 +39,26 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = [], finis
   // reach: how far to a stop, keeping the minimum you want at each stop; finish: how far to the destination,
   // keeping your spare there (the two can differ: arrive at stops with more, at home with the spare)
   const fin = finish || { first: firstReach, leg: legReach };
+  // where a charger is for the battery: its place on the road in km of plain driving (ek), when the plan has worked
+  // out the hills and speeds; otherwise simply its km along the road
+  const K = (c) => c.ek ?? c.routeKm;
   const legs = []; let pos = 0, reach = firstReach, end = fin.first;
   for (let i = 0; i < 12 && pos + end < lineKm; i++) {
     const lo = pos + Math.min(reach * 0.3, 60), hi = pos + reach;
-    const all = cands.filter((c) => c.routeKm > lo && c.routeKm <= hi);
+    const all = cands.filter((c) => K(c) > lo && K(c) <= hi);
     if (!all.length) return { legs, gap: { fromKm: pos, toKm: Math.min(lineKm, hi) } };
     // your networks (Settings) whenever one is in reach on this stretch; the others only when none is
     // (only ones in the second half of the stretch: stopping early for your network would just mean more stops)
-    const yours = all.filter((c) => c.mine && c.routeKm >= pos + reach * 0.5), win = yours.length ? yours : all;
+    const yours = all.filter((c) => c.mine && K(c) >= pos + reach * 0.5), win = yours.length ? yours : all;
     // a charger across the road or off it costs the detour (about 10 km of the score for each km off it)
-    const score = (c) => c.routeKm - pos + (c.sea ? 25 : 0) + (c.mine ? 20 : 0) + ((c.maxKw || 0) >= 100 ? 15 : 0) - (c.avail?.known && !c.avail.free ? 60 : 0) - (c.usuallyBusy ? 45 : 0)
+    const score = (c) => K(c) - pos + (c.sea ? 25 : 0) + (c.mine ? 20 : 0) + ((c.maxKw || 0) >= 100 ? 15 : 0) - (c.avail?.known && !c.avail.free ? 60 : 0) - (c.usuallyBusy ? 45 : 0)
       - (c.across ? 40 : 0) - (c.pit === false ? (c.offM || 0) / 100 : 0);
     const ranked = [...win].sort((a, b) => score(b) - score(a));
     const stop = ranked.find((c) => c.id === picks[i]) || ranked[0];
     const options = ranked.slice(0, 5); if (!options.includes(stop)) options.push(stop);
-    legs.push({ stop, options: options.sort((a, b) => a.routeKm - b.routeKm), fromKm: pos, km: stop.routeKm - pos, notYours: !yours.length });
-    if (stop.routeKm <= pos) break;
-    pos = stop.routeKm; reach = legReach; end = fin.leg;
+    legs.push({ stop, options: options.sort((a, b) => a.routeKm - b.routeKm), fromKm: pos, km: K(stop) - pos, notYours: !yours.length });
+    if (K(stop) <= pos) break;
+    pos = K(stop); reach = legReach; end = fin.leg;
   }
   return { legs, gap: null };
 }
@@ -83,21 +86,21 @@ export function chargeMins(fromPct, toPct, capKwh = 77, maxKw = null) {
  */
 export function planCharges(legs, o) {
   const pct = (km) => (km * o.cons) / o.cap; // % of the battery a stretch takes
-  const margin = 3, overhead = o.overhead ?? 8;
+  const margin = 3, overhead = o.overhead ?? 8, K = (c) => c.ek ?? c.routeKm; // ek: the km of plain driving that use as much
   let stops = legs.map((l) => ({ ...l }));
   const build = (list) => {
     let at = o.startPct, pos = 0;
     return list.map((l, i) => {
-      const arrive = at - pct(l.stop.routeKm - pos);
-      const nextKm = (list[i + 1]?.stop.routeKm ?? o.lineKm) - l.stop.routeKm, floor = list[i + 1] ? o.stopMin : o.reserve;
+      const arrive = at - pct(K(l.stop) - pos);
+      const nextKm = (list[i + 1] ? K(list[i + 1].stop) : o.lineKm) - K(l.stop), floor = list[i + 1] ? o.stopMin : o.reserve;
       const target = Math.min(100, Math.ceil(Math.max(arrive + 5, floor + pct(nextKm) + margin)));
       const mins = chargeMins(arrive, target, o.cap, l.stop.maxKw);
-      at = target; pos = l.stop.routeKm;
-      return { ...l, arrive: Math.round(arrive), target, mins, km: l.stop.routeKm - (i ? list[i - 1].stop.routeKm : 0) };
+      at = target; pos = K(l.stop);
+      return { ...l, arrive: Math.round(arrive), target, mins, km: l.stop.routeKm - (i ? list[i - 1].stop.routeKm : 0) /* on the road, for showing */ };
     });
   };
   const total = (list) => list.reduce((a, l) => a + l.mins + overhead, 0);
-  const ok = (list) => { let at = o.startPct, pos = 0; for (let i = 0; i < list.length; i++) { const arr = at - pct(list[i].stop.routeKm - pos); if (arr < o.stopMin - 0.5) return false; at = list[i].target; pos = list[i].stop.routeKm; } return at - pct(o.lineKm - pos) >= o.reserve - 0.5; };
+  const ok = (list) => { let at = o.startPct, pos = 0; for (let i = 0; i < list.length; i++) { const arr = at - pct(K(list[i].stop) - pos); if (arr < o.stopMin - 0.5) return false; at = list[i].target; pos = K(list[i].stop); } return at - pct(o.lineKm - pos) >= o.reserve - 0.5; };
   let best = build(stops), dropped = 0;
   // try leaving out a stop (charging more at the one before): keep it when it's both possible and faster
   for (let changed = o.merge !== false; changed && best.length > 0;) {

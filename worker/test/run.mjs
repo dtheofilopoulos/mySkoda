@@ -4,7 +4,8 @@ import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
-import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
+import { classify, tollBooths, norm, inGreece, boothsOnRoute, priceOn, adoptNeighbours } from "../../app/src/lib/tollPrices.js";
+import { routeEnergy, hillEnergy, speedShape, elevationPoints } from "../../app/src/lib/routeEnergy.js";
 import { offRoute, isPit, planChain, isServiceArea, chargeMins, planCharges } from "../../app/src/lib/roadside.js";
 import { bestDeparture, climateKw } from "../../app/src/lib/routeWeather.js";
 import { weatherFactor as wfApp } from "../../app/src/lib/routeWeather.js";
@@ -757,6 +758,52 @@ await t("the calendar feed carries places and reminders (Outlook, Apple, Google)
     { id: "doc-1", title: "Rocky: insurance expires", start: "2027-03-01", allDay: true, alarm: 43200 }] });
   assert.match(ics, /LOCATION:Nafplio/); assert.match(ics, /TRIGGER:-PT30M/); assert.match(ics, /TRIGGER:-PT43200M/);
   assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, 2); assert.match(ics, /DTSTART;VALUE=DATE:20270301/);
+});
+await t("what a road takes: hills, the speed of each stretch, load and a roof box", async () => {
+  // 200 km: the first half climbs 1,000 m at 60 km/h, the second comes back down at 120 km/h
+  const pts = []; for (let k = 0; k <= 200; k += 2) pts.push({ lat: 38 + k / 111, lon: 23, km: k, v: k <= 100 ? 60 : 120 });
+  const line = { pts, km: 200, minutes: 100 + 50 }, profile = pts.map((p) => ({ km: p.km, ele: p.km <= 100 ? p.km * 10 : (200 - p.km) * 10 }));
+  const flat = routeEnergy(line, { cons: 18 });
+  assert.ok(Math.abs(flat.total - 36) < 0.01, "speeds alone don't change the trip's total"); assert.ok(Math.abs(flat.eff(200) - 200) < 0.01);
+  assert.ok(flat.at(100) < 15, "the slow half takes less than half: " + flat.at(100).toFixed(1));
+  const h = hillEnergy(profile, 2200); assert.equal(h.up, 1000); assert.equal(h.down, 1000);
+  assert.ok(h.kwh > 1.5 && h.kwh < 3.5, "up and down the same height still costs a little: " + h.kwh.toFixed(2));
+  const hills = routeEnergy(line, { cons: 18, profile });
+  assert.ok(hills.at(100) - flat.at(100) > 6 && hills.at(100) - flat.at(100) < 7.5, "1,000 m up for 2.2 t is about 6.8 kWh");
+  assert.ok(hills.eff(100) > 100 * (hills.at(100) / hills.total) - 0.01 && hills.eff(100) > flat.eff(100) + 25, "the top of the climb is further away for the battery");
+  // the other way: down first
+  const back = routeEnergy(line, { cons: 18, profile: profile.map((p) => ({ km: p.km, ele: 1000 - p.ele })) });
+  assert.ok(back.at(100) < flat.at(100), "a descent first leaves more in the battery at half way");
+  const rev = routeEnergy(line, { cons: 18, profile: pts.map((p) => ({ km: p.km, ele: p.km * 5 })), back: true });
+  assert.ok(rev.hills < 0 && rev.down === 1000, "the same road driven back goes down");
+  const loaded = routeEnergy(line, { cons: 18, profile, extraKg: 300, roof: true });
+  assert.ok(Math.abs(loaded.load - 200 * 300 * 2.7e-5) < 0.01 && loaded.roofKwh > 2.5 && loaded.roofKwh < 5 && loaded.total > hills.total + 4);
+  assert.ok(speedShape(130) / speedShape(90) > 1.5 && speedShape(130) / speedShape(90) < 1.7, "130 km/h takes about 60 % more than 90");
+  assert.equal(elevationPoints(line).length, 100); assert.equal(elevationPoints(line)[99].km, 200);
+  // a steep descent never counts as free energy
+  const drop = routeEnergy(line, { cons: 18, profile: pts.map((p) => ({ km: p.km, ele: 3000 - p.km * 15 })) });
+  assert.ok(drop.total >= 12 - 0.01, "never less than a third of flat driving");
+  // the stops follow the battery, not the map: with a mountain first, the far charger is out of reach
+  const even = routeEnergy({ pts: pts.map(({ v, ...p }) => p), km: 200, minutes: 150 }, { cons: 18, profile });
+  assert.ok(even.eff(90) > 110 && even.eff(70) < 95, `the climb makes 90 km count as ${even.eff(90).toFixed(0)}`);
+  const cands = [{ id: "a", routeKm: 70, ek: even.eff(70), maxKw: 150 }, { id: "b", routeKm: 90, ek: even.eff(90), maxKw: 150 }, { id: "c", routeKm: 190, ek: even.eff(190), maxKw: 150 }];
+  assert.equal(planChain(cands.map(({ ek, ...c }) => c), 200, 100, 250).legs[0].stop.id, "b", "on the map alone it would be the one at 90 km");
+  assert.equal(planChain(cands, 200, 100, 250).legs[0].stop.id, "a", "with the climb counted, only the one before it is in reach");
+  const pc = planCharges([{ stop: cands[0] }], { lineKm: 200, startPct: 60, cap: 77, cons: 18, stopMin: 10, reserve: 10, merge: false });
+  assert.equal(pc.legs[0].km, 70, "shown in km on the road"); assert.ok(pc.legs[0].arrive < 60 - (70 * 18) / 77, "arrives lower than flat driving would say");
+});
+await t("tolls: next year's prices from 1 January, lanes of one plaza, which stations a road passes", async () => {
+  const jan = Date.parse("2027-01-02T10:00:00+02:00"), dec = Date.parse("2026-12-20T10:00:00+02:00");
+  const af = classify({ name: "Διόδια Αφιδνών" }, 38.2, 23.85);
+  assert.equal(priceOn(af, dec), af.price); assert.equal(priceOn(af, jan), 4.10); assert.ok(af.next > af.price);
+  const eg = classify({ name: "Διόδια Μαλγάρων" }, 40.6, 22.7); assert.equal(eg.next, eg.price, "Egnatia stays the same in 2027");
+  assert.equal(priceOn({ price: 15.9, next: null }, jan), 15.9, "not announced yet: this year's price");
+  const booths = [{ ...af, lat: 38.2, lon: 23.85, name: "Αφίδνες" }, { lat: 38.2003, lon: 23.8502, name: "", kind: "unknown", key: "u1", price: null }, { lat: 38.3, lon: 23.9, name: "", kind: "unknown", key: "u2", price: null }];
+  adoptNeighbours(booths);
+  assert.equal(booths[1].price, af.price, "an unnamed lane 40 m away is the same station"); assert.equal(booths[1].key, af.key); assert.equal(booths[2].price, null, "one 11 km away is not");
+  const line = { pts: [{ lat: 38.1, lon: 23.85, km: 0 }, { lat: 38.25, lon: 23.8502, km: 16.7 }] };
+  const on = boothsOnRoute(line, booths); assert.equal(on.length, 1, "one charge for the plaza, both lanes matched"); assert.ok(Math.abs(on[0].km - 11.1) < 0.3);
+  assert.equal(inGreece(40.3, 26.6, {}), false, "the Dardanelles bridge isn't in Greece");
 });
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };

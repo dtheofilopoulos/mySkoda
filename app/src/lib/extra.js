@@ -205,10 +205,16 @@ export async function chargersNear(lat, lon, radius = 4000) {
 
 /** The road from the car to a place (OSRM), as points with the km from the start. */
 export async function routeLine(from, to, exclude = "") {
-  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson${exclude ? "&exclude=" + exclude : ""}`, { signal: AbortSignal.timeout(20000) })).json();
+  // with the speed of every stretch (OSRM's "annotations"), so a plan knows the motorway from the mountain road
+  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&annotations=speed${exclude ? "&exclude=" + exclude : ""}`, { signal: AbortSignal.timeout(20000) })).json();
   const r = j.routes?.[0]; if (!r) throw new Error("No road route found.");
+  const coords = r.geometry?.coordinates || [], sp = r.legs?.length === 1 ? r.legs[0].annotation?.speed : null;
+  const speeds = Array.isArray(sp) && sp.length === coords.length - 1 ? sp : null;
   const pts = []; let km = 0, prev = null;
-  for (const [lon, lat] of r.geometry?.coordinates || []) { const p = { lat, lon }; if (prev) km += distanceM(prev, p) / 1000; pts.push({ ...p, km }); prev = p; }
+  coords.forEach(([lon, lat], i) => {
+    const p = { lat, lon }; if (prev) km += distanceM(prev, p) / 1000;
+    pts.push(speeds && i > 0 && speeds[i - 1] > 0 ? { ...p, km, v: speeds[i - 1] * 3.6 } : { ...p, km }); prev = p;
+  });
   const scale = km ? r.distance / 1000 / km : 1; for (const p of pts) p.km *= scale;
   return { pts, km: r.distance / 1000, minutes: r.duration / 60 };
 }
@@ -247,19 +253,23 @@ async function chargersAlongOsm(line, radius) {
   }).filter((c) => c.lat != null && c.access !== "private");
 }
 /** Directions in the maps app you chose (Settings), with a charging stop on the way when there is one. */
-export function mapsUrl(to, via = null, mode = "driving", app = settings.mapsApp || "apple") {
+export function mapsUrl(to, via = null, mode = "driving", app = settings.mapsApp || "apple", avoid = "") {
   const stops = (Array.isArray(via) ? via : via ? [via] : []).filter((v) => v?.lat != null);
   if (app === "google") {
+    // Google Maps URLs: stops as "waypoints" (the app takes up to nine), "avoid" for tolls, highways or ferries
     const u = new URL("https://www.google.com/maps/dir/");
     u.searchParams.set("api", "1"); u.searchParams.set("destination", `${to.lat},${to.lon}`);
-    if (stops.length) u.searchParams.set("waypoints", stops.map((v) => `${v.lat},${v.lon}`).join("|"));
+    if (stops.length) u.searchParams.set("waypoints", stops.slice(0, 9).map((v) => `${v.lat},${v.lon}`).join("|"));
     u.searchParams.set("travelmode", mode);
+    if (avoid) u.searchParams.set("avoid", avoid);
     return u.href;
   }
+  // Apple's unified Maps URLs (iOS 18.4 and later): one "waypoint" for each stop, "avoid" for tolls or highways
   const u = new URL("https://maps.apple.com/directions");
   u.searchParams.set("destination", `${to.lat},${to.lon}`);
   for (const v of stops) u.searchParams.append("waypoint", `${v.lat},${v.lon}`);
   u.searchParams.set("mode", mode);
+  if (avoid) u.searchParams.set("avoid", avoid);
   return u.href;
 }
 export const mapsName = () => ((settings.mapsApp || "apple") === "google" ? "Google Maps" : "Apple Maps");

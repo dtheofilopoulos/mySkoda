@@ -109,6 +109,12 @@
           </div>
         </div>
 
+        <!-- set once for smarter trip plans: shown until done (or put off for a month) -->
+        <div v-if="setup.left.length" class="card setup">
+          <div class="su-head"><b>Make trip plans yours</b><small>{{ setup.done }} of {{ setup.all }} set</small></div>
+          <button v-for="x in setup.left" :key="x.k" class="su-row" @click="openModal('settings')"><ion-icon :icon="x.icon" /><span>{{ x.t }}<small>{{ x.s }}</small></span><ion-icon :icon="chevronForward" class="chev" /></button>
+          <button class="linkish small" @click="laterSetup">Not now</button>
+        </div>
         <div v-if="sceneList.length" class="h">Quick actions</div>
         <div v-if="sceneList.length" class="scenes">
           <button v-for="sc in sceneList" :key="sc.id" class="scene" :disabled="!!sceneBusy" @click="go(sc)">
@@ -138,13 +144,13 @@ import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, actionSheetController } from "@ionic/vue";
-import { volumeMuteOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
+import { cashOutline, pricetagOutline, batteryHalfOutline, volumeMuteOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
   alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline, navigateOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
-import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago, safeJson, batteryKwh } from "../lib/store.js";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago, safeJson, batteryKwh, price } from "../lib/store.js";
 import { mapsUrl, mapsName } from "../lib/extra.js";
 import { soonTrip, planFor, statusOf, whenText, savedTrips, tripUnderway } from "../lib/plans.js";
 import { say, setSpeak, speaking as speechOn } from "../lib/speak.js";
@@ -332,6 +338,20 @@ watch(underway, (u) => {
   if (u.next && u.km <= 60) say(`Set ${where} as the destination in the car's navigation now, so the battery warms up for fast charging.`, `precond:${u.t.id}:${where}`, 6);
   else say(u.next ? `Next charging stop: ${where}, in about ${u.km} kilometres. You'll get there with about ${u.arrive} percent.` : `About ${u.km} kilometres to ${where}. You'll arrive with about ${u.arrive} percent.`, `next:${u.t.id}:${where}`, 2);
 }, { immediate: true });
+// the few settings that make trip plans fit you (networks, e-pass, prices, battery, notifications)
+const setupLater = ref(Number(localStorage.getItem("myskoda.setupLater") || 0));
+const setup = computed(() => {
+  settings.networks; settings.tollPasses; settings.priceAc; settings.priceDc; settings.batteryKwh; S.rev;
+  const items = [
+    { k: "net", ok: (settings.networks || []).length > 0, icon: flashOutline, t: "Your charging networks", s: "Trip stops use them first" },
+    { k: "pass", ok: Array.isArray(settings.tollPasses), icon: cashOutline, t: "Your e-pass", s: "Tolls with the right discounts" },
+    { k: "price", ok: !!price("AC") && !!price("DC"), icon: pricetagOutline, t: "What you pay for electricity", s: "Trip and charging costs" },
+    { k: "batt", ok: !!settings.batteryKwh, icon: batteryHalfOutline, t: "Your usable battery size", s: "How far each charge goes" },
+  ];
+  const left = Date.now() < setupLater.value ? [] : items.filter((x) => !x.ok);
+  return { left, all: items.length, done: items.filter((x) => x.ok).length };
+});
+function laterSetup() { setupLater.value = Date.now() + 30 * 864e5; localStorage.setItem("myskoda.setupLater", String(setupLater.value)); }
 const trip = computed(() => { S.tick; S.rev; S.modal; const t = soonTrip(); if (!t) return null; const p = planFor(t); return { t, p, s: statusOf(p) }; });
 
 // "Ready to leave?": shown in the 3 hours before a departure timer, a saved trip, or a full-charge trip
@@ -410,6 +430,12 @@ const widgets = computed(() => {
 .ready h3 ion-icon { color: var(--accent); font-size: 18px; }
 .wx { display: flex; align-items: center; gap: 6px; margin: var(--s3) 0 var(--s2); color: var(--muted); font-size: 14px; }
 .wx ion-icon { font-size: 18px; color: var(--accent); }
+.setup { display: grid; gap: 4px; }
+.su-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; } .su-head small { color: var(--muted); }
+.su-row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 8px 0; border-top: 1px solid var(--line, rgba(127,127,127,.15)); cursor: pointer; }
+.su-row > ion-icon:first-child { font-size: 20px; color: var(--accent); flex: 0 0 auto; }
+.su-row span { flex: 1; display: grid; } .su-row small { color: var(--muted); font-size: 13px; } .su-row .chev { color: var(--muted); }
+.setup .linkish { justify-self: start; margin-top: 4px; }
 .underway { display: grid; gap: var(--s2); }
 .underway.warn { box-shadow: inset 0 0 0 2px var(--bad); }
 .uw-head { display: flex; align-items: center; gap: 8px; } .uw-head small { color: var(--muted); margin-left: auto; }

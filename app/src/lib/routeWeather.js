@@ -37,9 +37,10 @@ export function hazardsOf(h) {
 
 /** What the climate draws to keep the cabin at a temperature with this outside temperature, in kW (an estimate for
  *  a compact EV: heating about 0.13 kW per °C colder than the cabin, up to 3.5 kW; cooling up to 2 kW; the fan always). */
-export function climateKw(outside, cabin = 21) {
+export function climateKw(outside, cabin = 21, heatPump = false) {
   if (outside == null) return 0.3;
-  if (outside < cabin - 3) return Math.min(3.5, 0.3 + 0.13 * (cabin - 3 - outside));
+  // a heat pump moves heat instead of making it: about half the draw in mild cold, less of a saving in a hard frost
+  if (outside < cabin - 3) return 0.3 + (Math.min(3.5, 0.3 + 0.13 * (cabin - 3 - outside)) - 0.3) * (heatPump ? (outside >= 0 ? 0.5 : outside >= -10 ? 0.5 - outside * 0.03 : 0.8) : 1);
   if (outside > cabin + 3) return Math.min(2, 0.3 + 0.08 * (outside - cabin - 3));
   return 0.3;
 }
@@ -55,7 +56,7 @@ export function weatherFactor(hours, baseTemp = null, o = null) {
   if (o?.kmh > 0 && o?.cons > 0) {
     // the climate: kW for each hour on the road, as kWh per 100 km, against the drive's own consumption
     // (your usual consumption was measured with the cabin at about 21 °C: a warmer or cooler setting now counts)
-    const per100 = (t, cabin) => (climateKw(t, cabin) / o.kmh) * 100;
+    const per100 = (t, cabin) => (climateKw(t, cabin, !!o.heatPump) / o.kmh) * 100;
     const hvac = avg((h) => per100(h.temp, o.cabin ?? 21)) - per100(baseTemp ?? 15, o.baseCabin ?? 21);
     const battery = Math.max(0, 10 - temp) * 0.004 - (baseTemp != null ? Math.max(0, 10 - baseTemp) * 0.004 : 0); // a cold battery
     cold = Math.max(-0.15, hvac / o.cons + battery);
@@ -105,7 +106,7 @@ export function weatherAt(data, pts, departMs, baseTemp, o = null) {
   }
   const temps = hours.map((h) => h.temp).filter((t) => t != null);
   // the climate on the way: its average draw and what it takes over the whole drive
-  const kw = hours.length ? hours.reduce((a, h) => a + climateKw(h.temp, o?.cabin ?? 21), 0) / hours.length : null;
+  const kw = hours.length ? hours.reduce((a, h) => a + climateKw(h.temp, o?.cabin ?? 21, !!o?.heatPump), 0) / hours.length : null;
   const driveH = pts.length ? Math.max(...pts.map((p) => p.min || 0)) / 60 : 0;
   return { hours, hazards, factor: weatherFactor(hours, baseTemp, o), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null,
     climate: kw != null ? { kw, kwh: kw * driveH, cabin: o?.cabin ?? 21 } : null };

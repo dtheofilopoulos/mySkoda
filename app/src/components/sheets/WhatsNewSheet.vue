@@ -21,6 +21,7 @@ const router = useRouter();
 function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } else S.modal = to; }
 const groups = [
   { t: "Just added", items: [
+    { e: navigateOutline, t: "Plans that know the road", s: "Hills, the speed of each stretch, people, luggage and a roof box all count in where you stop and what you arrive with.", go: "/trips" },
     { e: cashOutline, t: "Motorway tolls", s: "Trip plans add up the tolls on the way in Greece, station by station, with DrivEV Green and the Rio–Antirrio Green e-pass.", go: "/trips" },
     { e: documentTextOutline, t: "Reports as PDF", s: "Monthly and annual reports, the trip logbook and charging history, with your car on every page.", go: "reports" },
     { e: calendarOutline, t: "Your car in Outlook", s: "Trips, when to plug in, service and documents in Outlook, Apple or Google Calendar, with reminders.", go: "share" },

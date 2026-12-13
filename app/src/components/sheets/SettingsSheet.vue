@@ -28,6 +28,8 @@
       </ion-item>
       <ion-item><ion-label class="ion-text-wrap">Your charging networks<span class="sub">Trip plans stop at these whenever one is in reach; marked near the car</span></ion-label></ion-item>
       <ion-item lines="full"><div class="chips pad"><button v-for="n in NETWORKS" :key="n.id" class="chip" :class="(settings.networks || []).includes(n.id) ? 'acc' : 'off'" @click="toggleNet(n.id)">{{ n.label }}</button></div></ion-item>
+      <ion-item><ion-label class="ion-text-wrap">The car has a heat pump<span class="sub">An option on the Elroq: heating then draws about half as much in the cold, so winter trip plans count less for it</span></ion-label>
+        <ion-toggle slot="end" :checked="!!settings.heatPump" @ionChange="settings.heatPump = $event.detail.checked; save()" aria-label="The car has a heat pump" /></ion-item>
       <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
     </ion-list>
 
@@ -35,7 +37,7 @@
     <ion-list class="inset" lines="full">
       <TollPasses />
     </ion-list>
-    <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at 2026 prices for a car. Any e-pass opens the e-pass lanes on every motorway, but its discounts only count on its own motorway.</p>
+    <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at the prices for a car on the day of the trip (next year's from 1 January, where announced). Any e-pass opens the e-pass lanes on every motorway, but its discounts only count on its own motorway.</p>
 
     <template v-if="N.available">
       <div class="h">Notifications and automations</div>

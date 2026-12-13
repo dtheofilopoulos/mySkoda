@@ -280,9 +280,10 @@ export function hazardsOf(h) {
 }
 // The same rules as the app's planner (app/src/lib/routeWeather.js): the climate keeping the cabin at the trip's
 // temperature, a cold battery, rain and headwind; baseTemp: the temperature the usual consumption was measured at.
-export function climateKw(outside, cabin = 21) {
+export function climateKw(outside, cabin = 21, heatPump = false) {
   if (outside == null) return 0.3;
-  if (outside < cabin - 3) return Math.min(3.5, 0.3 + 0.13 * (cabin - 3 - outside));
+  // a heat pump moves heat instead of making it: about half the draw in mild cold, less of a saving in a hard frost
+  if (outside < cabin - 3) return 0.3 + (Math.min(3.5, 0.3 + 0.13 * (cabin - 3 - outside)) - 0.3) * (heatPump ? (outside >= 0 ? 0.5 : outside >= -10 ? 0.5 - outside * 0.03 : 0.8) : 1);
   if (outside > cabin + 3) return Math.min(2, 0.3 + 0.08 * (outside - cabin - 3));
   return 0.3;
 }
@@ -292,7 +293,7 @@ export function weatherFactor(hours, baseTemp = null, o = null) {
   const temp = avg((h) => h.temp);
   let cold;
   if (o?.kmh > 0 && o?.cons > 0) {
-    const per100 = (t, cabin) => (climateKw(t, cabin) / o.kmh) * 100;
+    const per100 = (t, cabin) => (climateKw(t, cabin, !!o.heatPump) / o.kmh) * 100;
     const hvac = avg((h) => per100(h.temp, o.cabin ?? 21)) - per100(baseTemp ?? 15, 21);
     const battery = Math.max(0, 10 - temp) * 0.004 - (baseTemp != null ? Math.max(0, 10 - baseTemp) * 0.004 : 0);
     cold = Math.max(-0.15, hvac / o.cons + battery);
@@ -348,7 +349,7 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
         drivePct: Number.isFinite(Number(t.drivePct)) && t.drivePct !== null ? Number(t.drivePct) : null, reservePct: Number.isFinite(Number(t.reservePct)) && t.reservePct !== null ? Number(t.reservePct) : null,
         wx: Array.isArray(t.wx) ? t.wx.slice(0, 8).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => ({ lat: p.lat, lon: p.lon, min: Math.round(Number(p.min) || 0), km: Math.round(Number(p.km) || 0), dir: Number(p.dir) || 0, name: p.name ? String(p.name).slice(0, 40) : null })) : null,
         km: Number(t.km) > 0 ? Math.min(5000, Number(t.km)) : null, auto: !!t.auto, baseTemp: Number.isFinite(Number(t.baseTemp)) && t.baseTemp !== null ? Number(t.baseTemp) : null,
-        climate: t.climate && Number(t.climate.kmh) > 0 && Number(t.climate.cons) > 0 ? { cabin: Math.max(10, Math.min(30, Number(t.climate.cabin) || 21)), kmh: Math.min(200, Number(t.climate.kmh)), cons: Math.min(60, Number(t.climate.cons)) } : null,
+        climate: t.climate && Number(t.climate.kmh) > 0 && Number(t.climate.cons) > 0 ? { cabin: Math.max(10, Math.min(30, Number(t.climate.cabin) || 21)), kmh: Math.min(200, Number(t.climate.kmh)), cons: Math.min(60, Number(t.climate.cons)), heatPump: !!t.climate.heatPump } : null,
         stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
     tripSent: old?.tripSent || [], topSent: old?.topSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };

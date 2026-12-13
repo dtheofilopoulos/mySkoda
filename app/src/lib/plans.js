@@ -25,7 +25,7 @@ export function saveTrip(t) {
     lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, mins: Number(t.mins) > 0 ? Math.round(Number(t.mins)) : (saved.list.find((x) => x.id === t.id)?.mins ?? null), round: !!t.round, when: t.when || null, auto: !!t.auto, back: t.back ?? null,
     stops: Array.isArray(t.stops) ? t.stops.filter((x) => Number.isFinite(x?.lat) && Number.isFinite(x?.lon)).slice(0, 12).map((x) => ({ name: String(x.name || "Charger").slice(0, 60), lat: x.lat, lon: x.lon, km: Math.round(Number(x.km) || 0) })) : (saved.list.find((x) => x.id === t.id)?.stops ?? null),
     tolls: t.tolls && Number.isFinite(Number(t.tolls.total)) ? { total: Math.round(Number(t.tolls.total) * 100) / 100, n: Number(t.tolls.n) || 0, unknown: Number(t.tolls.unknown) || 0 } : t.tolls === null ? null : (saved.list.find((x) => x.id === t.id)?.tolls ?? null),
-    stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), lat: t.stop.lat ?? null, lon: t.stop.lon ?? null, km: Math.round(t.stop.km || 0) } : t.stop === null ? null : (saved.list.find((x) => x.id === t.id)?.stop ?? null), wx: Array.isArray(t.wx) ? t.wx.slice(0, 8) : t.wx === undefined ? (saved.list.find((x) => x.id === t.id)?.wx ?? null) : null, wxAt: t.wxf ? (t.wxAt ?? Date.now()) : null, wxf: t.wxf ?? null, at: Date.now() };
+    stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), lat: t.stop.lat ?? null, lon: t.stop.lon ?? null, km: Math.round(t.stop.km || 0) } : t.stop === null ? null : (saved.list.find((x) => x.id === t.id)?.stop ?? null), wx: Array.isArray(t.wx) ? t.wx.slice(0, 8) : t.wx === undefined ? (saved.list.find((x) => x.id === t.id)?.wx ?? null) : null, wxAt: t.wxf ? (t.wxAt ?? Date.now()) : null, wxf: t.wxf ?? null, rf: Number(t.rf) > 0 ? Number(t.rf) : (saved.list.find((x) => x.id === t.id)?.rf ?? null), at: Date.now() };
   const i = saved.list.findIndex((x) => x.id === trip.id);
   if (i >= 0) saved.list.splice(i, 1, trip); else { saved.list.push(trip); const k = "myskoda.plannedcount." + settings.vin; localStorage.setItem(k, String((Number(localStorage.getItem(k)) || 0) + 1)); }
   store(); return trip;
@@ -37,7 +37,7 @@ export function deleteTrip(id) { load(); saved.list = saved.list.filter((t) => t
 /** The road's average speed for a saved trip: from the route, or from the weather points (they carry the minutes). */
 export const speedOf = (t) => { const m = t.mins || t.wx?.[t.wx.length - 1]?.min; return m > 0 && t.km > 0 ? t.km / (m / 60) : null; };
 export function planFor(t) {
-  return planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, departAt: t.when ? new Date(t.when) : null, weather: t.wxf || 1, speed: speedOf(t) });
+  return planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, departAt: t.when ? new Date(t.when) : null, weather: t.wxf || t.rf || 1, speed: speedOf(t) });
 }
 /** Fresh weather for saved trips in the coming week (at most every 3 hours each), so their plans and the bridge stay current. */
 let refreshing = false;
@@ -49,8 +49,8 @@ export async function refreshTripWeather() {
     for (const t of saved.list) {
       if (!t.when || !t.wx?.length || Date.parse(t.when) < now || Date.parse(t.when) - now > 6.5 * 864e5 || now - (t.wxAt || 0) < 3 * 36e5) continue;
       const c = consumption({ speed: speedOf(t) });
-      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v }).catch(() => null);
-      if (w) { t.wxf = Math.round(w.factor * 1000) / 1000; t.wxAt = now; changed = true; }
+      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v, heatPump: !!settings.heatPump }).catch(() => null);
+      if (w) { t.wxf = Math.round(w.factor * (t.rf || 1) * 1000) / 1000; t.wxAt = now; changed = true; } // rf: the road's own share (hills, load)
     }
     if (changed) store();
   } finally { refreshing = false; }
@@ -85,10 +85,10 @@ export function tripNotes() {
   return saved.list.filter((t) => t.when && Date.parse(t.when) > now && Date.parse(t.when) - now < 36 * 36e5).slice(0, 5).map((t) => {
     const p = planFor(t);
     // without the weather: the bridge checks the forecast again that morning and adds it
-    const sp = speedOf(t), dry = planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, speed: sp });
+    const sp = speedOf(t), dry = planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, speed: sp, weather: t.rf || 1 }); // rf: the road's own share (hills, load)
     // the distance too, so the bridge can work it out again from the car's own range estimate (it follows how you've been driving)
     return { id: t.id, name: t.name, when: t.when, needPct: p ? (p.tooFar ? 101 : p.needPct) : null, drivePct: dry ? (100 * dry.needKwh) / dry.cap.kwh : null, reservePct: dry?.reservePct ?? null,
-      km: dry?.dist ?? null, auto: !!t.auto, baseTemp: consumption({ speed: sp }).baseTemp, climate: { cabin: Number(S.temp ?? 21), kmh: sp || 90, cons: consumption({ speed: sp }).v }, wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
+      km: dry?.dist ?? null, auto: !!t.auto, baseTemp: consumption({ speed: sp }).baseTemp, climate: { cabin: Number(S.temp ?? 21), kmh: sp || 90, cons: consumption({ speed: sp }).v, heatPump: !!settings.heatPump }, wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
   }).filter((t) => t.needPct != null);
 }
 export function tripRules() {
@@ -123,7 +123,7 @@ export function tripUnderway(pos, soc, cap, cons, reservePct, stopMinPct = reser
   if (left > t.km * 1.1) return null; // not set off yet, or on the way back
   const ahead = (t.stops || []).filter((x) => d(x, dest) * 1.25 < left - 2);
   const next = ahead[0] || null, to = next ? d(pos, next) * 1.25 : left;
-  const arrive = Math.round(soc - (to * cons * (t.wxf || 1)) / cap); // cons is kWh per 100 km (× the weather and climate on the way), so km·cons/cap is the % used
+  const arrive = Math.round(soc - (to * cons * (t.wxf || t.rf || 1)) / cap); // cons is kWh per 100 km (× the weather and climate on the way), so km·cons/cap is the % used
   const floor = next ? Math.max(stopMinPct, reservePct) : reservePct;
   return { t, next, km: Math.round(to), leftKm: Math.round(left), arrive, floor, warn: arrive < floor };
 }

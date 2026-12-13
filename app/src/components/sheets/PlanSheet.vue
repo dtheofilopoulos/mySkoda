@@ -98,7 +98,7 @@
             </template>
           </template>
         </ion-list>
-        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ settings.drivEV ? ", with DrivEV Green" : "" }}{{ settings.rioGreen ? ", with the bridge's Green e-pass" : "" }}.</template></p>
+        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ passText }}.</template></p>
       </template>
     </template>
     <p v-else class="muted small center" style="margin:var(--s3) 0 0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
@@ -132,17 +132,13 @@
       <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
         <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Charging stops right by the road, like motorway service areas</span></ion-label>
         <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="cashOutline" />
-        <ion-label class="ion-text-wrap">DrivEV Green<span class="sub">20 % off at Nea Odos and Kentriki Odos</span></ion-label>
-        <ion-toggle slot="end" v-model="settings.drivEV" @ionChange="save" aria-label="DrivEV Green" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="cashOutline" />
-        <ion-label class="ion-text-wrap">Rio–Antirrio Green e-pass<span class="sub">€12 a crossing instead of €15.90</span></ion-label>
-        <ion-toggle slot="end" v-model="settings.rioGreen" @ionChange="save" aria-label="Rio–Antirrio Green e-pass" /></ion-item>
+      <TollPasses />
     </ion-list>
     <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in Settings to see what the trip costs in charging.</p>
   </div>
 </template>
 <script setup>
+import TollPasses from "../TollPasses.vue";
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
@@ -153,7 +149,7 @@ import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl,
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
-import { T, loadTolls, tollsFor } from "../../lib/tolls.js";
+import { T, loadTolls, tollsFor, myPasses } from "../../lib/tolls.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -234,6 +230,9 @@ const wxWhy = computed(() => {
   const avg = h.reduce((a, x) => a + (x.temp ?? 15), 0) / h.length, wet = h.some((x) => (x.rain ?? 0) > 0.5);
   const head = h.reduce((a, x) => a + (x.wind != null && x.wdir != null && x.dir != null ? x.wind * Math.cos(((x.wdir - x.dir) * Math.PI) / 180) : 0), 0) / h.length;
   return [avg < 12 ? `${Math.round(avg)} °C on average` : null, wet ? "rain" : null, head > 15 ? "wind against you" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "The weather";
+});
+const passText = computed(() => {
+  const m = myPasses(), d = [settings.drivEV && (m.includes("nea") || m.includes("kentriki")) ? "DrivEV Green" : null, settings.rioGreen && m.includes("bridge") ? "the bridge's Green e-pass" : null].filter(Boolean); return d.length ? ", with " + d.join(" and ") : "";
 });
 // tolls on the road: the stations it goes through, priced with the user's passes (Greece only)
 const tolls = ref(null), tollsLoading = ref(false), tollsOpen = ref(false), tollsErr = ref("");

@@ -68,11 +68,30 @@ export function boothsOnRoute(line, booths, nearM = 50) {
   return out.filter((h, i) => h.kind !== "attiki" || !out.slice(0, i).some((o) => o.kind === "attiki" && h.km - o.km < 40));
 }
 
+// the e-passes (transponders) of Greek motorways: any one opens the e-pass lanes everywhere,
+// but a discount only comes with that motorway's own pass
+export const PASSES = [
+  { id: "attiki", name: "Attiki Odos e-PASS" },
+  { id: "nea", name: "Nea Odos Fast Pass" },
+  { id: "kentriki", name: "Kentriki Odos Fast Pass" },
+  { id: "aegean", name: "Aegean Motorway eway" },
+  { id: "olympia", name: "Olympia Odos O-PASS" },
+  { id: "moreas", name: "Moreas e-pass" },
+  { id: "egnatia", name: "Egnatia Odos pass" },
+  { id: "bridge", name: "Rio–Antirrio bridge e-pass" },
+];
+/** The passes the user has (DrivEV Green and the bridge's Green e-pass, from before passes could be picked, count too). */
+export function myPasses() {
+  const p = Array.isArray(settings.tollPasses) ? settings.tollPasses.filter((x) => PASSES.some((q) => q.id === x)) : [];
+  if (!Array.isArray(settings.tollPasses)) { if (settings.drivEV) p.push("nea"); if (settings.rioGreen) p.push("bridge"); }
+  return p;
+}
 /** What a car pays at a station with the user's passes. */
 export function boothPrice(b) {
   if (b.price == null) return null;
-  if (b.kind === "bridge") return settings.rioGreen ? b.green ?? b.price : b.price;
-  if (b.drivEV && settings.drivEV) return Math.round(b.price * 0.8 * 100) / 100;
+  const mine = myPasses();
+  if (b.kind === "bridge") return settings.rioGreen && mine.includes("bridge") ? b.green ?? b.price : b.price;
+  if (b.drivEV && settings.drivEV && (mine.includes("nea") || mine.includes("kentriki"))) return Math.round(b.price * 0.8 * 100) / 100;
   return b.price;
 }
 

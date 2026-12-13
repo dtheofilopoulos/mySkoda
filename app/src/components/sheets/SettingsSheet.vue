@@ -43,12 +43,9 @@
 
     <div class="h">Motorway tolls</div>
     <ion-list class="inset" lines="full">
-      <ion-item><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap">DrivEV Green<span class="sub">Nea Odos and Kentriki Odos electric-car pass: 20 % off at their stations</span></ion-label>
-        <ion-toggle slot="end" v-model="settings.drivEV" @ionChange="save" aria-label="DrivEV Green" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap">Green e-pass for the Rio–Antirrio bridge<span class="sub">€12 a crossing instead of €15.90</span></ion-label>
-        <ion-toggle slot="end" v-model="settings.rioGreen" @ionChange="save" aria-label="Green e-pass for the Rio–Antirrio bridge" /></ion-item>
+      <TollPasses />
     </ion-list>
-    <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at 2026 prices for a car. An Attiki Odos e-PASS opens every motorway's e-pass lanes, but pays the normal price.</p>
+    <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at 2026 prices for a car. Any e-pass opens the e-pass lanes on every motorway, but its discounts only count on its own motorway.</p>
 
     <div class="h">Privacy and security</div>
     <ion-list class="inset" lines="full">
@@ -127,9 +124,10 @@
 </template>
 
 <script setup>
+import TollPasses from "../TollPasses.vue";
 import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { cashOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";

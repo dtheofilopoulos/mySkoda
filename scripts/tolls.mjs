@@ -29,11 +29,11 @@ if (unknown.length) console.log("No price for:\n" + unknown.join("\n"));
 // A check on real roads (OSRM's route against the list just built): the published totals for a car are the yardstick.
 // It only reports: a road closure or a mapping change shouldn't stop the list from being refreshed.
 const ROADS = [
-  { name: "Athens → Thessaloniki", from: [23.7275, 37.9838], to: [22.9444, 40.6401], expect: "35.55 on the motorways + 1.15 at Malgara (2026); Attiki Odos extra if the road uses it" },
+  { name: "Athens → Thessaloniki", from: [23.7275, 37.9838], to: [22.9444, 40.6401], expect: "≈36.70 (2026): Nea Odos, Kentriki, Aegean main stations, Malgara; Attiki Odos extra if the road uses it" },
   { name: "Athens → Patras", from: [23.7275, 37.9838], to: [21.7346, 38.2466], expect: "Elefsina to Rio: 13.80 (2026), less Rio if you leave before it" },
   { name: "Athens → Kalamata", from: [23.7275, 37.9838], to: [22.1142, 37.0389], expect: "Elefsina 2.50 + Isthmos 2.10 + Corinth–Kalamata 11.75 (2026)" },
   { name: "Antirrio → Ioannina", from: [21.7640, 38.3300], to: [20.8509, 39.6650], expect: "15.00 (2026)" },
-  { name: "Igoumenitsa → Alexandroupoli", from: [20.2660, 39.5030], to: [25.8743, 40.8457], expect: "most of Egnatia's 30.45" },
+  { name: "Igoumenitsa → Alexandroupoli", from: [20.2660, 39.5030], to: [25.8743, 40.8457], expect: "≈28–30 (2026): Egnatia's main stations, end to end" },
 ];
 for (const r of ROADS) {
   try {

@@ -226,7 +226,10 @@ export function boothsOnRoute(line, booths, nearM = 50) {
     if (!same) out.push(h);
   }
   // Attiki Odos charges once each time you get on it: one charge for each stretch on it
-  return out.filter((h, i) => h.kind !== "attiki" || !out.slice(0, i).some((o) => o.kind === "attiki" && h.km - o.km < 40));
+  const once = out.filter((h, i) => h.kind !== "attiki" || !out.slice(0, i).some((o) => o.kind === "attiki" && h.km - o.km < 40));
+  // a side station stands on a slip road: it's paid only where you get on or off, so only as the first or the last
+  // station of the trip. In between, the road passes its ramp within metres, but a car going straight on doesn't pay it.
+  return once.filter((h, i) => h.kind !== "side" || i === 0 || i === once.length - 1);
 }
 /** What a station costs a car on a day: next year's price from the day it starts, where it's been announced. */
 export function priceOn(b, whenMs = Date.now(), nextFrom = NEXT_FROM) {

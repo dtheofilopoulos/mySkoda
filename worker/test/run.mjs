@@ -804,6 +804,11 @@ await t("tolls: next year's prices from 1 January, lanes of one plaza, which sta
   const line = { pts: [{ lat: 38.1, lon: 23.85, km: 0 }, { lat: 38.25, lon: 23.8502, km: 16.7 }] };
   const on = boothsOnRoute(line, booths); assert.equal(on.length, 1, "one charge for the plaza, both lanes matched"); assert.ok(Math.abs(on[0].km - 11.1) < 0.3);
   assert.equal(inGreece(40.3, 26.6, {}), false, "the Dardanelles bridge isn't in Greece");
+  // side stations: paid getting on or off, not when the road only passes their slip road
+  const mk = (km, kind, name) => ({ lat: 38 + km / 111, lon: 23, name, kind, key: name, op: "olympia", price: 1 });
+  const road = { pts: [{ lat: 38, lon: 23, km: 0 }, { lat: 38 + 100 / 111, lon: 23, km: 100 }] };
+  assert.deepEqual(boothsOnRoute(road, [mk(10, "main", "A"), mk(30, "side", "B"), mk(50, "main", "C"), mk(70, "side", "D")]).map((b) => b.name), ["A", "C", "D"], "the last one is where you get off");
+  assert.deepEqual(boothsOnRoute(road, [mk(5, "side", "S"), mk(40, "main", "M")]).map((b) => b.name), ["S", "M"], "the first one is where you get on");
 });
 await t("BETA: a trip to the car's navigation, by careful guesses", async () => {
   const { routeGuesses, routeBody, routeHints } = await import("../src/index.js");

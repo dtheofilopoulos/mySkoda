@@ -35,15 +35,34 @@ export function hazardsOf(h) {
   return out;
 }
 
-/** How much more energy the drive takes in this weather (1 = none): cold, rain, and wind against you.
- *  baseTemp: the temperature your usual consumption was measured at, so the cold isn't counted twice
- *  (a winter average already has the cold in it; a colder day than usual still adds, a milder one takes off). */
-export function weatherFactor(hours, baseTemp = null) {
+/** What the climate draws to keep the cabin at a temperature with this outside temperature, in kW (an estimate for
+ *  a compact EV: heating about 0.13 kW per °C colder than the cabin, up to 3.5 kW; cooling up to 2 kW; the fan always). */
+export function climateKw(outside, cabin = 21) {
+  if (outside == null) return 0.3;
+  if (outside < cabin - 3) return Math.min(3.5, 0.3 + 0.13 * (cabin - 3 - outside));
+  if (outside > cabin + 3) return Math.min(2, 0.3 + 0.08 * (outside - cabin - 3));
+  return 0.3;
+}
+/** How much more energy the drive takes in this weather (1 = none): the climate keeping the cabin warm or cool, a cold
+ *  battery, rain, and wind against you. baseTemp: the temperature your usual consumption was measured at, so what's
+ *  already in it isn't counted twice (a winter average already has the heating in it; a colder day still adds).
+ *  o: { cabin: °C, kmh: average speed, cons: kWh/100 km } turns the climate's kW into a share of the drive's energy. */
+export function weatherFactor(hours, baseTemp = null, o = null) {
   if (!hours.length) return 1;
   const avg = (f) => hours.reduce((a, h) => a + (f(h) || 0), 0) / hours.length;
   const temp = avg((h) => h.temp);
-  const chill = (t) => Math.min(0.35, Math.max(0, 15 - t) * 0.013);
-  const cold = Math.max(-0.15, chill(temp) - (baseTemp != null ? chill(baseTemp) : 0));
+  let cold;
+  if (o?.kmh > 0 && o?.cons > 0) {
+    // the climate: kW for each hour on the road, as kWh per 100 km, against the drive's own consumption
+    // (your usual consumption was measured with the cabin at about 21 °C: a warmer or cooler setting now counts)
+    const per100 = (t, cabin) => (climateKw(t, cabin) / o.kmh) * 100;
+    const hvac = avg((h) => per100(h.temp, o.cabin ?? 21)) - per100(baseTemp ?? 15, o.baseCabin ?? 21);
+    const battery = Math.max(0, 10 - temp) * 0.004 - (baseTemp != null ? Math.max(0, 10 - baseTemp) * 0.004 : 0); // a cold battery
+    cold = Math.max(-0.15, hvac / o.cons + battery);
+  } else {
+    const chill = (t) => Math.min(0.35, Math.max(0, 15 - t) * 0.013);
+    cold = Math.max(-0.15, chill(temp) - (baseTemp != null ? chill(baseTemp) : 0));
+  }
   const wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
   // the part of the wind blowing straight at you, on average
   const head = avg((h) => (h.wind != null && h.wdir != null && h.dir != null ? h.wind * Math.cos(((h.wdir - h.dir) * Math.PI) / 180) : 0));
@@ -53,11 +72,11 @@ export function weatherFactor(hours, baseTemp = null) {
 
 const near = (times, t) => times.reduce((best, x, i) => (Math.abs(Date.parse(x + "Z") - t) < Math.abs(Date.parse(times[best] + "Z") - t) ? i : best), 0);
 /** Weather for each point at the time you'll be there. Null when the departure is beyond the forecast. */
-export async function routeWeather(line, departMs, baseTemp = null) { return weatherAlong(samplePoints(line), departMs, baseTemp); }
+export async function routeWeather(line, departMs, baseTemp = null, o = null) { return weatherAlong(samplePoints(line), departMs, baseTemp, o); }
 /** The same for points already sampled (a saved trip keeps them). */
-export async function weatherAlong(pts, departMs, baseTemp = null) {
+export async function weatherAlong(pts, departMs, baseTemp = null, o = null) {
   if (!pts?.length || departMs - Date.now() > 6.5 * 864e5) return null;
-  return weatherAt(await forecastFor(pts), pts, departMs, baseTemp);
+  return weatherAt(await forecastFor(pts), pts, departMs, baseTemp, o);
 }
 // the hourly forecast for a set of points, asked for once (a week of hours, so other departures need no new call)
 const fc = new Map();
@@ -72,7 +91,7 @@ export async function forecastFor(pts) {
   fc.set(key, { data, at: Date.now() });
   return data;
 }
-export function weatherAt(data, pts, departMs, baseTemp) {
+export function weatherAt(data, pts, departMs, baseTemp, o = null) {
   const hours = pts.map((p, i) => {
     const H = data[i]?.hourly; if (!H) return null;
     const at = departMs + p.min * 60e3, j = near(H.time, at);
@@ -85,7 +104,11 @@ export function weatherAt(data, pts, departMs, baseTemp) {
     hazards.push({ ...z, from: h, to: h });
   }
   const temps = hours.map((h) => h.temp).filter((t) => t != null);
-  return { hours, hazards, factor: weatherFactor(hours, baseTemp), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null };
+  // the climate on the way: its average draw and what it takes over the whole drive
+  const kw = hours.length ? hours.reduce((a, h) => a + climateKw(h.temp, o?.cabin ?? 21), 0) / hours.length : null;
+  const driveH = pts.length ? Math.max(...pts.map((p) => p.min || 0)) / 60 : 0;
+  return { hours, hazards, factor: weatherFactor(hours, baseTemp, o), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null,
+    climate: kw != null ? { kw, kwh: kw * driveH, cabin: o?.cabin ?? 21 } : null };
 }
 /**
  * A better time to leave, if there is one: tries from 3 hours earlier to 4 hours later (never in the past, within the

@@ -31,7 +31,7 @@ const CSS = `
 .top .who{flex:1;min-width:0}.top h1{font-size:20px;margin:0 0 2px}.top .car{font-weight:600;margin:0}.top .meta{color:#555;margin:2px 0 0;font-size:12px}.meta span+span::before{content:" · "}.top .period{margin:6px 0 0;font-weight:600;color:#2f62e0}
 .stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}.stats div{flex:1;min-width:110px;padding:10px 12px;border:1px solid #e3e7ee;border-radius:12px}
 .stats b{display:block;font-size:17px}.stats span{color:#666;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-p.note{color:#555;margin:0 0 6px}
+p.note{color:#555;margin:0 0 6px}h2.sub{font-size:15px;margin:22px 0 8px}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #e3e7ee;padding:7px 8px;text-align:left;vertical-align:top}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#666;border-bottom:1px solid #bbb}.n{text-align:right;font-variant-numeric:tabular-nums}
 tbody tr:nth-child(even) td{background:#fafbfd}tfoot td{font-weight:700;border-top:2px solid #111;border-bottom:0}
@@ -59,6 +59,7 @@ ${r.stats?.length ? `<div class="stats">${r.stats.map(([l, v]) => `<div><b>${esc
 ${(r.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join("")}
 <div class="wrap"><table><thead><tr>${r.head.map((h, i) => cell(h[0], i, "th")).join("")}</tr></thead><tbody>${r.rows.map((row) => `<tr>${row.map((c, i) => cell(c, i)).join("")}</tr>`).join("")}</tbody>
 ${r.foot ? `<tfoot><tr>${r.foot.map((c, i) => cell(c, i)).join("")}</tr></tfoot>` : ""}</table></div>
+${(r.more || []).map((t) => `<h2 class="sub">${esc(t.title || "")}</h2><div class="wrap"><table><thead><tr>${t.head.map((h) => `<th${h[1] ? ' class="n"' : ""}>${esc(h[0])}</th>`).join("")}</tr></thead><tbody>${t.rows.map((row) => `<tr>${row.map((c, i) => `<td${t.head[i]?.[1] ? ' class="n"' : ""}>${esc(c ?? "")}</td>`).join("")}</tr>`).join("")}</tbody>${t.foot ? `<tfoot><tr>${t.foot.map((c, i) => `<td${t.head[i]?.[1] ? ' class="n"' : ""}>${esc(c ?? "")}</td>`).join("")}</tr></tfoot>` : ""}</table></div>`).join("")}
 ${r.after || ""}<footer><span>Made with mySkoda · ${esc(made)}</span><span>${esc(r.source || "")}</span></footer></html>`;
   R.html = html; R.title = r.title; R.file = r.file.replace(/\.html$/, ".pdf"); R.pdf = null; R.pdfErr = false;
   // the PDF is made straight away, so Share can hand it over the moment you tap (the phone only allows sharing right after a tap)

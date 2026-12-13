@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
 import { offRoute, isPit, planChain, isServiceArea, chargeMins, planCharges } from "../../app/src/lib/roadside.js";
-import { bestDeparture } from "../../app/src/lib/routeWeather.js";
+import { bestDeparture, climateKw } from "../../app/src/lib/routeWeather.js";
+import { weatherFactor as wfApp } from "../../app/src/lib/routeWeather.js";
 import { trafficDelay, orthodoxEaster } from "../../app/src/lib/traffic.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
@@ -660,6 +661,17 @@ await t("typical traffic: rush hours, the Friday and holiday exodus, quiet early
   assert.ok(at("2026-12-18T16:00:00+02:00").where.includes("Athens"), "Friday afternoon out of town");
   assert.ok(at("2027-04-29T15:00:00+03:00").mins > at("2027-04-27T15:00:00+03:00").mins, "the day before Easter is worse");
   assert.equal(at("2026-12-13T07:45:00+02:00").mins < 5, true, "a Sunday morning is quiet");
+});
+await t("the climate's draw on a trip: heating in the cold, cooling in the heat, already in a winter average", async () => {
+  assert.ok(climateKw(0, 21) > 2 && climateKw(0, 21) <= 3.5, "about 2.5 kW to heat at 0 °C");
+  assert.ok(climateKw(18, 21) < 0.5, "next to nothing in mild weather");
+  assert.ok(climateKw(38, 22) > 1, "air conditioning in the heat");
+  const h = (temp) => [{ temp, rain: 0, wind: 0, wdir: 0, dir: 0 }];
+  const o = { cabin: 21, kmh: 100, cons: 17 };
+  assert.ok(wfApp(h(0), 15, o) > 1.1, "a freezing day takes noticeably more");
+  assert.ok(wfApp(h(0), 0, o) < 1.02, "unless your usual consumption was measured in the same cold");
+  assert.ok(wfApp(h(0), 15, { ...o, kmh: 50 }) > wfApp(h(0), 15, o), "slower driving: the heating counts more per km");
+  assert.ok(wfApp(h(0), 15, { ...o, cabin: 18 }) < wfApp(h(0), 15, o), "a cooler cabin saves energy");
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

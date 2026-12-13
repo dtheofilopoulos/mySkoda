@@ -1,6 +1,6 @@
 // Saved trips: favourites (no date) and upcoming trips (with a date), kept on the phone per car.
 import { reactive } from "vue";
-import { settings, safeJson } from "./store.js";
+import { S, settings, safeJson } from "./store.js";
 import { planTrip, consumption } from "./extra.js";
 import { weatherAlong } from "./routeWeather.js";
 
@@ -48,7 +48,8 @@ export async function refreshTripWeather() {
     const now = Date.now();
     for (const t of saved.list) {
       if (!t.when || !t.wx?.length || Date.parse(t.when) < now || Date.parse(t.when) - now > 6.5 * 864e5 || now - (t.wxAt || 0) < 3 * 36e5) continue;
-      const w = await weatherAlong(t.wx, Date.parse(t.when), consumption({ speed: speedOf(t) }).baseTemp).catch(() => null);
+      const c = consumption({ speed: speedOf(t) });
+      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v }).catch(() => null);
       if (w) { t.wxf = Math.round(w.factor * 1000) / 1000; t.wxAt = now; changed = true; }
     }
     if (changed) store();
@@ -122,7 +123,7 @@ export function tripUnderway(pos, soc, cap, cons, reservePct, stopMinPct = reser
   if (left > t.km * 1.1) return null; // not set off yet, or on the way back
   const ahead = (t.stops || []).filter((x) => d(x, dest) * 1.25 < left - 2);
   const next = ahead[0] || null, to = next ? d(pos, next) * 1.25 : left;
-  const arrive = Math.round(soc - (to * cons) / cap); // cons is kWh per 100 km, so km·cons/cap is the % used
+  const arrive = Math.round(soc - (to * cons * (t.wxf || 1)) / cap); // cons is kWh per 100 km (× the weather and climate on the way), so km·cons/cap is the % used
   const floor = next ? Math.max(stopMinPct, reservePct) : reservePct;
   return { t, next, km: Math.round(to), leftKm: Math.round(left), arrive, floor, warn: arrive < floor };
 }

@@ -77,6 +77,7 @@
         <div class="btnrow nav2">
           <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
+        <ion-button class="btn soft" expand="block" @click="tripPdf"><ion-icon slot="start" :icon="documentTextOutline" />Trip plan as PDF</ion-button>
         <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen.</p>
       </template>
 
@@ -93,6 +94,10 @@
             <ion-item v-if="!wx.hazards.length">
               <ion-icon slot="start" :icon="sunnyOutline" color="success" />
               <ion-label class="ion-text-wrap">No bad weather on the way<span class="sub">{{ wxTemps }}</span></ion-label>
+            </ion-item>
+            <ion-item v-if="wx.climate && wx.climate.kwh >= 0.5">
+              <ion-icon slot="start" :icon="thermometerOutline" />
+              <ion-label class="ion-text-wrap">Climate at {{ wx.climate.cabin }} °C: about {{ num(wx.climate.kwh, 1) }} kWh<span class="sub">≈{{ num(wx.climate.kw, 1) }} kW on average with {{ wxTemps.replace(" along the way", "") }} outside, about {{ Math.round(wx.climate.kwh / (plan?.needKwh || 1) * 100) }} % of the trip's energy, already counted. Change the temperature on the Climate tab.</span></ion-label>
             </ion-item>
             <ion-item v-if="wx.factor > 1.03">
               <ion-icon slot="start" :icon="thermometerOutline" />
@@ -177,11 +182,12 @@
   </div>
 </template>
 <script setup>
+import { openReport } from "../../lib/report.js";
 import { tripToLinks } from "../../lib/share.js";
 import RouteMap from "../RouteMap.vue";
 import { computed, ref, watch, markRaw } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { documentTextOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -251,18 +257,20 @@ const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value
 // weather along the road, at the time you'd pass each place
 const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
 let wxData = null;
+// the climate on the way, at the cabin temperature you use (from the car), for the energy the trip takes
+const climateOpts = () => ({ cabin: Number(S.temp ?? S.data?.climate?.targetC ?? 21), kmh: speed.value || 90, cons: consumption({ speed: speed.value }).v });
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
 let wxKey = "";
-watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async () => {
+watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value, S.temp], async () => {
   const p = S.data?.position;
   if (!dest.value || !p?.lat) { wx.value = null; return; }
-  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}`; if (k === wxKey) return; wxKey = k;
+  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}|${S.temp}`; if (k === wxKey) return; wxKey = k;
   wxLoading.value = true; wxErr.value = "";
   try {
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
     const road = await roadFor(p, where);
     wxData = { pts: samplePoints(road), data: await forecastFor(samplePoints(road)).catch(() => null) };
-    wx.value = await routeWeather(road, departMs(), consumption({ speed: speed.value }).baseTemp);
+    wx.value = await routeWeather(road, departMs(), consumption({ speed: speed.value }).baseTemp, climateOpts());
     if (!wx.value) wxErr.value = "The forecast only reaches about a week ahead.";
     const icons = { snow: snowOutline, ice: snowOutline, storm: thunderstormOutline, rain: rainyOutline, wind: flagOutline, fog: cloudOutline };
     wxLines.value = await Promise.all((wx.value?.hazards || []).map(async (z) => ({ icon: icons[z.k], bad: z.bad, text: await hazardText(z) })));
@@ -359,7 +367,7 @@ const via = computed(() => legs.value.map((l) => l.stop));
 const traffic = computed(() => (roadShown.value ? trafficDelay(roadShown.value, departMs()) : { mins: 0, where: [] }));
 const startCost = (ms) => {
   const t = trafficDelay(roadShown.value, ms);
-  const w = wxData?.data && ms - Date.now() < 6.3 * 864e5 ? weatherAt(wxData.data, wxData.pts, ms, consumption({ speed: speed.value }).baseTemp) : null;
+  const w = wxData?.data && ms - Date.now() < 6.3 * 864e5 ? weatherAt(wxData.data, wxData.pts, ms, consumption({ speed: speed.value }).baseTemp, climateOpts()) : null;
   const wxMin = w ? w.hazards.reduce((a, z) => a + (z.bad ? 45 : 15), 0) : 0;
   const energyMin = w && plan.value ? ((w.factor - 1) * plan.value.needKwh / 90) * 60 * 3 : 0; // extra charging, weighted up for the cost
   return { ms, mins: t.mins + wxMin + energyMin, t, w };
@@ -383,6 +391,41 @@ const better = computed(() => {
   if (e > 0) why.push(`about ${e} % less energy`);
   return { at: best.ms, why: why.join(", ") || "an easier drive" };
 });
+// the whole plan as a report, in the same look as the others (car, figures, the stops, the tolls)
+function tripPdf() {
+  const pl = plan.value; if (!pl) return;
+  const where = q.value.trim() || name.value.trim() || `${km.value} km trip`, leaveD = leaveAt();
+  const day = leaveD.toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+  const clock = (mins) => new Date(leaveD.getTime() + mins * 60e3).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const pace = routeMin.value && dec(km.value) ? routeMin.value / dec(km.value) : 0.66; // minutes per km
+  // when you'd reach each point: driving, the traffic, and the stops before it
+  let spent = 0; const t0 = traffic.value?.mins || 0;
+  const rows = [["Start", "Where the car is parked", "0", `${num(startPct.value)} %`, startPct.value > pl.soc ? `${num(startPct.value)} % at home` : "–", "–", clock(0)]];
+  legs.value.forEach((l, i) => {
+    const at = l.stop.routeKm * pace + (t0 * l.stop.routeKm) / Math.max(1, dec(km.value)) + spent;
+    rows.push([`Stop ${i + 1}`, `${l.stop.name}${l.stop.sea ? " (service area)" : ""}${l.stop.maxKw ? ` · ${num(l.stop.maxKw)} kW` : ""}`, num(l.stop.routeKm), `${l.arrive} %`, `${l.target} %`, `${l.mins} min`, clock(at)]);
+    spent += l.mins + 5;
+  });
+  rows.push(["Arrive", where, num(dec(km.value)), `${lastLeg.value.arrive} %`, "", "", arrive.value || "–"]);
+  const tollRows = (tolls.value?.list || []).map((b) => [b.name || T.table?.operators?.[b.op]?.name || "Toll station", T.table?.operators?.[b.op]?.name || "", num(b.km), b.pay == null ? "no price" : money(b.pay)]);
+  const climate = wx.value?.climate;
+  openReport({
+    title: "Trip plan", period: `${where} · ${dated.value ? "leaving " + day : "leaving now"}`, file: `Trip plan ${where}.html`,
+    stats: [["Distance", `${num(pl.dist)} km${round.value ? " return" : ""}`], ["Drive", routeMin.value ? minutes(Math.round(routeMin.value)) : "–"], ["Arrive", arrive.value || "–"],
+      ["Charging stops", String(legs.value.length)], ["Battery needed", pl.tooFar ? "100 %+" : `${pl.needPct} %`], ["Cost", cost.value.total != null ? money(cost.value.total) : "–"]],
+    notes: [`${verdict.value.title}. ${verdict.value.sub}`,
+      wx.value ? `Weather: ${wxLines.value.map((h) => h.text).join("; ") || "no bad weather on the way"}${wxTemps.value ? ", " + wxTemps.value : ""}.` : null,
+      climate ? `Climate at ${climate.cabin} °C: about ${num(climate.kwh, 1)} kWh (≈${num(climate.kw, 1)} kW), already counted.` : null,
+      traffic.value?.mins >= 5 ? `Usual traffic around ${traffic.value.where.join(" and ")} at that time: about ${traffic.value.mins} min, counted in the arrival.` : null,
+      better.value ? `Better to leave at ${fmt(new Date(better.value.at))}: ${better.value.why}.` : null,
+      cost.value.sub ? `Cost: ${cost.value.sub}.` : null,
+      noToll.value ? `Avoiding tolls: ${noToll.value.extraMin >= 0 ? "+" : "−"}${minutes(Math.max(1, Math.round(Math.abs(noToll.value.extraMin))))}, ${noToll.value.saved > 0.5 ? "saves about " + money(noToll.value.saved) : "saves nothing after the extra charging"}.` : null,
+      legs.value.length ? "About half an hour before each stop, set it as the destination in the car's navigation so the battery warms up for fast charging." : null].filter(Boolean),
+    head: [[""], ["Where"], ["km", 1], ["Battery", 1], ["Charge to", 1], ["Charging", 1], ["Time", 1]], rows,
+    more: tollRows.length ? [{ title: `Tolls${round.value ? " (one way)" : ""}`, head: [["Station"], ["Motorway"], ["km", 1], ["Price", 1]], rows: tollRows, foot: ["Total", "", "", money(tolls.value.total)] }] : [],
+    source: "Road from OSRM, chargers from Greece's registry or OpenStreetMap, weather from Open-Meteo, tolls at the operators' prices. Traffic is the usual, not live.",
+  });
+}
 function leaveAtBetter() { dated.value = true; leave.value = local(new Date(better.value.at)); }
 function pickStop(i, c) { picks.value = [...chain.value.legs.slice(0, i).map((l) => l.stop.id), c.id]; }
 // both map apps, the one picked in Settings first

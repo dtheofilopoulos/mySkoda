@@ -62,20 +62,28 @@ export async function makePdf(r0, m0) {
   doc.setFont("Noto", "normal"); doc.setFontSize(9); doc.setTextColor(...MUTED);
   for (const n of r.notes || []) { const ls = doc.splitTextToSize(n, W - 2 * M); doc.text(ls, M, y + 3); y += ls.length * 4.2 + 1.5; }
 
-  // the table
-  const num = r.head.map((h) => !!h[1]);
-  autoTable(doc, {
-    startY: y + 1, margin: { left: M, right: M, top: M, bottom: M + 6 },
-    head: [r.head.map((h) => h[0])], body: r.rows.map((row) => row.map((c) => (c == null ? "" : String(c)))), foot: r.foot ? [r.foot.map((c) => (c == null ? "" : String(c)))] : undefined,
-    showHead: "everyPage", showFoot: "lastPage", theme: "plain",
-    styles: { font: "Noto", fontSize: 8.5, textColor: INK, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, lineColor: LINE, lineWidth: { bottom: 0.2 } },
-    headStyles: { font: "Noto", fontStyle: "bold", fontSize: 7.5, textColor: MUTED, lineColor: [187, 187, 187], lineWidth: { bottom: 0.3 } },
-    footStyles: { font: "Noto", fontStyle: "bold", textColor: INK, lineColor: INK, lineWidth: { top: 0.5 } },
-    alternateRowStyles: { fillColor: [250, 251, 253] },
-    columnStyles: Object.fromEntries(num.map((v, i) => [i, v ? { halign: "right" } : {}])),
-    didParseCell: (d) => { if ((d.section === "head" || d.section === "foot") && num[d.column.index]) d.cell.styles.halign = "right"; },
-  });
-  y = doc.lastAutoTable.finalY + 8;
+  // the table, then any more (with a title each: a trip plan has its stops, then its tolls)
+  const table = (t) => {
+    const num = t.head.map((h) => !!h[1]);
+    if (t.title) {
+      if (y + 16 > H - M - 8) { doc.addPage(); y = M + 6; }
+      doc.setFont("Noto", "bold"); doc.setFontSize(10); doc.setTextColor(...INK); doc.text(t.title, M, y + 3); y += 6;
+    }
+    autoTable(doc, {
+      startY: y + 1, margin: { left: M, right: M, top: M, bottom: M + 6 },
+      head: [t.head.map((h) => h[0])], body: t.rows.map((row) => row.map((c) => (c == null ? "" : String(c)))), foot: t.foot ? [t.foot.map((c) => (c == null ? "" : String(c)))] : undefined,
+      showHead: "everyPage", showFoot: "lastPage", theme: "plain",
+      styles: { font: "Noto", fontSize: 8.5, textColor: INK, cellPadding: { top: 1.8, bottom: 1.8, left: 2, right: 2 }, lineColor: LINE, lineWidth: { bottom: 0.2 } },
+      headStyles: { font: "Noto", fontStyle: "bold", fontSize: 7.5, textColor: MUTED, lineColor: [187, 187, 187], lineWidth: { bottom: 0.3 } },
+      footStyles: { font: "Noto", fontStyle: "bold", textColor: INK, lineColor: INK, lineWidth: { top: 0.5 } },
+      alternateRowStyles: { fillColor: [250, 251, 253] },
+      columnStyles: Object.fromEntries(num.map((v, i) => [i, v ? { halign: "right" } : {}])),
+      didParseCell: (d) => { if ((d.section === "head" || d.section === "foot") && num[d.column.index]) d.cell.styles.halign = "right"; },
+    });
+    y = doc.lastAutoTable.finalY + 8;
+  };
+  table(r);
+  for (const t of r.more || []) table(t);
 
   if (r.sig) {
     if (y + 24 > H - M - 8) { doc.addPage(); y = M + 10; }

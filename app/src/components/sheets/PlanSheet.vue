@@ -42,7 +42,12 @@
         <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ plan.weather > 1.03 ? ", with the weather" : plan.weather < 0.97 ? ", with the milder weather" : "" }} · {{ settings.reservePct }} % kept to spare</div>
       </div>
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget"><ion-icon slot="start" :icon="flashOutline" />Set charge limit to {{ plan.target }} %</ion-button>
-      <ion-button v-if="dest" class="btn soft" expand="block" :href="mapsUrl(dest, via)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? `Directions with the charging stop · ${mapsName()}` : `Directions in ${mapsName()}` }}</ion-button>
+      <template v-if="dest">
+        <div class="btnrow nav2">
+          <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
+        </div>
+        <p class="muted small" style="margin:0 var(--s1)">{{ via ? `Opens the route with the charging stop at ${via.name} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen.</p>
+      </template>
 
       <!-- 3. the charging stop, when one is needed -->
       <template v-if="dest && plan.needStop">
@@ -143,7 +148,7 @@ import { alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, 
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
-import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
+import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl } from "../../lib/extra.js";
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
@@ -267,6 +272,8 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
   catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
   finally { stopsLoading.value = false; }
 }, { immediate: true });
+// both map apps, the one picked in Settings first
+const navApps = computed(() => { const a = [{ id: "apple", name: "Apple Maps" }, { id: "google", name: "Google Maps" }]; return settings.mapsApp === "google" ? a.reverse() : a; });
 // what the trip comes down to, for the card at the top
 const homePrice = () => (dec(settings.nightPrice) > 0 ? dec(settings.nightPrice) : price("AC"));
 const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new Date());
@@ -328,6 +335,7 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .stat .s { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 .tok { color: var(--ok); } .twarn { color: var(--warn); } .tbad { color: var(--bad); }
 .foot { margin-top: var(--s3); text-align: center; }
+.nav2 ion-button { flex: 1 1 0; }
 .sub-item { --padding-start: 56px; font-size: 15px; }
 .dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
 .spare { width: 160px; }

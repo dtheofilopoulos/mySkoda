@@ -249,8 +249,8 @@ export async function stopsOnRoute(line, rangeKm, pitOnly = false) {
     .slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
 }
 /** Directions in the maps app you chose (Settings), with a charging stop on the way when there is one. */
-export function mapsUrl(to, via = null, mode = "driving") {
-  if ((settings.mapsApp || "apple") === "google") {
+export function mapsUrl(to, via = null, mode = "driving", app = settings.mapsApp || "apple") {
+  if (app === "google") {
     const u = new URL("https://www.google.com/maps/dir/");
     u.searchParams.set("api", "1"); u.searchParams.set("destination", `${to.lat},${to.lon}`);
     if (via) u.searchParams.set("waypoints", `${via.lat},${via.lon}`);

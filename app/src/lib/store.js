@@ -14,7 +14,7 @@ export function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return
 // ------------------------------------------------------------------ settings (kept on this device only)
 export const settings = reactive(Object.assign(
   { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false, notifyEvents: [],
-    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15, stopMinPct: 20, stopChargePct: 80, tripPeople: 1, tripLuggage: 0, tripRoof: false, heatPump: false, tripClimate: true,
+    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15, stopMinPct: 20, stopChargePct: 80, tripPeople: 1, tripLuggage: 0, tripRoof: false, heatPump: false, tripClimate: true, verifyCmds: true, cmdKey: "",
     nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], networks: [], shares: [], calToken: "", cars: [], syncId: "", syncKey: "", mapsApp: "", appIcon: "car", goals: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
   safeJson(localStorage.getItem(KEY))
 ));
@@ -366,6 +366,9 @@ export const busy = (key) => S.pending[key];
 export async function act(name, body = {}, label = "Command") {
   const key = GROUPS[name] || name;
   if (!api || S.pending[key]) { S.rev++; return false; }
+  // opening the car, or drawing on its battery while it's parked and locked: check it's you first (lib/verify.js)
+  const { verifyCommand } = await import("./verify.js");
+  if (!(await verifyCommand(name, label))) { S.rev++; return false; }
   if (["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin) {
     const spin = await askPin(label);
     if (!spin) { S.rev++; return false; }

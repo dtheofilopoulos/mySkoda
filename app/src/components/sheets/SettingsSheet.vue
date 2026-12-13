@@ -106,6 +106,8 @@
 
     <div class="h">Privacy and security</div>
     <ion-list class="inset" lines="full">
+      <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label class="ion-text-wrap">Check it's you before car commands<span class="sub">While the car is parked and locked, climate, window heating, horn and lights, and waking the car ask for Face ID first (a confirmation where Face ID isn't available). Unlocking always asks, and needs your S-PIN too.</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.verifyCmds !== false" @ionChange="(e) => { settings.verifyCmds = e.detail.checked; if (!e.detail.checked) settings.cmdKey = ''; save(); }" aria-label="Check it's you before car commands" /></ion-item>
       <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
@@ -132,7 +134,7 @@ import { canSpeak, setSpeak } from "../../lib/speak.js";
 import TollPasses from "../TollPasses.vue";
 import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { volumeHighOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { shieldCheckmarkOutline, volumeHighOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";

@@ -294,7 +294,8 @@ export function weatherFactor(hours, baseTemp = null, o = null) {
   let cold;
   if (o?.kmh > 0 && o?.cons > 0) {
     const per100 = (t, cabin) => (climateKw(t, cabin, !!o.heatPump) / o.kmh) * 100;
-    const hvac = avg((h) => per100(h.temp, o.cabin ?? 21)) - per100(baseTemp ?? 15, 21);
+    // climate off for the trip: nothing drawn, while your usual consumption still had it in
+    const hvac = (o.off ? 0 : avg((h) => per100(h.temp, o.cabin ?? 21))) - per100(baseTemp ?? 15, 21);
     const battery = Math.max(0, 10 - temp) * 0.004 - (baseTemp != null ? Math.max(0, 10 - baseTemp) * 0.004 : 0);
     cold = Math.max(-0.15, hvac / o.cons + battery);
   } else {
@@ -349,7 +350,7 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
         drivePct: Number.isFinite(Number(t.drivePct)) && t.drivePct !== null ? Number(t.drivePct) : null, reservePct: Number.isFinite(Number(t.reservePct)) && t.reservePct !== null ? Number(t.reservePct) : null,
         wx: Array.isArray(t.wx) ? t.wx.slice(0, 8).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => ({ lat: p.lat, lon: p.lon, min: Math.round(Number(p.min) || 0), km: Math.round(Number(p.km) || 0), dir: Number(p.dir) || 0, name: p.name ? String(p.name).slice(0, 40) : null })) : null,
         km: Number(t.km) > 0 ? Math.min(5000, Number(t.km)) : null, auto: !!t.auto, baseTemp: Number.isFinite(Number(t.baseTemp)) && t.baseTemp !== null ? Number(t.baseTemp) : null,
-        climate: t.climate && Number(t.climate.kmh) > 0 && Number(t.climate.cons) > 0 ? { cabin: Math.max(10, Math.min(30, Number(t.climate.cabin) || 21)), kmh: Math.min(200, Number(t.climate.kmh)), cons: Math.min(60, Number(t.climate.cons)), heatPump: !!t.climate.heatPump } : null,
+        climate: t.climate && Number(t.climate.kmh) > 0 && Number(t.climate.cons) > 0 ? { cabin: Math.max(10, Math.min(30, Number(t.climate.cabin) || 21)), kmh: Math.min(200, Number(t.climate.kmh)), cons: Math.min(60, Number(t.climate.cons)), heatPump: !!t.climate.heatPump, off: !!t.climate.off } : null,
         stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
     tripSent: old?.tripSent || [], topSent: old?.topSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };

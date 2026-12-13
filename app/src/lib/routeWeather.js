@@ -57,7 +57,8 @@ export function weatherFactor(hours, baseTemp = null, o = null) {
     // the climate: kW for each hour on the road, as kWh per 100 km, against the drive's own consumption
     // (your usual consumption was measured with the cabin at about 21 °C: a warmer or cooler setting now counts)
     const per100 = (t, cabin) => (climateKw(t, cabin, !!o.heatPump) / o.kmh) * 100;
-    const hvac = avg((h) => per100(h.temp, o.cabin ?? 21)) - per100(baseTemp ?? 15, o.baseCabin ?? 21);
+    // climate off for the trip: nothing drawn, while your usual consumption still had it in
+    const hvac = (o.off ? 0 : avg((h) => per100(h.temp, o.cabin ?? 21))) - per100(baseTemp ?? 15, o.baseCabin ?? 21);
     const battery = Math.max(0, 10 - temp) * 0.004 - (baseTemp != null ? Math.max(0, 10 - baseTemp) * 0.004 : 0); // a cold battery
     cold = Math.max(-0.15, hvac / o.cons + battery);
   } else {
@@ -106,10 +107,10 @@ export function weatherAt(data, pts, departMs, baseTemp, o = null) {
   }
   const temps = hours.map((h) => h.temp).filter((t) => t != null);
   // the climate on the way: its average draw and what it takes over the whole drive
-  const kw = hours.length ? hours.reduce((a, h) => a + climateKw(h.temp, o?.cabin ?? 21, !!o?.heatPump), 0) / hours.length : null;
+  const kw = !hours.length ? null : o?.off ? 0 : hours.reduce((a, h) => a + climateKw(h.temp, o?.cabin ?? 21, !!o?.heatPump), 0) / hours.length;
   const driveH = pts.length ? Math.max(...pts.map((p) => p.min || 0)) / 60 : 0;
   return { hours, hazards, factor: weatherFactor(hours, baseTemp, o), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null,
-    climate: kw != null ? { kw, kwh: kw * driveH, cabin: o?.cabin ?? 21 } : null };
+    climate: kw != null ? { kw, kwh: kw * driveH, cabin: o?.cabin ?? 21, off: !!o?.off } : null };
 }
 /**
  * A better time to leave, if there is one: tries from 3 hours earlier to 4 hours later (never in the past, within the

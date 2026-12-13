@@ -49,7 +49,7 @@ export async function refreshTripWeather() {
     for (const t of saved.list) {
       if (!t.when || !t.wx?.length || Date.parse(t.when) < now || Date.parse(t.when) - now > 6.5 * 864e5 || now - (t.wxAt || 0) < 3 * 36e5) continue;
       const c = consumption({ speed: speedOf(t) });
-      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v, heatPump: !!settings.heatPump }).catch(() => null);
+      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v, heatPump: !!settings.heatPump, off: settings.tripClimate === false }).catch(() => null);
       if (w) { t.wxf = Math.round(w.factor * (t.rf || 1) * 1000) / 1000; t.wxAt = now; changed = true; } // rf: the road's own share (hills, load)
     }
     if (changed) store();
@@ -88,7 +88,7 @@ export function tripNotes() {
     const sp = speedOf(t), dry = planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, speed: sp, weather: t.rf || 1 }); // rf: the road's own share (hills, load)
     // the distance too, so the bridge can work it out again from the car's own range estimate (it follows how you've been driving)
     return { id: t.id, name: t.name, when: t.when, needPct: p ? (p.tooFar ? 101 : p.needPct) : null, drivePct: dry ? (100 * dry.needKwh) / dry.cap.kwh : null, reservePct: dry?.reservePct ?? null,
-      km: dry?.dist ?? null, auto: !!t.auto, baseTemp: consumption({ speed: sp }).baseTemp, climate: { cabin: Number(S.temp ?? 21), kmh: sp || 90, cons: consumption({ speed: sp }).v, heatPump: !!settings.heatPump }, wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
+      km: dry?.dist ?? null, auto: !!t.auto, baseTemp: consumption({ speed: sp }).baseTemp, climate: { cabin: Number(S.temp ?? 21), kmh: sp || 90, cons: consumption({ speed: sp }).v, heatPump: !!settings.heatPump, off: settings.tripClimate === false }, wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
   }).filter((t) => t.needPct != null);
 }
 export function tripRules() {

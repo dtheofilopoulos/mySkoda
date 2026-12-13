@@ -673,6 +673,10 @@ await t("the climate's draw on a trip: heating in the cold, cooling in the heat,
   assert.ok(wfApp(h(0), 15, o) > 1.1, "a freezing day takes noticeably more");
   assert.ok(wfApp(h(0), 0, o) < 1.02, "unless your usual consumption was measured in the same cold");
   assert.ok(wfApp(h(0), 15, { ...o, kmh: 50 }) > wfApp(h(0), 15, o), "slower driving: the heating counts more per km");
+  // climate off for the trip: nothing drawn, so less than usual (whose measure had it in), the same in the bridge's copy
+  assert.ok(wfApp(h(0), 15, { ...o, off: true }) < wfApp(h(0), 15, o) - 0.1, "off takes far less on a freezing day");
+  assert.ok(wfApp(h(15), 15, { ...o, off: true }) < 1, "and a little less than usual on a mild one");
+  assert.equal(weatherFactor(h(0), 15, { ...o, off: true }), wfApp(h(0), 15, { ...o, off: true }), "the bridge counts it the same way");
   assert.ok(wfApp(h(0), 15, { ...o, cabin: 18 }) < wfApp(h(0), 15, o), "a cooler cabin saves energy");
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {

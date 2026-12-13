@@ -109,7 +109,11 @@
               <ion-icon slot="start" :icon="sunnyOutline" color="success" />
               <ion-label class="ion-text-wrap">No bad weather on the way<span class="sub">{{ wxTemps }}</span></ion-label>
             </ion-item>
-            <ion-item v-if="wx.climate && wx.climate.kwh >= 0.5">
+            <ion-item v-if="wx.climate?.off">
+              <ion-icon slot="start" :icon="thermometerOutline" />
+              <ion-label class="ion-text-wrap">Climate off for this trip<span class="sub">No heating or air conditioning counted{{ wxTemps ? ` with ${wxTemps.replace(" along the way", "")} outside` : "" }}: the plan takes less than your usual consumption, which had it in. Switch it back on under How it plans.</span></ion-label>
+            </ion-item>
+            <ion-item v-else-if="wx.climate && wx.climate.kwh >= 0.5">
               <ion-icon slot="start" :icon="thermometerOutline" />
               <ion-label class="ion-text-wrap">Climate at {{ wx.climate.cabin }} °C: about {{ num(wx.climate.kwh, 1) }} kWh<span class="sub">≈{{ num(wx.climate.kw, 1) }} kW on average with {{ wxTemps.replace(" along the way", "") }} outside, about {{ Math.round(wx.climate.kwh / (plan?.needKwh || 1) * 100) }} % of the trip's energy, already counted. Change the temperature on the Climate tab.</span></ion-label>
             </ion-item>
@@ -198,6 +202,9 @@
           <ion-segment-button v-for="v in [80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
         </ion-segment>
       </ion-item>
+      <ion-item><ion-icon slot="start" :icon="thermometerOutline" />
+        <ion-label class="ion-text-wrap">Climate on the way<span class="sub">{{ settings.tripClimate === false ? "Off: no heating or air conditioning counted, so it takes less" : `On, at ${Number(S.temp ?? S.data?.climate?.targetC ?? 21)} °C (from the Climate tab)` }}</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.tripClimate !== false" @ionChange="settings.tripClimate = $event.detail.checked; save()" aria-label="Climate on the way" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="peopleOutline" /><ion-label class="nowrap-l">People</ion-label>
         <ion-segment slot="end" class="spare five" :value="String(settings.tripPeople || 1)" @ionChange="(e) => { settings.tripPeople = Number(e.detail.value); save(); }">
           <ion-segment-button v-for="v in [1, 2, 3, 4, 5]" :key="v" :value="String(v)"><ion-label>{{ v }}</ion-label></ion-segment-button>
@@ -318,13 +325,13 @@ const routeWhy = computed(() => {
 const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
 let wxData = null;
 // the climate on the way, at the cabin temperature you use (from the car), for the energy the trip takes
-const climateOpts = () => ({ cabin: Number(S.temp ?? S.data?.climate?.targetC ?? 21), kmh: speed.value || 90, cons: consumption({ speed: speed.value }).v, heatPump: !!settings.heatPump });
+const climateOpts = () => ({ cabin: Number(S.temp ?? S.data?.climate?.targetC ?? 21), kmh: speed.value || 90, cons: consumption({ speed: speed.value }).v, heatPump: !!settings.heatPump, off: settings.tripClimate === false });
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
 let wxKey = "";
-watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value, S.temp], async () => {
+watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value, S.temp, settings.tripClimate, settings.heatPump], async () => {
   const p = S.data?.position;
   if (!dest.value || !p?.lat) { wx.value = null; return; }
-  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}|${S.temp}`; if (k === wxKey) return; wxKey = k;
+  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}|${S.temp}|${settings.tripClimate !== false}|${!!settings.heatPump}`; if (k === wxKey) return; wxKey = k;
   wxLoading.value = true; wxErr.value = "";
   try {
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
@@ -520,7 +527,7 @@ function tripPdf() {
       ["Charging stops", String(legs.value.length)], ["Battery needed", pl.tooFar ? "100 %+" : `${pl.needPct} %`], ["Cost", cost.value.total != null ? money(cost.value.total) : "–"]],
     notes: [`${verdict.value.title}. ${verdict.value.sub}`,
       wx.value ? `Weather: ${wxLines.value.map((h) => h.text).join("; ") || "no bad weather on the way"}${wxTemps.value ? ", " + wxTemps.value : ""}.` : null,
-      climate ? `Climate at ${climate.cabin} °C: about ${num(climate.kwh, 1)} kWh (≈${num(climate.kw, 1)} kW), already counted.` : null,
+      climate?.off ? "Climate off for this trip: no heating or air conditioning counted." : climate ? `Climate at ${climate.cabin} °C: about ${num(climate.kwh, 1)} kWh (≈${num(climate.kw, 1)} kW), already counted.` : null,
       traffic.value?.mins >= 5 ? `Usual traffic around ${traffic.value.where.join(" and ")} at that time: about ${traffic.value.mins} min, counted in the arrival.` : null,
       better.value ? `Better to leave at ${fmt(new Date(better.value.at))}: ${better.value.why}.` : null,
       cost.value.sub ? `Cost: ${cost.value.sub}.` : null,

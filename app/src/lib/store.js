@@ -130,6 +130,8 @@ class BridgeApi {
   trips(vin, period, offset) { return this.req(`/api/vehicles/${vin}/trips?period=${period}&offset=${offset}`); }
   history(vin, months) { return this.req(`/api/vehicles/${vin}/charging-history?months=${months}`); }
   plans(vin) { return this.req(`/api/vehicles/${vin}/plans`); }
+  /** BETA: the trip to the car's own navigation (the bridge tries the likely forms of Škoda's unpublished request). */
+  sendRoute(vin, body) { return this.req(`/api/vehicles/${vin}/route`, { method: "POST", body: JSON.stringify(body) }); }
   action(vin, name, body) { return this.req(`/api/vehicles/${vin}/actions/${name}`, { method: "POST", body: JSON.stringify(body || {}) }); }
 }
 export let api = null;

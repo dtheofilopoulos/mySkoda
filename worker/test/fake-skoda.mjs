@@ -113,6 +113,18 @@ globalThis.fetch = async (input, init = {}) => {
     const auth = headers.get("authorization") || "";
     if (auth.includes("REVOKED")) return new Response("", { status: 401 });
     assert.match(auth, /^Bearer ey/);
+    // the route to the car: a stand-in that accepts one form only (state.route.accept), to test the guessing
+    const rm = p.match(/^\/(v\d)\/maps\/[^/]+\/route$/);
+    if (rm && method === "PUT" && state.route) {
+      const b = JSON.parse(body), R = state.route; (R.calls ||= []).push({ v: rm[1], body: b });
+      if (R.status) return new Response(JSON.stringify({ message: R.message || "no" }), { status: R.status });
+      if (!R.versions.includes(rm[1])) return new Response("", { status: 404 });
+      const list = b[R.key];
+      if (!Array.isArray(list)) return new Response(JSON.stringify({ message: `Validation failed: ${R.key} must not be null` }), { status: 400 });
+      if (R.wrapped && !list[0].placeDetail) return new Response(JSON.stringify({ errors: [{ field: `${R.key}[0].placeDetail`, message: "must not be null" }] }), { status: 400 });
+      if (!R.wrapped && !list[0].gpsCoordinates) return new Response(JSON.stringify({ message: "gpsCoordinates missing for TMBJB9NY0RF000001" }), { status: 400 });
+      R.got = b; return new Response("", { status: 202 });
+    }
     if (method !== "GET") { state.lastBody[p] = body ? JSON.parse(body) : null; return new Response("", { status: 202 }); }
     const ts = "2026-12-10T10:00:00Z";
     const routes = {

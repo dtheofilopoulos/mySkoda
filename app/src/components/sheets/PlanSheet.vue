@@ -79,8 +79,14 @@
         <div class="btnrow nav2">
           <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
+        <ion-button class="btn soft" expand="block" :disabled="carSend.busy" @click="sendToCar"><ion-icon slot="start" :icon="carOutline" />{{ carSend.busy ? "Sending to the car…" : "Send to the car's navigation" }}<span class="beta">Beta</span></ion-button>
+        <div v-if="carSend.done" class="carsend" :class="carSend.ok ? 'ok' : 'no'" role="status">
+          <b>{{ carSend.title }}</b>
+          <span>{{ carSend.text }}</span>
+          <ion-button v-if="!carSend.ok && carSend.detail" size="small" class="btn soft" @click="copySend"><ion-icon slot="start" :icon="clipboardOutline" />Copy what Škoda answered</ion-button>
+        </div>
         <ion-button class="btn soft" expand="block" @click="tripPdf"><ion-icon slot="start" :icon="documentTextOutline" />Trip plan as PDF</ion-button>
-        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen.</p>
+        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen. Sending to the car's own navigation is a beta: Škoda never published how its app does it, so mySkoda tries the likely ways (a few requests, once), and even when Škoda accepts, the car has to be online to show it.</p>
       </template>
 
       <!-- 4. on the road: weather and tolls -->
@@ -206,10 +212,10 @@ import { openReport } from "../../lib/report.js";
 import { tripToLinks } from "../../lib/share.js";
 import RouteMap from "../RouteMap.vue";
 import { routeEnergy, elevationFor } from "../../lib/routeEnergy.js";
-import { computed, ref, watch, markRaw } from "vue";
+import { computed, ref, watch, markRaw, reactive } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { documentTextOutline, trendingUpOutline, peopleOutline, briefcaseOutline, cubeOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
-import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
+import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price, api, VERSION } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
@@ -435,6 +441,28 @@ const better = computed(() => {
   if (e > 0) why.push(`about ${e} % less energy`);
   return { at: best.ms, why: why.join(", ") || "an easier drive" };
 });
+// BETA: the trip to the car's own navigation, through Škoda's unpublished request (the bridge makes the guesses)
+const carSend = reactive({ busy: false, done: false, ok: false, title: "", text: "", detail: "" });
+async function sendToCar() {
+  if (!dest.value || carSend.busy) return;
+  if (!settings.refresh) { Object.assign(carSend, { done: true, ok: false, title: "Needs your Škoda ID sign-in", text: "The car's navigation is only reachable with the Škoda ID sign-in (Settings › Škoda ID extras), not with the API key alone.", detail: "" }); return; }
+  carSend.busy = true; carSend.done = false;
+  try {
+    const stops = plan.value?.needStop ? via.value.map((v) => ({ lat: v.lat, lon: v.lon, name: v.name })) : [];
+    const r = await api.sendRoute(settings.vin, { dest: { lat: dest.value.lat, lon: dest.value.lon, name: (q.value || name.value || "Destination").split(",")[0].trim(), address: q.value || null }, stops, prefer: settings.routeVia || "" });
+    if (r.sent) {
+      settings.routeVia = r.via; save();
+      Object.assign(carSend, { done: true, ok: true, title: "Škoda accepted the route", text: `${r.stops ? `With ${r.stops} charging stop${r.stops > 1 ? "s" : ""}. ` : ""}Look in the car's navigation, under destinations sent to the car; it can take a few minutes and the car must be online. If nothing shows up, use the maps buttons above: this part is a beta.`, detail: "" });
+    } else {
+      if (settings.routeVia) { settings.routeVia = ""; save(); }
+      Object.assign(carSend, { done: true, ok: false, title: "The car's service didn't take it", text: `${r.why ? r.why.replace(/^./, (c) => c.toUpperCase()) + ". " : ""}Nothing was changed in the car. Use Apple Maps or Google Maps above for now.`,
+        detail: [`mySkoda ${VERSION} · send to car (beta)`, ...(r.tried || []), r.said ? `Škoda: ${r.said}` : ""].filter(Boolean).join("\n") });
+    }
+  } catch (e) {
+    if (!e?.handled) Object.assign(carSend, { done: true, ok: false, title: "Couldn't send it", text: e?.message || "Try again in a moment.", detail: "" });
+  } finally { carSend.busy = false; }
+}
+async function copySend() { try { await navigator.clipboard.writeText(carSend.detail); toast("Copied", "ok"); } catch { toast(carSend.detail, "ok"); } }
 // the whole plan as a report, in the same look as the others (car, figures, the stops, the tolls)
 function tripPdf() {
   const pl = plan.value; if (!pl) return;
@@ -550,6 +578,9 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .tok { color: var(--ok); } .twarn { color: var(--warn); } .tbad { color: var(--bad); }
 .foot { margin-top: var(--s3); text-align: center; }
 .nav2 ion-button { flex: 1 1 0; }
+.beta { margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--warn); color: #1a1200; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.carsend { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 0 0 var(--s3); padding: var(--s3); border-radius: var(--r2, 14px); background: var(--surface2); font-size: 14px; line-height: 1.4; }
+.carsend.ok b { color: var(--ok); } .carsend.no b { color: var(--warn); } .carsend span { color: var(--muted); }
 .leghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: var(--s3) var(--s1) var(--s2); font-size: 15px; }
 .leghead span { color: var(--muted); font-size: 13px; }
 .warnline { color: var(--warn); }

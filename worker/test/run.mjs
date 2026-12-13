@@ -805,6 +805,42 @@ await t("tolls: next year's prices from 1 January, lanes of one plaza, which sta
   const on = boothsOnRoute(line, booths); assert.equal(on.length, 1, "one charge for the plaza, both lanes matched"); assert.ok(Math.abs(on[0].km - 11.1) < 0.3);
   assert.equal(inGreece(40.3, 26.6, {}), false, "the Dardanelles bridge isn't in Greece");
 });
+await t("BETA: a trip to the car's navigation, by careful guesses", async () => {
+  const { routeGuesses, routeBody, routeHints } = await import("../src/index.js");
+  const body = { dest: { lat: 40.6401, lon: 22.9444, name: "Thessaloniki", address: "Thessaloniki, Greece" }, stops: [{ lat: 38.8, lon: 22.6, name: "EKO Μαλιακός" }] };
+  assert.deepEqual(routeBody(routeGuesses()[0], [{ lat: 1, lon: 2, name: "A", address: null, charger: false }]), { destinations: [{ type: "LOCATION", placeDetail: { gpsCoordinates: { latitude: 1, longitude: 2 }, formattedAddress: "A", name: "A" } }] });
+  assert.deepEqual(routeHints("waypoints[0].placeDetail must not be null"), { keys: ["waypoints"], wrapped: true, location: false });
+  // the first guess is right
+  state.route = { versions: ["v3"], key: "destinations", wrapped: true };
+  let r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
+  assert.equal(r.data.sent, true); assert.equal(r.data.via, "v3:destinations.wrapped"); assert.equal(r.data.tried, 1); assert.equal(r.data.stops, 1);
+  assert.equal(state.route.got.destinations.length, 2, "the stop, then the destination"); assert.equal(state.route.got.destinations[0].type, "CHARGING_STATION");
+  assert.deepEqual(state.route.got.destinations[1].placeDetail.gpsCoordinates, { latitude: 40.6401, longitude: 22.9444 });
+  // only v2 has it, and wants flat waypoints: Škoda's refusal names the field, so that guess comes next
+  state.route = { versions: ["v2"], key: "waypoints", wrapped: false };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
+  assert.equal(r.data.sent, true); assert.equal(r.data.via, "v2:waypoints.flat");
+  assert.deepEqual(state.route.calls.map((c) => c.v + ":" + Object.keys(c.body)[0]), ["v3:destinations", "v2:destinations", "v2:waypoints", "v2:waypoints"], "led by the refusal, not the whole list");
+  // what worked is tried first the next time: one request
+  state.route = { versions: ["v2"], key: "waypoints", wrapped: false };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { ...body, prefer: "v2:waypoints.flat" } });
+  assert.equal(r.data.tried, 1);
+  // nothing fits: it stops at the cap and says what Škoda said, without the VIN
+  state.route = { versions: ["v3", "v2", "v1"], key: "somethingElse", wrapped: false };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
+  assert.equal(r.data.sent, false); assert.ok(state.route.calls.length <= 8, "never more than 8 requests: " + state.route.calls.length);
+  assert.match(r.data.said, /somethingElse must not be null/); assert.ok(!JSON.stringify(r.data).includes(VIN));
+  // not allowed, or rate-limited: one request and no more
+  for (const st of [403, 429, 500]) { state.route = { status: st }; r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body }); assert.equal(r.data.sent, false); assert.equal(state.route.calls.length, 1, `stops at once on ${st}`); }
+  // gone everywhere
+  state.route = { versions: [], key: "x" }; r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
+  assert.equal(state.route.calls.length, 3); assert.match(r.data.why, /no such address/);
+  // needs the Škoda ID sign-in; junk is refused before anything is sent
+  state.route = { versions: ["v3"], key: "destinations", wrapped: true };
+  assert.equal((await call("POST", `/api/vehicles/${VIN}/route`, { key: "KEY1", body })).status, 403);
+  assert.equal((await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { dest: { lat: 999, lon: 0 } } })).status, 400);
+  assert.equal(state.route.calls, undefined, "nothing reached Škoda"); delete state.route;
+});
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };
   const run = (prev, now, extra = {}) => detect(prev, now, ["storm", "farHome", "docs"], "Rocky", { at: Date.parse("2026-12-12T10:00:00Z"), prefs: pr, ...extra });

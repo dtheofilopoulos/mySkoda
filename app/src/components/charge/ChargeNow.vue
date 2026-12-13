@@ -20,8 +20,6 @@
       </div>
     </div>
 
-    <LiveCharge v-if="charging" />
-
     <div class="h">Charge limit</div>
     <div class="card">
       <ion-segment :key="'l' + S.rev" :value="String(c.targetPct)" @ionChange="(e) => setLimit(Number(e.detail.value))" :disabled="!!busy('charge_limit')">
@@ -29,22 +27,7 @@
       </ion-segment>
       <p class="muted small" style="margin:var(--s3) 0 0">80 % is best for everyday driving. Go higher before a long trip.</p>
     </div>
-
-    <template v-if="(c.modes || []).length > 1 && op('setChargeMode')">
-      <div class="h">When to charge</div>
-      <ion-list class="inset" lines="full">
-        <ion-item v-for="m in c.modes" :key="m" button :detail="false" @click="c.mode !== m && act('charge_mode', { mode: m }, `Charge: ${MODE_LABEL[m] || nice(m)}`)">
-          <ion-label>{{ MODE_LABEL[m] || nice(m) }}</ion-label>
-          <ion-icon v-if="c.mode === m" slot="end" :icon="checkmark" color="primary" />
-        </ion-item>
-      </ion-list>
-    </template>
-
-    <div class="h">Plan ahead</div>
-    <ion-list class="inset" lines="full">
-      <ion-item button detail @click="openModal('plan')">
-        <ion-icon slot="start" :icon="mapOutline" /><ion-label>Plan a trip<span class="sub">How much charge you need, and when to start</span></ion-label>
-      </ion-item>
+    <ion-list v-if="tripMode.v.until || (c.targetPct && c.targetPct < 100)" class="inset" lines="full" style="margin-top:calc(-1 * var(--s2))">
       <ion-item v-if="tripMode.v.until">
         <ion-icon slot="start" :icon="rocketOutline" />
         <ion-label class="ion-text-wrap">Full charge for the next trip<span class="sub">100 % until {{ whenShort(tripMode.v.until) }}, then back to {{ tripMode.v.revertTo }} %</span></ion-label>
@@ -56,13 +39,19 @@
       </ion-item>
     </ion-list>
 
-    <template v-if="insights.length">
-      <div class="h">Charging insights</div>
+    <template v-if="(c.modes || []).length > 1 && op('setChargeMode')">
+      <div class="h">When to charge</div>
       <ion-list class="inset" lines="full">
-        <ion-item v-for="r in insights" :key="r.l" class="ins"><ion-icon slot="start" :icon="r.icon" /><ion-label>{{ r.l }}</ion-label><span class="val">{{ r.v }}</span></ion-item>
-        <ion-item v-if="!pr" button detail @click="openModal('settings')"><ion-icon slot="start" :icon="pricetagOutline" /><ion-label color="primary">Add your price per kWh</ion-label></ion-item>
+        <ion-item v-for="m in c.modes" :key="m" button :detail="false" @click="c.mode !== m && act('charge_mode', { mode: m }, `Charge: ${MODE_LABEL[m] || nice(m)}`)">
+          <ion-label>{{ MODE_LABEL[m] || nice(m) }}</ion-label>
+          <ion-icon v-if="c.mode === m" slot="end" :icon="checkmark" color="primary" />
+        </ion-item>
       </ion-list>
     </template>
+
+    <LiveCharge v-if="charging" />
+
+
 
     <div class="h">Charging settings in the car</div>
     <ion-list class="inset" lines="full">
@@ -96,6 +85,14 @@
       <ion-item v-if="c.atSavedLocation != null"><ion-icon slot="start" :icon="locationOutline" /><ion-label>At a saved charging location</ion-label>
         <span slot="end" class="chip" :class="{ off: !c.atSavedLocation }">{{ c.atSavedLocation ? S.data.profiles?.currentName || "Yes" : "No" }}</span></ion-item>
     </ion-list>
+
+    <template v-if="insights.length">
+      <div class="h">Charging insights</div>
+      <ion-list class="inset" lines="full">
+        <ion-item v-for="r in insights" :key="r.l" class="ins"><ion-icon slot="start" :icon="r.icon" /><ion-label>{{ r.l }}</ion-label><span class="val">{{ r.v }}</span></ion-item>
+        <ion-item v-if="!pr" button detail @click="openModal('settings')"><ion-icon slot="start" :icon="pricetagOutline" /><ion-label color="primary">Add your price per kWh</ion-label></ion-item>
+      </ion-list>
+    </template>
   </template>
 </template>
 
@@ -103,7 +100,7 @@
 import LiveCharge from "./LiveCharge.vue";
 import { computed } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { flashOutline, leafOutline, speedometerOutline, unlinkOutline, batteryChargingOutline, locationOutline, pricetagOutline, checkmark, timeOutline, navigateOutline, trendingUpOutline, batteryFullOutline, mapOutline, rocketOutline } from "ionicons/icons";
+import { flashOutline, leafOutline, speedometerOutline, unlinkOutline, batteryChargingOutline, locationOutline, pricetagOutline, checkmark, timeOutline, navigateOutline, trendingUpOutline, batteryFullOutline, rocketOutline } from "ionicons/icons";
 import Toggle from "../Toggle.vue";
 import { S, act, busy, X, op, ago, openModal, batteryKwh, price, money, chargeSessions, settings, dec } from "../../lib/store.js";
 import { sessionCost, hasNightTariff, tripMode, startTripMode, cancelTripMode, nextDeparture } from "../../lib/extra.js";

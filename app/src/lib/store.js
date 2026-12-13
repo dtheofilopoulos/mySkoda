@@ -4,7 +4,7 @@ import { toastController, alertController } from "@ionic/vue";
 import { alertCircle, checkmarkCircle, informationCircle } from "ionicons/icons";
 import { nice, rel, weekKm } from "./format.js";
 
-export const VERSION = "2.1.0";
+export const VERSION = "2.1.1";
 export const REPO = "https://github.com/dtheofilopoulos/mySkoda";
 const KEY = "myskoda.settings";
 const onPages = /github\.io$/.test(location.hostname);

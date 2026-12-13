@@ -63,6 +63,31 @@
             </template>
           </ion-list>
 
+          <template v-if="X()">
+            <div class="h">Climate timers</div>
+            <ion-list class="inset" lines="full" v-if="(c.timers || []).length">
+              <template v-for="t in c.timers" :key="t.id">
+                <ion-item button :detail="false" @click="editT = editT?.id === t.id ? null : { id: t.id, time: String(t.time || '').slice(0, 5), days: [...(t.days || [])] }">
+                  <ion-icon slot="start" :icon="timeOutline" />
+                  <ion-label><b>{{ String(t.time || "").slice(0, 5) }}</b><span class="sub">{{ t.type === "ONE_OFF" ? "Once" : daysText({ days: t.days, type: "RECURRING" }) }}</span></ion-label>
+                  <Toggle slot="end" :on="!!t.enabled" group="climate_timer" :label="`Climate timer ${String(t.time || '').slice(0, 5)}`"
+                    @change="(v) => act('climate_timer', { id: t.id, enabled: v }, `Climate timer ${v ? 'on' : 'off'}`)" @click.stop />
+                </ion-item>
+                <ion-item v-if="editT?.id === t.id" class="edit">
+                  <div class="tedit">
+                    <div class="row"><span class="muted">Cabin ready at</span><input type="time" v-model="editT.time" aria-label="Time" /></div>
+                    <div class="days"><button v-for="d in DAYS" :key="d" class="chip" :class="editT.days.includes(d) ? 'acc' : 'off'" @click="editT.days = editT.days.includes(d) ? editT.days.filter((x) => x !== d) : [...editT.days, d]">{{ dayShort(d) }}</button></div>
+                    <ion-button size="small" class="btn" :disabled="!editT.days.length" @click="saveTimer">Save</ion-button>
+                  </div>
+                </ion-item>
+              </template>
+            </ion-list>
+            <div v-else class="card tipcard">
+              <span class="muted">Your car warms or cools the cabin with its departure timers. Switch on climate for a timer and the cabin is ready when you leave.</span>
+              <ion-button size="small" class="btn soft" router-link="/charging/timers">Departure timers</ion-button>
+            </div>
+          </template>
+
           <template v-if="c.acAtUnlock != null || c.withoutExternalPower != null">
           <div class="h">When climate runs</div>
           <ion-list class="inset" lines="full">
@@ -90,30 +115,6 @@
             </ion-list>
           </template>
 
-          <template v-if="X()">
-            <div class="h">Climate timers</div>
-            <ion-list class="inset" lines="full" v-if="(c.timers || []).length">
-              <template v-for="t in c.timers" :key="t.id">
-                <ion-item button :detail="false" @click="editT = editT?.id === t.id ? null : { id: t.id, time: String(t.time || '').slice(0, 5), days: [...(t.days || [])] }">
-                  <ion-icon slot="start" :icon="timeOutline" />
-                  <ion-label><b>{{ String(t.time || "").slice(0, 5) }}</b><span class="sub">{{ t.type === "ONE_OFF" ? "Once" : daysText({ days: t.days, type: "RECURRING" }) }}</span></ion-label>
-                  <Toggle slot="end" :on="!!t.enabled" group="climate_timer" :label="`Climate timer ${String(t.time || '').slice(0, 5)}`"
-                    @change="(v) => act('climate_timer', { id: t.id, enabled: v }, `Climate timer ${v ? 'on' : 'off'}`)" @click.stop />
-                </ion-item>
-                <ion-item v-if="editT?.id === t.id" class="edit">
-                  <div class="tedit">
-                    <div class="row"><span class="muted">Cabin ready at</span><input type="time" v-model="editT.time" aria-label="Time" /></div>
-                    <div class="days"><button v-for="d in DAYS" :key="d" class="chip" :class="editT.days.includes(d) ? 'acc' : 'off'" @click="editT.days = editT.days.includes(d) ? editT.days.filter((x) => x !== d) : [...editT.days, d]">{{ dayShort(d) }}</button></div>
-                    <ion-button size="small" class="btn" :disabled="!editT.days.length" @click="saveTimer">Save</ion-button>
-                  </div>
-                </ion-item>
-              </template>
-            </ion-list>
-            <div v-else class="card tipcard">
-              <span class="muted">Your car warms or cools the cabin with its departure timers. Switch on climate for a timer and the cabin is ready when you leave.</span>
-              <ion-button size="small" class="btn soft" router-link="/charging/timers">Departure timers</ion-button>
-            </div>
-          </template>
         </template>
       </div>
     </ion-content>

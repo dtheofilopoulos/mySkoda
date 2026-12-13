@@ -26,9 +26,6 @@
           </div>
         </div>
         <template v-if="p && p.lat != null">
-          <div class="h">How far you can go</div>
-          <ReachMap v-if="entered" />
-
           <div class="h">Parking note</div>
           <div class="card note">
             <template v-if="note && !editing">
@@ -96,6 +93,9 @@
             <ion-button v-if="chErr" class="btn soft" expand="block" @click="findChargers">Try again</ion-button>
           </div>
           <p class="muted small" style="margin:0 var(--s1)">Tap a charger for directions in {{ mapsName() }}, or the star to save it. {{ fromRegistry ? "From Greece's national registry: free points every 10 minutes, prices as the operators declare them." : "From OpenStreetMap, within 4 km; whether points are free isn't known." }}</p>
+
+          <div class="h">How far you can go</div>
+          <ReachMap v-if="entered" />
         </template>
       </div>
     </ion-content>

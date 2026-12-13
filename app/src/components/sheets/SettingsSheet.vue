@@ -17,28 +17,18 @@
       <ion-item button detail @click="S.modal = 'cars'"><ion-icon slot="start" :icon="carSportOutline" /><ion-label class="ion-text-wrap">Your cars<span class="sub">{{ (settings.cars || []).length || S.vehicles.length > 1 ? "Switch, or add another" : "Add another car" }}</span></ion-label></ion-item>
     </ion-list>
 
-    <div class="h">Appearance</div>
-    <ion-segment :value="settings.theme || 'system'" @ionChange="(e) => setTheme(e.detail.value === 'system' ? '' : e.detail.value)">
-      <ion-segment-button value="system"><ion-label>System</ion-label></ion-segment-button>
-      <ion-segment-button value="light"><ion-label>Light</ion-label></ion-segment-button>
-      <ion-segment-button value="dark"><ion-label>Dark</ion-label></ion-segment-button>
-    </ion-segment>
+    <div class="h">Charging and costs</div>
     <ion-list class="inset" lines="full">
-      <ion-item><ion-icon slot="start" :icon="appsOutline" /><ion-label class="ion-text-wrap">App icon<span class="sub">For when you add mySkoda to your Home Screen</span></ion-label>
-        <div slot="end" class="icons">
-          <button v-for="o in ['car', 'bolt']" :key="o" :class="['ico', { on: (settings.appIcon || 'car') === o }]" :aria-label="o === 'bolt' ? 'Charging bolt' : 'Car'" @click="setIcon(o)"><img :src="o === 'bolt' ? 'bolt-icon-192.png' : 'icon-192.png'" alt="" /></button>
-        </div></ion-item>
-    </ion-list>
-
-    <div class="h">Using the app</div>
-    <ion-list class="inset" lines="full">
-      <ion-item button detail @click="S.modal = 'shortcuts'"><ion-icon slot="start" :icon="micOutline" /><ion-label class="ion-text-wrap">Siri and Shortcuts<span class="sub">"Hey Siri, warm up the car", from the Home Screen or the Action Button</span></ion-label></ion-item>
-      <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="notificationsCircleOutline" /><ion-label class="ion-text-wrap">Count on the app icon<span class="sub">How many notifications you haven't seen yet. Opening the app clears it</span></ion-label>
-        <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Count on the app icon" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label class="nowrap">Directions in</ion-label>
-        <ion-segment slot="end" class="seg2" :value="settings.mapsApp || 'apple'" @ionChange="(e) => { settings.mapsApp = e.detail.value; save(); }">
-          <ion-segment-button value="apple"><ion-label>Apple</ion-label></ion-segment-button><ion-segment-button value="google"><ion-label>Google</ion-label></ion-segment-button>
-        </ion-segment></ion-item>
+      <ion-item><ion-input v-model="f.priceAc" type="text" inputmode="decimal" label="Price per kWh, AC" label-placement="stacked" placeholder="0.20" autocomplete="off" /></ion-item>
+      <ion-item><ion-input v-model="f.priceDc" type="text" inputmode="decimal" label="Price per kWh, DC" label-placement="stacked" placeholder="0.55" autocomplete="off" /></ion-item>
+      <ion-item><ion-input v-model="f.night" type="text" inputmode="decimal" label="Night price per kWh (optional)" label-placement="stacked" placeholder="Cheaper home rate, e.g. 0.12" autocomplete="off" /></ion-item>
+      <ion-item v-if="f.night">
+        <ion-label>Night hours</ion-label>
+        <span slot="end" class="hours"><input type="time" v-model="f.nightStart" aria-label="Night rate starts" /><span class="muted">–</span><input type="time" v-model="f.nightEnd" aria-label="Night rate ends" /></span>
+      </ion-item>
+      <ion-item><ion-label class="ion-text-wrap">Your charging networks<span class="sub">Shown first on the way and marked near the car (Greece)</span></ion-label></ion-item>
+      <ion-item lines="full"><div class="chips pad"><button v-for="n in NETWORKS" :key="n.id" class="chip" :class="(settings.networks || []).includes(n.id) ? 'acc' : 'off'" @click="toggleNet(n.id)">{{ n.label }}</button></div></ion-item>
+      <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
     </ion-list>
 
     <div class="h">Motorway tolls</div>
@@ -47,13 +37,15 @@
     </ion-list>
     <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at 2026 prices for a car. Any e-pass opens the e-pass lanes on every motorway, but its discounts only count on its own motorway.</p>
 
-    <div class="h">Privacy and security</div>
-    <ion-list class="inset" lines="full">
-      <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
-        <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
-        <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
-    </ion-list>
+    <template v-if="N.available">
+      <div class="h">Notifications and automations</div>
+      <ion-list class="inset" lines="full">
+        <ion-item button detail @click="S.modal = 'notify'"><ion-icon slot="start" :icon="notificationsOutline" />
+          <ion-label class="ion-text-wrap">Notifications<span class="sub">{{ N.on ? `On · ${(settings.notifyEvents || []).length} kinds` : "Off" }}</span></ion-label></ion-item>
+        <ion-item button detail @click="S.modal = 'limits'"><ion-icon slot="start" :icon="calendarOutline" />
+          <ion-label class="ion-text-wrap">Charge limit by weekday<span class="sub">{{ (settings.limitRules || []).length ? `${settings.limitRules.length} rule${settings.limitRules.length === 1 ? "" : "s"}` : "Like 100 % on Fridays" }}</span></ion-label></ion-item>
+      </ion-list>
+    </template>
 
     <div class="h">Škoda's official API</div>
     <ion-list class="inset" lines="full">
@@ -84,29 +76,37 @@
     </ion-list>
     <p v-if="extrasForm && !extrasOn" class="muted small" style="margin:0 var(--s1)">Password goes only to Škoda, never saved.</p>
 
-    <div class="h">Charging and costs</div>
+    <div class="h">Using the app</div>
     <ion-list class="inset" lines="full">
-      <ion-item><ion-input v-model="f.priceAc" type="text" inputmode="decimal" label="Price per kWh, AC" label-placement="stacked" placeholder="0.20" autocomplete="off" /></ion-item>
-      <ion-item><ion-input v-model="f.priceDc" type="text" inputmode="decimal" label="Price per kWh, DC" label-placement="stacked" placeholder="0.55" autocomplete="off" /></ion-item>
-      <ion-item><ion-input v-model="f.night" type="text" inputmode="decimal" label="Night price per kWh (optional)" label-placement="stacked" placeholder="Cheaper home rate, e.g. 0.12" autocomplete="off" /></ion-item>
-      <ion-item v-if="f.night">
-        <ion-label>Night hours</ion-label>
-        <span slot="end" class="hours"><input type="time" v-model="f.nightStart" aria-label="Night rate starts" /><span class="muted">–</span><input type="time" v-model="f.nightEnd" aria-label="Night rate ends" /></span>
-      </ion-item>
-      <ion-item><ion-label class="ion-text-wrap">Your charging networks<span class="sub">Shown first on the way and marked near the car (Greece)</span></ion-label></ion-item>
-      <ion-item lines="full"><div class="chips pad"><button v-for="n in NETWORKS" :key="n.id" class="chip" :class="(settings.networks || []).includes(n.id) ? 'acc' : 'off'" @click="toggleNet(n.id)">{{ n.label }}</button></div></ion-item>
-      <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
+      <ion-item button detail @click="S.modal = 'shortcuts'"><ion-icon slot="start" :icon="micOutline" /><ion-label class="ion-text-wrap">Siri and Shortcuts<span class="sub">"Hey Siri, warm up the car", from the Home Screen or the Action Button</span></ion-label></ion-item>
+      <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="notificationsCircleOutline" /><ion-label class="ion-text-wrap">Count on the app icon<span class="sub">How many notifications you haven't seen yet. Opening the app clears it</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Count on the app icon" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label class="nowrap">Directions in</ion-label>
+        <ion-segment slot="end" class="seg2" :value="settings.mapsApp || 'apple'" @ionChange="(e) => { settings.mapsApp = e.detail.value; save(); }">
+          <ion-segment-button value="apple"><ion-label>Apple</ion-label></ion-segment-button><ion-segment-button value="google"><ion-label>Google</ion-label></ion-segment-button>
+        </ion-segment></ion-item>
     </ion-list>
 
-    <template v-if="N.available">
-      <div class="h">Notifications and automations</div>
-      <ion-list class="inset" lines="full">
-        <ion-item button detail @click="S.modal = 'notify'"><ion-icon slot="start" :icon="notificationsOutline" />
-          <ion-label class="ion-text-wrap">Notifications<span class="sub">{{ N.on ? `On · ${(settings.notifyEvents || []).length} kinds` : "Off" }}</span></ion-label></ion-item>
-        <ion-item button detail @click="S.modal = 'limits'"><ion-icon slot="start" :icon="calendarOutline" />
-          <ion-label class="ion-text-wrap">Charge limit by weekday<span class="sub">{{ (settings.limitRules || []).length ? `${settings.limitRules.length} rule${settings.limitRules.length === 1 ? "" : "s"}` : "Like 100 % on Fridays" }}</span></ion-label></ion-item>
-      </ion-list>
-    </template>
+    <div class="h">Appearance</div>
+    <ion-segment :value="settings.theme || 'system'" @ionChange="(e) => setTheme(e.detail.value === 'system' ? '' : e.detail.value)">
+      <ion-segment-button value="system"><ion-label>System</ion-label></ion-segment-button>
+      <ion-segment-button value="light"><ion-label>Light</ion-label></ion-segment-button>
+      <ion-segment-button value="dark"><ion-label>Dark</ion-label></ion-segment-button>
+    </ion-segment>
+    <ion-list class="inset" lines="full">
+      <ion-item><ion-icon slot="start" :icon="appsOutline" /><ion-label class="ion-text-wrap">App icon<span class="sub">For when you add mySkoda to your Home Screen</span></ion-label>
+        <div slot="end" class="icons">
+          <button v-for="o in ['car', 'bolt']" :key="o" :class="['ico', { on: (settings.appIcon || 'car') === o }]" :aria-label="o === 'bolt' ? 'Charging bolt' : 'Car'" @click="setIcon(o)"><img :src="o === 'bolt' ? 'bolt-icon-192.png' : 'icon-192.png'" alt="" /></button>
+        </div></ion-item>
+    </ion-list>
+
+    <div class="h">Privacy and security</div>
+    <ion-list class="inset" lines="full">
+      <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
+        <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
+        <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
+    </ion-list>
 
     <div class="h">Your data</div>
     <ion-list class="inset" lines="full">

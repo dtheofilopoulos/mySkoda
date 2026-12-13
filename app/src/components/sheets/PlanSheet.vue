@@ -98,7 +98,7 @@
             </template>
           </template>
         </ion-list>
-        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ passText }}.</template></p>
+        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ passText }}. Your e-pass is set once in Settings › Motorway tolls.</template></p>
       </template>
     </template>
     <p v-else class="muted small center" style="margin:var(--s3) 0 0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
@@ -132,13 +132,11 @@
       <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
         <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Charging stops right by the road, like motorway service areas</span></ion-label>
         <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
-      <TollPasses />
     </ion-list>
     <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in Settings to see what the trip costs in charging.</p>
   </div>
 </template>
 <script setup>
-import TollPasses from "../TollPasses.vue";
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";

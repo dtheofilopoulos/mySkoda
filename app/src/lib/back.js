@@ -6,7 +6,9 @@ import { S, openModal } from "./store.js";
 
 export const B = reactive({ from: null }); // { path, to (the section landed on), label, modal, arg }
 const sect = (p) => String(p || "").split("?")[0].split("/")[1] || "";
-export const LABELS = { home: "Car", climate: "Climate", charging: "Charging", location: "Location", trips: "Trips" };
+// a sheet you jumped from is named on the button (going back reopens it)
+const SHEETS = { find: "Find", plan: "Trip", details: "Car", settings: "Settings", reports: "Reports", insights: "Insights", medals: "Badges", whatsnew: "New", account: "Account" };
+export const LABELS = { home: "Car", climate: "Climate", charging: "Charging", location: "Location", planner: "Planner" };
 let tabTap = false, backing = false, lastSheet = null;
 // tab buttons, tapped or clicked by a swipe
 document.addEventListener("click", (e) => { if (e.target?.closest?.("ion-tab-button")) tabTap = true; }, true);
@@ -20,7 +22,7 @@ export function trackBack(router) {
     if (S.premount || !from.matched.length || !LABELS[sect(to.path)] || sect(to.path) === sect(from.path)) return;
     if (tap || !LABELS[sect(from.path)]) { B.from = null; return; }
     const sheet = S.modal ? { modal: S.modal, arg: S.modalArg } : lastSheet && Date.now() - lastSheet.at < 1500 ? lastSheet : null;
-    B.from = { path: from.fullPath, to: sect(to.path), label: LABELS[sect(from.path)], modal: sheet?.modal || null, arg: sheet?.arg ?? null };
+    B.from = { path: from.fullPath, to: sect(to.path), label: SHEETS[sheet?.modal] || LABELS[sect(from.path)], modal: sheet?.modal || null, arg: sheet?.arg ?? null };
   });
 }
 export function goBack(router) {

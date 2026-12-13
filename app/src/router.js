@@ -22,7 +22,8 @@ const routes = [
       { path: "climate", component: ClimatePage },
       { path: "charging/:view?", component: ChargingPage },
       { path: "location", component: LocationPage },
-      { path: "trips", component: TripsPage },
+      { path: "planner", component: TripsPage },
+      { path: "trips", redirect: "/planner" }, // the old name, for links and notifications from before
     ],
   },
   { path: "/:pathMatch(.*)*", redirect: "/home" },

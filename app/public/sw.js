@@ -41,7 +41,7 @@ self.addEventListener("message", (e) => {
 // Opt-in notifications from the bridge (charged, charging stopped, left unlocked, battery low)
 // where a tap on a notification takes you
 const OPEN = { charge: "/charging", limit: "/charging", plug: "/charging", low: "/charging", climate: "/climate", storm: "/home", leave: "/home",
-  lock: "/home", open: "/home", moved: "/location", far: "/location", parking: "/location", trip: "/trips", weekly: "/trips",
+  lock: "/home", open: "/home", moved: "/location", far: "/location", parking: "/location", trip: "/planner", weekly: "/planner",
   docs: "/home?open=docs", service: "/home?open=details", key: "/home?open=settings" };
 self.addEventListener("push", (e) => {
   let m = {};

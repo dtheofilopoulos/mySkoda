@@ -1,15 +1,16 @@
 <template>
-  <ion-page data-tab="trips">
+  <ion-page data-tab="planner">
     <AppHeader />
     <ion-content :scroll-events="true">
       <Refresher @refresh="S.trips = null" />
       <div class="wrap">
-        <ion-segment :value="tab" @ionChange="(e) => (tab = e.detail.value)">
-          <ion-segment-button value="planned"><ion-label>Planned</ion-label></ion-segment-button>
+        <!-- plan first; the trips you've driven (from Škoda's trip log, with the Škoda ID sign-in) next to them -->
+        <ion-segment v-if="X()" :value="tab" @ionChange="(e) => (tab = e.detail.value)">
+          <ion-segment-button value="planned"><ion-label>Plan</ion-label></ion-segment-button>
           <ion-segment-button value="driven"><ion-label>Driven</ion-label></ion-segment-button>
         </ion-segment>
 
-        <template v-if="tab === 'planned'">
+        <template v-if="tab === 'planned' || !X()">
           <button class="card where" @click="openModal('plan')">
             <span class="w-ic"><ion-icon :icon="navigateOutline" /></span>
             <span class="grow"><b>Where to?</b><span class="muted small">How much charge you need, where to stop, when to plug in</span></span>
@@ -97,8 +98,9 @@
   </ion-page>
 </template>
 <script setup>
+import { useRoute } from "vue-router";
 import Illus from "../components/Illus.vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { onIonViewWillEnter } from "@ionic/vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, documentTextOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
@@ -130,7 +132,9 @@ let loaded = false;
 const t = computed(() => S.trips?.data);
 // saved trips, rechecked whenever the car's data or the sheet changes
 const planned = computed(() => (S.rev, S.modal, savedTrips()));
-const tab = ref("planned");
+const route = useRoute();
+const tab = ref(route.query.view === "driven" ? "driven" : "planned");
+watch(() => route.query.view, (v) => { if (v) tab.value = v === "driven" ? "driven" : "planned"; });
 const maxD = computed(() => Math.max(1, ...(t.value?.days || []).map((d) => d.km || 0)));
 const dist = computed(() => (offset.value === 0 && period.value === "week" ? weekDistance(t.value) : { km: weekKm(t.value) || (t.value?.totalMinutes ? null : 0) }));
 const tripCount = computed(() => (t.value?.days || []).reduce((a, d) => a + (d.trips || 0), 0));

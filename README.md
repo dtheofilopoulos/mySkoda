@@ -30,7 +30,8 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
   - *Locations*: charging rules per saved place: charge-to level, charge-right-away level, current, cable release and cheaper-rate hours, with one tap to use your night hours from Settings
   - *History*: charging sessions for the last 3, 6 or 12 months, with kWh per month split into AC and DC, average power and cost per session (with your night rate when you have one), a PDF export, and **battery health**: the battery's usable capacity estimated from your own charges
 - **Location**: where the car is parked on Google Maps, how far away it is, and walking directions in Google Maps or Apple Maps; a **parking note** with an optional photo (level, spot), kept on your phone and marked old once the car moves; **chargers nearby**, in Greece from the national registry with live free points and prices per kWh (PPC blue, EKO Charge&Go and every other network), elsewhere from OpenStreetMap; **favourite chargers**; a **reach map** of how far you can go on today's battery; a **parking reminder** before your ticket runs out; and **share the parked spot** with your note and photo
-- **Trips** opens on **Planned**: "Where to?", and your saved trips with whether the car is ready. **Plan a trip** answers first whether you can just go, charge first or must stop on the way, then:
+- **Planner** (the last tab): "Where to?", and your saved trips with whether the car is ready; your driven trips sit next to them. **Plan a trip** answers first whether you can just go, charge first or must stop on the way, then:
+  - **Trip options at the top**: spare, the charge at stops, climate, people, luggage, roof box, pit stops only, shown as what's set.
   - **Charging stops for the whole trip**, leg after leg: only on your side of the road and right at it (motorway service areas, ΣΕΑ, first), at your charging networks (PPC blue, InCharge, EKO Charge&Go…), avoiding chargers that are usually busy when you'd get there. You pull in with at least your minimum (20 % to start) and charge to at least 80 % (or 90 or 100 %), more where the next stretch needs it; a stop the battery doesn't need is left out.
   - **Every variable of the road**: the hills (climbing costs, a descent gives some back), the speed of each stretch, the weather and wind where you'd pass, what the heating or air conditioning draws at your cabin temperature (less with a heat pump, or nothing with climate off for the trip), the people and luggage on board and a roof box or bikes.
   - **Motorway tolls** in Greece, station by station, at the operators' prices for the day you travel (next year's from 1 January), with your e-pass and its discounts (set once in Settings); and the same trip **avoiding tolls**, with what it really saves.
@@ -50,8 +51,10 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Face ID lock**, **privacy mode** for screenshots, and a **count of unseen notifications on the app icon**
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
+- **Find anything**: the magnifier at the top searches every section, sheet and setting by the words you'd use ("epass", "logbook", "guests") and opens it, with a way back
+- **Check it's you**: while the car is parked and locked, commands that use its battery (climate, window heating, horn and lights, waking it) ask for Face ID first; unlocking always asks, then needs your S-PIN
 - **Škoda account**: who can use the car (main user and guests, and remove a guest), the favourite places in the car's navigation, and your car's owner's manual
-- **A back button wherever you jumped from**: a sheet opened from another returns to it as you left it; a jump to another section (the battery to Charging, a card to Trips) returns to where you were
+- **A back button wherever you jumped from**: a sheet opened from another returns to it as you left it; a jump to another section (the battery to Charging, a card to the Planner) returns to where you were
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points
 
 An **About** page (the ⓘ icon; a green dot on it means an update is available) shows the app and bridge versions, how your data is handled, and links to report a problem.
@@ -66,7 +69,7 @@ Every value shows when the car last reported it, so you can tell fresh data from
 <p align="center">
   <img src="screenshots/history.jpg" width="32%" alt="Charging history">
   <img src="screenshots/climate.jpg" width="32%" alt="Climate and camping mode">
-  <img src="screenshots/trips.jpg" width="32%" alt="Trips">
+  <img src="screenshots/trips.jpg" width="32%" alt="Planner">
 </p>
 <p align="center"><img src="screenshots/landscape.jpg" width="80%" alt="Landscape layout"></p>
 

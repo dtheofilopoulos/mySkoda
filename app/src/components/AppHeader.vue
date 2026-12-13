@@ -7,8 +7,8 @@
         <ion-button v-else class="hbtn" @click="openModal('about')" :aria-label="S.update ? `About mySkoda, update ${S.update.version} available` : 'About mySkoda'">
           <ion-icon slot="icon-only" :icon="informationCircleOutline" /><span v-if="S.update" class="dot" />
         </ion-button>
-        <ion-button v-if="!backHere" @click="toggleTheme" :aria-label="dark ? 'Switch to light mode' : 'Switch to dark mode'">
-          <ion-icon slot="icon-only" :icon="dark ? sunnyOutline : moonOutline" />
+        <ion-button v-if="!backHere" @click="openModal('find')" aria-label="Find anything in mySkoda">
+          <ion-icon slot="icon-only" :icon="searchOutline" />
         </ion-button>
       </ion-buttons>
       <!-- a plain title laid out between the buttons: no transforms, which Safari can render soft -->
@@ -31,16 +31,14 @@ import { computed, ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { B, goBack } from "../lib/back.js";
 import { IonHeader, IonToolbar, IonButtons, IonButton, IonIcon, IonSpinner } from "@ionic/vue";
-import { chevronBack, informationCircleOutline, sunnyOutline, moonOutline, refreshOutline, settingsOutline } from "ionicons/icons";
-import { S, settings, refresh, openModal, carName, carPlate, setTheme } from "../lib/store.js";
+import { chevronBack, informationCircleOutline, searchOutline, refreshOutline, settingsOutline } from "ionicons/icons";
+import { S, settings, refresh, openModal, carName, carPlate } from "../lib/store.js";
 const router = useRouter();
 // this header's own section (its page's data-tab), so only the page you landed on shows the back button
 const root = ref(null), tab = ref("");
 onMounted(() => { tab.value = root.value?.$el?.closest?.(".ion-page")?.dataset?.tab || root.value?.closest?.(".ion-page")?.dataset?.tab || ""; });
 const backHere = computed(() => !!B.from && B.from.to === tab.value);
-const dark = computed(() => (S.themeNow || "dark") === "dark");
 function titleTap() { if (S.vehicles.length > 1 || (settings.cars || []).some((c) => c.vin !== settings.vin)) openModal("cars"); }
-const toggleTheme = () => setTheme(dark.value ? "light" : "dark");
 </script>
 <style scoped>
 .back { --padding-start: 2px; font-weight: 600; text-transform: none; }

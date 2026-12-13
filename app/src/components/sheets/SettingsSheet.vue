@@ -1,6 +1,6 @@
 <template>
   <div class="sheet">
-    <div class="h">Your car</div>
+    <div class="h" data-sec="car">Your car</div>
     <ion-list class="inset" lines="full">
       <ion-item><ion-input v-model="f.name" label="Name" label-placement="stacked" :maxlength="40" :placeholder="S.data?.vehicle?.name || 'From Škoda'" /></ion-item>
       <ion-item><ion-input v-model="f.plate" label="Number plate" label-placement="stacked" :maxlength="15" autocapitalize="characters" spellcheck="false" :placeholder="S.data?.vehicle?.plate || 'IKX-1234'" /></ion-item>
@@ -17,7 +17,7 @@
       <ion-item button detail @click="S.modal = 'cars'"><ion-icon slot="start" :icon="carSportOutline" /><ion-label class="ion-text-wrap">Your cars<span class="sub">{{ (settings.cars || []).length || S.vehicles.length > 1 ? "Switch, or add another" : "Add another car" }}</span></ion-label></ion-item>
     </ion-list>
 
-    <div class="h">Charging and costs</div>
+    <div class="h" data-sec="costs">Charging and costs</div>
     <ion-list class="inset" lines="full">
       <ion-item><ion-input v-model="f.priceAc" type="text" inputmode="decimal" label="Price per kWh, AC" label-placement="stacked" placeholder="0.20" autocomplete="off" /></ion-item>
       <ion-item><ion-input v-model="f.priceDc" type="text" inputmode="decimal" label="Price per kWh, DC" label-placement="stacked" placeholder="0.55" autocomplete="off" /></ion-item>
@@ -33,14 +33,14 @@
       <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
     </ion-list>
 
-    <div class="h">Motorway tolls</div>
+    <div class="h" data-sec="tolls">Motorway tolls</div>
     <ion-list class="inset" lines="full">
       <TollPasses />
     </ion-list>
     <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at the prices for a car on the day of the trip (next year's from 1 January, where announced). Any e-pass opens the e-pass lanes on every motorway, but its discounts only count on its own motorway.</p>
 
     <template v-if="N.available">
-      <div class="h">Notifications and automations</div>
+      <div class="h" data-sec="notify">Notifications and automations</div>
       <ion-list class="inset" lines="full">
         <ion-item button detail @click="S.modal = 'notify'"><ion-icon slot="start" :icon="notificationsOutline" />
           <ion-label class="ion-text-wrap">Notifications<span class="sub">{{ N.on ? `On · ${(settings.notifyEvents || []).length} kinds` : "Off" }}</span></ion-label></ion-item>
@@ -49,7 +49,7 @@
       </ion-list>
     </template>
 
-    <div class="h">Škoda's official API</div>
+    <div class="h" data-sec="api">Škoda's official API</div>
     <ion-list class="inset" lines="full">
       <!-- a saved key shows as dots plus its last four characters; typing replaces it -->
       <ion-item>
@@ -62,7 +62,7 @@
       <ion-item button detail href="https://go.skoda.eu/api-keys" target="_blank"><ion-icon slot="start" :icon="keyOutline" /><ion-label color="primary">Create a key in the MyŠkoda app</ion-label></ion-item>
     </ion-list>
 
-    <div class="h">Škoda ID sign-in</div>
+    <div class="h" data-sec="extras">Škoda ID sign-in</div>
     <ion-list class="inset" lines="full">
       <ion-item>
         <ion-icon slot="start" :icon="personCircleOutline" />
@@ -78,7 +78,7 @@
     </ion-list>
     <p v-if="extrasForm && !extrasOn" class="muted small" style="margin:0 var(--s1)">Password goes only to Škoda, never saved.</p>
 
-    <div class="h">Using the app</div>
+    <div class="h" data-sec="app">Using the app</div>
     <ion-list class="inset" lines="full">
       <ion-item button detail @click="S.modal = 'shortcuts'"><ion-icon slot="start" :icon="micOutline" /><ion-label class="ion-text-wrap">Siri and Shortcuts<span class="sub">"Hey Siri, warm up the car", from the Home Screen or the Action Button</span></ion-label></ion-item>
       <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="notificationsCircleOutline" /><ion-label class="ion-text-wrap">Count on the app icon<span class="sub">How many notifications you haven't seen yet. Opening the app clears it</span></ion-label>
@@ -91,7 +91,7 @@
         </ion-segment></ion-item>
     </ion-list>
 
-    <div class="h">Appearance</div>
+    <div class="h" data-sec="look">Appearance</div>
     <ion-segment :value="settings.theme || 'system'" @ionChange="(e) => setTheme(e.detail.value === 'system' ? '' : e.detail.value)">
       <ion-segment-button value="system"><ion-label>System</ion-label></ion-segment-button>
       <ion-segment-button value="light"><ion-label>Light</ion-label></ion-segment-button>
@@ -104,7 +104,7 @@
         </div></ion-item>
     </ion-list>
 
-    <div class="h">Privacy and security</div>
+    <div class="h" data-sec="security">Privacy and security</div>
     <ion-list class="inset" lines="full">
       <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label class="ion-text-wrap">Check it's you before car commands<span class="sub">While the car is parked and locked, climate, window heating, horn and lights, and waking the car ask for Face ID first (a confirmation where Face ID isn't available). Unlocking always asks, and needs your S-PIN too.</span></ion-label>
         <ion-toggle slot="end" :checked="settings.verifyCmds !== false" @ionChange="(e) => { settings.verifyCmds = e.detail.checked; if (!e.detail.checked) settings.cmdKey = ''; save(); }" aria-label="Check it's you before car commands" /></ion-item>
@@ -114,7 +114,7 @@
         <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
     </ion-list>
 
-    <div class="h">Your data</div>
+    <div class="h" data-sec="data">Your data</div>
     <ion-list class="inset" lines="full">
       <ion-item button detail @click="S.modal = 'sync'"><ion-icon slot="start" :icon="syncOutline" /><ion-label class="ion-text-wrap">Sync your devices<span class="sub">{{ settings.syncId ? "On, end-to-end encrypted" : "iPhone and iPad, end-to-end encrypted" }}</span></ion-label></ion-item>
       <ion-item button detail @click="S.modal = 'share'"><ion-icon slot="start" :icon="shareSocialOutline" /><ion-label class="ion-text-wrap">Share and connect<span class="sub">Calendar, links for family, Home Assistant</span></ion-label></ion-item>
@@ -132,7 +132,7 @@
 <script setup>
 import { canSpeak, setSpeak } from "../../lib/speak.js";
 import TollPasses from "../TollPasses.vue";
-import { computed, reactive, ref, onBeforeUnmount } from "vue";
+import { computed, reactive, ref, onBeforeUnmount, onMounted } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { shieldCheckmarkOutline, volumeHighOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
@@ -222,6 +222,12 @@ function saveAll(quiet = false) {
 const startF = JSON.stringify(f);
 onBeforeUnmount(() => { if (!saved && settings.apiKey && JSON.stringify(f) !== startF) saveAll(true); });
 async function logout() { saved = true; await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
+
+// opened for one part (from Find, or a link): scroll to it and mark it for a moment
+onMounted(() => {
+  const sec = typeof S.modalArg === "string" ? S.modalArg : null; if (!sec) return;
+  setTimeout(() => { const el = document.querySelector(`ion-modal [data-sec="${sec}"]`); if (!el) return; el.scrollIntoView({ block: "start", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }, 350);
+});
 </script>
 <style scoped>
 .seg2 { width: 170px; }

@@ -14,13 +14,15 @@
 </template>
 <script setup>
 import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
-import { cashOutline, appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline, alarmOutline, walletOutline } from "ionicons/icons";
+import { searchOutline, cashOutline, appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline, alarmOutline, walletOutline } from "ionicons/icons";
 import { useRouter } from "vue-router";
 import { S, VERSION } from "../../lib/store.js";
 const router = useRouter();
 function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } else S.modal = to; }
 const groups = [
   { t: "Just added", items: [
+    { e: searchOutline, t: "Find anything", s: "The magnifier at the top searches every section and setting by the words you'd use, like \"epass\" or \"logbook\".", go: "find" },
+    { e: lockClosedOutline, t: "Check it's you", s: "Commands that use the battery of a parked, locked car, and unlocking, ask for Face ID first.", go: "settings" },
     { e: navigateOutline, t: "Plans that know the road", s: "Hills, the speed of each stretch, people, luggage and a roof box all count in where you stop and what you arrive with.", go: "/trips" },
     { e: cashOutline, t: "Motorway tolls", s: "Trip plans add up the tolls on the way in Greece, station by station, with DrivEV Green and the Rio–Antirrio Green e-pass.", go: "/trips" },
     { e: documentTextOutline, t: "Reports as PDF", s: "Monthly and annual reports, the trip logbook and charging history, with your car on every page.", go: "reports" },

@@ -223,7 +223,7 @@
         <ion-button class="btn" @click="saveIt"><ion-icon slot="start" :icon="bookmarkOutline" />{{ editing ? "Save changes" : "Save trip" }}</ion-button>
         <ion-button v-if="editing" class="btn soft-danger" @click="remove">Delete</ion-button>
       </div>
-      <p class="muted small" style="margin:0 var(--s1)">{{ dated ? "It shows in Trips › Planned, and on the dashboard the day before." : "Without a date it's a favourite: check it before any trip in Trips › Planned." }}</p>
+      <p class="muted small" style="margin:0 var(--s1)">{{ dated ? "It shows in the Planner, and on the dashboard the day before." : "Without a date it's a favourite: check it before any trip in the Planner." }}</p>
     </template>
 
   </div>
@@ -251,7 +251,7 @@ const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNot
 const pad = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const leave = ref(local(nextDeparture().at)), dated = ref(true), name = ref(""), dest = ref(null), auto = ref(false);
-// opened from Trips › Planned: fill in the saved trip
+// opened from the Planner: fill in the saved trip
 if (!N.checked) checkNotify();
 const editing = S.modal === "plan" && S.modalArg ? getTrip(S.modalArg) : null;
 if (editing) {
@@ -623,7 +623,7 @@ function saveIt() {
     stop: plan.value?.needStop && via.value.length ? { name: via.value[0].name, lat: via.value[0].lat, lon: via.value[0].lon, km: via.value[0].routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
   syncNotify();
   if (t.when && routeMin.value) tripToLinks(t, Date.parse(t.when) + tripMin() * 60e3);
-  toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
+  toast(editing ? "Trip saved" : `"${t.name}" saved in the Planner`, "ok"); S.modal = null;
 }
 function remove() { const keep = JSON.parse(JSON.stringify(getTrip(editing.id) || editing)); deleteTrip(editing.id); syncNotify(); tripToLinks(null); S.modal = null; undoToast(`${keep.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target} %`); }

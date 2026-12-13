@@ -324,7 +324,7 @@ const sceneList = computed(() => (S.rev, S.data ? scenes() : []));
 const sceneBusy = ref(null);
 async function go(sc) { sceneBusy.value = sc.id; try { await runScene(sc); } finally { sceneBusy.value = null; } }
 
-// the next saved trip (Trips › Planned) within a day and a half
+// the next saved trip (Planner) within a day and a half
 // a trip you're on: how the battery is doing for the next stop, said out loud when it matters
 const speakOn = computed(() => { settings.speak; return speechOn(); });
 const underway = computed(() => {
@@ -389,7 +389,7 @@ const widgets = computed(() => {
   const out = [], c = ch.value, pos = d.value?.position;
   const nextSaved = savedTrips().upcoming.find((t) => Date.parse(t.when) > Date.now()) || savedTrips().favourites[0];
   out.push({ icon: mapOutline, l: "Plan a trip", v: nextSaved ? nextSaved.name : "Where to?", s: nextSaved ? (nextSaved.when ? whenText(nextSaved.when) : "Saved trip") + ` · ${statusOf(planFor(nextSaved)).text}` : "How much charge you need",
-    go: () => router.push("/trips") });
+    go: () => router.push("/planner") });
   const dep = S.plans?.departure;
   const next = dep?.timers?.find((t) => t.id === dep.firstTimerId && t.enabled) || dep?.timers?.find((t) => t.enabled);
   if (next) out.push({ icon: timeOutline, l: "Next departure", v: next.time, s: daysText(next) + (next.targetSoc ? ` · ${next.targetSoc} %` : ""), go: () => router.push("/charging/timers") });
@@ -407,7 +407,7 @@ const widgets = computed(() => {
       v: wk ? (wk.km == null ? minutes(tw.totalMinutes) : `${num(wk.km)} km`) : S.week?.failed ? "–" : "…",
       s: !tw ? "" : wk.km == null ? "Driving · no distance from Škoda"
         : [tw.totalMinutes ? minutes(tw.totalMinutes) : null, tw.avgElectric != null ? `${num(tw.avgElectric, 1)} kWh/100 km` : wk.note || null].filter(Boolean).join(" · "),
-      go: () => router.push("/trips") });
+      go: () => router.push("/planner") });
   } else {
     const ow = odoWeek();
     out.push({ icon: speedometerOutline, l: "Odometer", v: mileage.value != null ? `${num(mileage.value)} km` : "–", s: ow && ow.km ? `${num(ow.km)} km this week` : "Total distance", go: () => openModal("details") });

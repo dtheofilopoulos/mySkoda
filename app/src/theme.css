@@ -330,3 +330,6 @@ ion-tabs ion-router-outlet > .ion-page > ion-content { will-change: transform; }
 [data-theme="dark"] .routemap .leaflet-control-attribution a { color: var(--muted); }
 [data-theme="dark"] .reach .leaflet-control-attribution { background: rgba(10, 18, 36, .75); color: var(--muted); }
 [data-theme="dark"] .reach .leaflet-control-attribution a { color: var(--muted); }
+/* a part of a sheet opened from Find: marked for a moment */
+.flash { animation: flash 1.6s ease-out; border-radius: 8px; }
+@keyframes flash { 0%, 40% { background: var(--acc-bg); color: var(--accent); } 100% { background: transparent; } }

@@ -106,7 +106,11 @@
           </ion-item>
           <ion-item v-if="better" button :detail="false" @click="leaveAtBetter">
             <ion-icon slot="start" :icon="timeOutline" color="success" />
-            <ion-label class="ion-text-wrap">Better to leave at {{ fmt(new Date(better.at)) }}<span class="sub">{{ [better.gain.hazards.length ? "no " + better.gain.hazards.join(", ").toLowerCase() + " on the way" : null, better.gain.energyPct > 0 ? `about ${better.gain.energyPct} % less energy` : null].filter(Boolean).join(", ") || "Kinder weather on the way" }}. Tap to plan for then.</span></ion-label>
+            <ion-label class="ion-text-wrap">Better to leave at {{ fmt(new Date(better.at)) }}<span class="sub">{{ better.why.replace(/^./, (c) => c.toUpperCase()) }}. Tap to plan for then.</span></ion-label>
+          </ion-item>
+          <ion-item v-if="traffic.mins >= 5">
+            <ion-icon slot="start" :icon="carOutline" color="warning" />
+            <ion-label class="ion-text-wrap">About {{ traffic.mins }} min of traffic around {{ traffic.where.join(" and ") }}<span class="sub">The usual traffic at that time, not live; already in your arrival time</span></ion-label>
           </ion-item>
 
           <ion-item v-if="tollsLoading && !tolls"><ion-icon slot="start" :icon="cashOutline" /><ion-label class="muted">Adding up the tolls…</ion-label></ion-item>
@@ -177,14 +181,15 @@ import { tripToLinks } from "../../lib/share.js";
 import RouteMap from "../RouteMap.vue";
 import { computed, ref, watch, markRaw } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
 import { planChain, planCharges } from "../../lib/roadside.js";
 import { remember, chargerHint, busyAt } from "../../lib/chargerMemory.js";
-import { routeWeather, hazardText, samplePoints, nameNow, bestDeparture } from "../../lib/routeWeather.js";
+import { routeWeather, hazardText, samplePoints, nameNow, forecastFor, weatherAt } from "../../lib/routeWeather.js";
+import { trafficDelay } from "../../lib/traffic.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
 import { T, loadTolls, tollsFor, myPasses } from "../../lib/tolls.js";
 
@@ -244,7 +249,8 @@ const routeMin = ref(editing?.mins ?? null);
 const speed = computed(() => (routeMin.value > 0 && dec(km.value) > 0 ? dec(km.value) / (routeMin.value / 60) : null));
 const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null, weather: wx.value?.factor || 1, speed: speed.value }));
 // weather along the road, at the time you'd pass each place
-const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]), better = ref(null);
+const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
+let wxData = null;
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
 let wxKey = "";
 watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async () => {
@@ -255,8 +261,8 @@ watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async 
   try {
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
     const road = await roadFor(p, where);
+    wxData = { pts: samplePoints(road), data: await forecastFor(samplePoints(road)).catch(() => null) };
     wx.value = await routeWeather(road, departMs(), consumption({ speed: speed.value }).baseTemp);
-    better.value = await bestDeparture(samplePoints(road), departMs(), consumption({ speed: speed.value }).baseTemp).catch(() => null);
     if (!wx.value) wxErr.value = "The forecast only reaches about a week ahead.";
     const icons = { snow: snowOutline, ice: snowOutline, storm: thunderstormOutline, rain: rainyOutline, wind: flagOutline, fog: cloudOutline };
     wxLines.value = await Promise.all((wx.value?.hazards || []).map(async (z) => ({ icon: icons[z.k], bad: z.bad, text: await hazardText(z) })));
@@ -348,7 +354,36 @@ const lastLeg = computed(() => {
   return { km: k, arrive: Math.max(0, Math.round((last ? last.target : startPct.value) - pctFor(k))) };
 });
 const via = computed(() => legs.value.map((l) => l.stop));
-function leaveAtBetter() { dated.value = true; leave.value = local(new Date(better.value.at)); better.value = null; }
+// the best time to set off, within 3 hours earlier to 4 later: typical traffic (rush hours, Friday and holiday
+// exodus, Sunday return), bad weather on the way and the energy the weather costs, all counted in minutes
+const traffic = computed(() => (roadShown.value ? trafficDelay(roadShown.value, departMs()) : { mins: 0, where: [] }));
+const startCost = (ms) => {
+  const t = trafficDelay(roadShown.value, ms);
+  const w = wxData?.data && ms - Date.now() < 6.3 * 864e5 ? weatherAt(wxData.data, wxData.pts, ms, consumption({ speed: speed.value }).baseTemp) : null;
+  const wxMin = w ? w.hazards.reduce((a, z) => a + (z.bad ? 45 : 15), 0) : 0;
+  const energyMin = w && plan.value ? ((w.factor - 1) * plan.value.needKwh / 90) * 60 * 3 : 0; // extra charging, weighted up for the cost
+  return { ms, mins: t.mins + wxMin + energyMin, t, w };
+};
+const better = computed(() => {
+  wx.value; // recomputed once the forecast is in
+  if (!roadShown.value || !dest.value) return null;
+  const base = startCost(departMs()); let best = null;
+  for (let h = -3; h <= 4; h += 0.5) {
+    if (!h) continue;
+    const ms = departMs() + h * 36e5; if (ms < Date.now() + 10 * 60e3) continue;
+    const c = startCost(ms);
+    if (c.mins < base.mins - 10 && (!best || c.mins < best.mins - 2 || (Math.abs(c.mins - best.mins) <= 2 && Math.abs(h) < Math.abs(best.h)))) best = { ...c, h };
+  }
+  if (!best) return null;
+  const why = [];
+  if (base.t.mins - best.t.mins >= 5) why.push(`misses the traffic ${base.t.where.length ? "around " + base.t.where.join(" and ") : ""} (about ${base.t.mins - best.t.mins} min)`.replace("  ", " "));
+  const kinds = new Set((best.w?.hazards || []).map((z) => z.k)), avoided = [...new Set((base.w?.hazards || []).filter((z) => !kinds.has(z.k)).map((z) => z.t.split(",")[0].toLowerCase()))];
+  if (avoided.length) why.push("no " + avoided.join(", ") + " on the way");
+  const e = base.w && best.w ? Math.round((base.w.factor - best.w.factor) * 100) : 0;
+  if (e > 0) why.push(`about ${e} % less energy`);
+  return { at: best.ms, why: why.join(", ") || "an easier drive" };
+});
+function leaveAtBetter() { dated.value = true; leave.value = local(new Date(better.value.at)); }
 function pickStop(i, c) { picks.value = [...chain.value.legs.slice(0, i).map((l) => l.stop.id), c.id]; }
 // both map apps, the one picked in Settings first
 const navApps = computed(() => { const a = [{ id: "apple", name: "Apple Maps" }, { id: "google", name: "Google Maps" }]; return settings.mapsApp === "google" ? a.reverse() : a; });
@@ -356,7 +391,7 @@ const navApps = computed(() => { const a = [{ id: "apple", name: "Apple Maps" },
 const homePrice = () => (dec(settings.nightPrice) > 0 ? dec(settings.nightPrice) : price("AC"));
 const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new Date());
 // driving plus each charging stop (and 5 minutes to get in and out)
-const tripMin = () => (routeMin.value || 0) + (legs.value.reduce((a, l) => a + l.mins + 5, 0) || (plan.value?.needStop ? 30 : 0));
+const tripMin = () => (routeMin.value || 0) + (traffic.value?.mins || 0) + (legs.value.reduce((a, l) => a + l.mins + 5, 0) || (plan.value?.needStop ? 30 : 0));
 const arrive = computed(() => {
   if (!routeMin.value) return "";
   const t = new Date(leaveAt().getTime() + tripMin() * 60e3);

@@ -7,6 +7,7 @@ import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
 import { offRoute, isPit, planChain, isServiceArea, chargeMins, planCharges } from "../../app/src/lib/roadside.js";
 import { bestDeparture } from "../../app/src/lib/routeWeather.js";
+import { trafficDelay, orthodoxEaster } from "../../app/src/lib/traffic.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -643,6 +644,16 @@ await t("how far to charge at each stop: what the next stretch needs, past 80 % 
   assert.equal(planCharges([st("a", 300), st("b", 320)], { ...o, lineKm: 560, merge: false }).legs.length, 2, "not when you picked the stops yourself");
   // but not when it means a long, slow charge past 80 %: two quick stops are faster
   assert.equal(planCharges([st("a", 280), st("b", 330)], { ...o, lineKm: 620 }).legs.length, 2, "the last 20 % costs more than a stop");
+});
+await t("typical traffic: rush hours, the Friday and holiday exodus, quiet early mornings", async () => {
+  assert.deepEqual([2025, 2026, 2027].map(orthodoxEaster), ["2025-04-20", "2026-04-12", "2027-05-02"]);
+  const pts = Array.from({ length: 501 }, (_, i) => ({ lat: 37.98 + i * 0.0053, lon: 23.73 - i * 0.0016, km: i })); // Athens to the north
+  const line = { pts, km: 500, minutes: 330 }, at = (iso) => trafficDelay(line, Date.parse(iso));
+  assert.ok(at("2026-12-14T07:45:00+02:00").mins >= 10, "Monday morning rush out of Athens");
+  assert.equal(at("2026-12-14T05:30:00+02:00").mins, 0, "before the rush");
+  assert.ok(at("2026-12-18T16:00:00+02:00").where.includes("Athens"), "Friday afternoon out of town");
+  assert.ok(at("2027-04-29T15:00:00+03:00").mins > at("2027-04-27T15:00:00+03:00").mins, "the day before Easter is worse");
+  assert.equal(at("2026-12-13T07:45:00+02:00").mins < 5, true, "a Sunday morning is quiet");
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

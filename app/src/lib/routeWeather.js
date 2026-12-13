@@ -61,7 +61,7 @@ export async function weatherAlong(pts, departMs, baseTemp = null) {
 }
 // the hourly forecast for a set of points, asked for once (a week of hours, so other departures need no new call)
 const fc = new Map();
-async function forecastFor(pts) {
+export async function forecastFor(pts) {
   const key = pts.map((p) => `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`).join(";");
   const hit = fc.get(key); if (hit && Date.now() - hit.at < 30 * 60e3) return hit.data;
   const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat.toFixed(3)).join(","), longitude: pts.map((p) => p.lon.toFixed(3)).join(","),
@@ -72,7 +72,7 @@ async function forecastFor(pts) {
   fc.set(key, { data, at: Date.now() });
   return data;
 }
-function weatherAt(data, pts, departMs, baseTemp) {
+export function weatherAt(data, pts, departMs, baseTemp) {
   const hours = pts.map((p, i) => {
     const H = data[i]?.hourly; if (!H) return null;
     const at = departMs + p.min * 60e3, j = near(H.time, at);

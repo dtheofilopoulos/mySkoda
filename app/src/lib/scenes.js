@@ -2,6 +2,7 @@ import { snowOutline, thermometerOutline, navigateOutline, moonOutline } from "i
 // One-tap scenes: a few commands in a row, each with its own toast. Every command uses one of Škoda's hourly requests.
 import { S, act, has, X, settings, dec, toast } from "./store.js";
 import { startTripMode, nextDeparture } from "./extra.js";
+import { nextTripCharge } from "./plans.js";
 
 const nightHome = () => {
   const p = (S.data?.profiles?.profiles || S.plans?.profiles?.profiles || []).find((x) => /home|σπίτι/i.test(x.name || "")) || null;
@@ -19,7 +20,8 @@ export function scenes() {
     list.push({ id: "cool", icon: thermometerOutline, label: "Cool down", sub: `Cabin ${Math.min(t, 20)} °C`, steps: [["ac_start", { temperature: Math.min(t, 20) }, "Climate"]] });
   }
   if (has("CHARGING")) {
-    list.push({ id: "road", icon: navigateOutline, label: "Road trip", sub: "100 % for the next trip", run: () => startTripMode(nextDeparture().at) });
+    const nt = nextTripCharge(nextDeparture().at);
+    if (nt) list.push({ id: "road", icon: navigateOutline, label: "Road trip", sub: `${nt.limit} % for ${nt.name}`, run: () => startTripMode(nt.until, nt.limit, nt.name) });
     const n = nightHome();
     list.push({ id: "night", icon: moonOutline, label: "Overnight", sub: `Charge to 80 %${n ? `, at home ${settings.nightStart}–${settings.nightEnd}` : ""}`,
       steps: [["charge_limit", { limit: 80 }, "Charge limit 80 %"], ...(n ? [["charging_profile", { id: n.p.id, times: [{ id: n.slot.id, enabled: true, start: settings.nightStart, end: settings.nightEnd }] }, "Night hours at home"]] : [])] });

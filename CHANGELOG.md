@@ -33,6 +33,8 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **The version on the splash screen**, under the name.
 - **The climate counts in every trip**: what heating or air conditioning draws to keep the cabin at your temperature (from the car's climate setting) in the weather on the way, by the hour on the road, against how your usual consumption was measured, so the stops and the charge you'll arrive with follow it. The plan shows it ("Climate at 21 °C: about 20 kWh, 2.5 kW at 1 °C"); a cooler cabin means more range. Saved trips and the on-the-way card use it too.
 - **Trip plan as PDF**: the whole plan in the same report look as the others: the car, distance, drive, arrival, stops and cost, then each stop with the battery when you arrive, what to charge to, how long and when you'll be there, then the tolls; with the weather, the climate, traffic, a better time to leave and the battery warm-up tip.
+- **"Road trip" and "Full charge for the next trip" know your saved trip**: with a trip coming up in the next day and a half, they raise the limit only to what it needs (say 90 % for Thessaloniki) and put it back after you leave; full only when no trip is saved, and not shown when the trip is covered already.
+- **The morning check of a saved trip counts the climate too**, at your cabin temperature, the same way as the planner.
 - The trip planner asks for the road once, for the distance, weather, tolls and charging stops together.
 
 ## [2.1.0] – 2026-12-12

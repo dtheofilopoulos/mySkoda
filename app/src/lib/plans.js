@@ -88,7 +88,7 @@ export function tripNotes() {
     const sp = speedOf(t), dry = planTrip({ km: t.km, roundTrip: t.round, reservePct: Number(settings.reservePct) || 15, speed: sp });
     // the distance too, so the bridge can work it out again from the car's own range estimate (it follows how you've been driving)
     return { id: t.id, name: t.name, when: t.when, needPct: p ? (p.tooFar ? 101 : p.needPct) : null, drivePct: dry ? (100 * dry.needKwh) / dry.cap.kwh : null, reservePct: dry?.reservePct ?? null,
-      km: dry?.dist ?? null, auto: !!t.auto, baseTemp: consumption({ speed: sp }).baseTemp, wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
+      km: dry?.dist ?? null, auto: !!t.auto, baseTemp: consumption({ speed: sp }).baseTemp, climate: { cabin: Number(S.temp ?? 21), kmh: sp || 90, cons: consumption({ speed: sp }).v }, wx: t.wx || null, stop: t.stop ? { name: t.stop.name, km: t.stop.km } : null };
   }).filter((t) => t.needPct != null);
 }
 export function tripRules() {
@@ -126,4 +126,13 @@ export function tripUnderway(pos, soc, cap, cons, reservePct, stopMinPct = reser
   const arrive = Math.round(soc - (to * cons * (t.wxf || 1)) / cap); // cons is kWh per 100 km (× the weather and climate on the way), so km·cons/cap is the % used
   const floor = next ? Math.max(stopMinPct, reservePct) : reservePct;
   return { t, next, km: Math.round(to), leftKm: Math.round(left), arrive, floor, warn: arrive < floor };
+}
+
+/** What to charge to for the next trip: a saved trip in the next day and a half sets it (just what it needs, rounded up
+ *  to the next 10 %), otherwise a full battery for your usual departure. { until, limit, name } */
+export function nextTripCharge(fallbackAt) {
+  const t = soonTrip(), p = t ? planFor(t) : null;
+  if (t && p && !p.enough) return { until: new Date(t.when), limit: p.tooFar ? 100 : p.target, name: t.name };
+  if (t && p?.enough) return null; // the saved trip is covered already
+  return { until: fallbackAt, limit: 100, name: "the next trip" };
 }

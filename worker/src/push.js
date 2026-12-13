@@ -278,12 +278,29 @@ export function hazardsOf(h) {
   if ([45, 48].includes(code) || (h.vis != null && h.vis < 1000)) out.push({ k: "fog", t: "Fog" });
   return out;
 }
-// baseTemp: the temperature the trip's consumption was measured at, so the cold isn't counted twice
-export function weatherFactor(hours, baseTemp = null) {
+// The same rules as the app's planner (app/src/lib/routeWeather.js): the climate keeping the cabin at the trip's
+// temperature, a cold battery, rain and headwind; baseTemp: the temperature the usual consumption was measured at.
+export function climateKw(outside, cabin = 21) {
+  if (outside == null) return 0.3;
+  if (outside < cabin - 3) return Math.min(3.5, 0.3 + 0.13 * (cabin - 3 - outside));
+  if (outside > cabin + 3) return Math.min(2, 0.3 + 0.08 * (outside - cabin - 3));
+  return 0.3;
+}
+export function weatherFactor(hours, baseTemp = null, o = null) {
   if (!hours.length) return 1;
   const avg = (f) => hours.reduce((a, h) => a + (f(h) || 0), 0) / hours.length;
-  const chill = (t) => Math.min(0.35, Math.max(0, 15 - t) * 0.013);
-  const cold = Math.max(-0.15, chill(avg((h) => h.temp)) - (baseTemp != null ? chill(baseTemp) : 0)), wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
+  const temp = avg((h) => h.temp);
+  let cold;
+  if (o?.kmh > 0 && o?.cons > 0) {
+    const per100 = (t, cabin) => (climateKw(t, cabin) / o.kmh) * 100;
+    const hvac = avg((h) => per100(h.temp, o.cabin ?? 21)) - per100(baseTemp ?? 15, 21);
+    const battery = Math.max(0, 10 - temp) * 0.004 - (baseTemp != null ? Math.max(0, 10 - baseTemp) * 0.004 : 0);
+    cold = Math.max(-0.15, hvac / o.cons + battery);
+  } else {
+    const chill = (t) => Math.min(0.35, Math.max(0, 15 - t) * 0.013);
+    cold = Math.max(-0.15, chill(temp) - (baseTemp != null ? chill(baseTemp) : 0));
+  }
+  const wet = avg((h) => ((h.rain ?? 0) > 0.5 ? 1 : 0)) * 0.06;
   const head = avg((h) => (h.wind != null && h.wdir != null && h.dir != null ? h.wind * Math.cos(((h.wdir - h.dir) * Math.PI) / 180) : 0));
   return Math.max(0.85, 1 + Math.min(0.45, cold + wet + Math.max(0, head - 10) * 0.005));
 }
@@ -298,7 +315,7 @@ export function tripNeed(t, state, w) {
   return drive > 0 ? Math.ceil(drive + t.reservePct) : t.needPct;
 }
 export const limitFor = (needPct) => Math.min(100, Math.max(50, Math.ceil(needPct / 10) * 10));
-export async function routeWeatherNow(pts, departMs, fetcher = fetch, baseTemp = null) {
+export async function routeWeatherNow(pts, departMs, fetcher = fetch, baseTemp = null, o = null) {
   const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat).join(","), longitude: pts.map((p) => p.lon).join(","),
     hourly: "temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility", forecast_days: "3", timezone: "GMT" });
   const r = await fetcher("https://api.open-meteo.com/v1/forecast?" + qs, { signal: AbortSignal.timeout(15000) });
@@ -312,7 +329,7 @@ export async function routeWeatherNow(pts, departMs, fetcher = fetch, baseTemp =
   }).filter(Boolean);
   const hazards = [];
   for (const h of hours) for (const z of hazardsOf(h)) if (!hazards.some((x) => x.k === z.k)) hazards.push({ ...z, from: h });
-  return { hours, hazards, factor: weatherFactor(hours, baseTemp) };
+  return { hours, hazards, factor: weatherFactor(hours, baseTemp, o) };
 }
 
 // weekday (0 = Monday) → usual departure "HH:MM"
@@ -331,6 +348,7 @@ export async function subscribe(env, { subscription, vin, apiKey, events, name, 
         drivePct: Number.isFinite(Number(t.drivePct)) && t.drivePct !== null ? Number(t.drivePct) : null, reservePct: Number.isFinite(Number(t.reservePct)) && t.reservePct !== null ? Number(t.reservePct) : null,
         wx: Array.isArray(t.wx) ? t.wx.slice(0, 8).filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon)).map((p) => ({ lat: p.lat, lon: p.lon, min: Math.round(Number(p.min) || 0), km: Math.round(Number(p.km) || 0), dir: Number(p.dir) || 0, name: p.name ? String(p.name).slice(0, 40) : null })) : null,
         km: Number(t.km) > 0 ? Math.min(5000, Number(t.km)) : null, auto: !!t.auto, baseTemp: Number.isFinite(Number(t.baseTemp)) && t.baseTemp !== null ? Number(t.baseTemp) : null,
+        climate: t.climate && Number(t.climate.kmh) > 0 && Number(t.climate.cons) > 0 ? { cabin: Math.max(10, Math.min(30, Number(t.climate.cabin) || 21)), kmh: Math.min(200, Number(t.climate.kmh)), cons: Math.min(60, Number(t.climate.cons)) } : null,
         stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), km: Math.round(Number(t.stop.km) || 0) } : null })),
     tripSent: old?.tripSent || [], topSent: old?.topSent || [], charges: old && old.vin === vin ? old.charges || [] : [],
     state: old && old.vin === vin ? old.state : null, lastRun: old?.lastRun ?? null, at: Date.now() };
@@ -355,7 +373,7 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
           if (j.kind === "tripStop") {
             const t = j.trip, soc = rec.state?.socPct;
             // the weather along the road, checked again now: what to watch for, and what it does to the battery
-            const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp).catch(() => null) : null;
+            const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp, t.climate).catch(() => null) : null;
             const needPct = tripNeed(t, rec.state, w);
             const warn = w?.hazards.length ? ` ${w.hazards.slice(0, 2).map((z) => `${z.t} ${z.from.name ? `near ${z.from.name}` : `about ${z.from.km} km in`}`).join("; ")}.` : "";
             if (soc != null) {
@@ -375,7 +393,7 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
           }
           if (j.kind === "parking") { msgs.push({ title: "Parking ends in 10 minutes", body: rec.parking.note || "Time to move the car or top up the ticket.", tag: "parking", urgent: true }); rec.parking = null; }
           if (j.kind === "tripTopUp" && act) {
-            const t = j.trip, w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp).catch(() => null) : null;
+            const t = j.trip, w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp, t.climate).catch(() => null) : null;
             const want = limitFor(tripNeed(t, rec.state, w)), set = rec.state?.targetPct;
             if (set != null && want > set) {
               try { await act(rec, "charge_limit", { limit: want }); msgs.push({ title: `Charge limit ${want} % · ${t.name}`, body: `Raised from ${set} %: ${w && w.factor > 1.05 ? "the forecast on the way is colder or wetter than planned" : "your recent driving uses more than planned"}.`, tag: "limit" }); }
@@ -386,7 +404,7 @@ export async function runChecks(env, look, { act = null, car = true, at = Date.n
           if (j.kind === "limit" && j.rule.trip) {
             // a saved trip's limit: worked out again now, with the forecast and the car's latest range estimate
             const t = (rec.trips || []).find((x) => x.id === j.rule.trip);
-            if (t) { const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp).catch(() => null) : null; j.rule = { ...j.rule, limit: Math.max(j.rule.limit, limitFor(tripNeed(t, rec.state, w))) }; }
+            if (t) { const w = t.wx?.length ? await routeWeatherNow(t.wx, Date.parse(t.when), fetch, t.baseTemp, t.climate).catch(() => null) : null; j.rule = { ...j.rule, limit: Math.max(j.rule.limit, limitFor(tripNeed(t, rec.state, w))) }; }
           }
           if (j.kind === "limit" && act) {
             try { await act(rec, "charge_limit", { limit: j.rule.limit }); msgs.push({ title: `Charge limit ${j.rule.limit} %`, body: j.rule.label || "Set by your schedule.", tag: "limit" }); }

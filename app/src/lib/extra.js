@@ -124,11 +124,12 @@ function typicalAcKw() {
 // ------------------------------------------------------------------ "full charge for the next trip"
 const tripKey = () => "myskoda.tripmode." + settings.vin;
 export const tripMode = reactive({ v: safeJson(localStorage.getItem(tripKey())) });
-export async function startTripMode(until) {
+/** Raise the charge limit for a trip (100 %, or what a saved trip needs), and put it back after leaving. */
+export async function startTripMode(until, limit = 100, name = "the next trip") {
   const prev = S.data?.charging?.targetPct;
-  if (!prev || prev >= 100) { toast("The charge limit is already 100 %."); return; }
-  if (!(await act("charge_limit", { limit: 100 }, "Full charge for the next trip"))) return;
-  tripMode.v = { revertTo: prev, until: until.getTime(), vin: settings.vin };
+  if (!prev || prev >= limit) { toast(`The charge limit is already ${prev ?? limit} %.`); return; }
+  if (!(await act("charge_limit", { limit }, `${limit} % for ${name}`))) return;
+  tripMode.v = { revertTo: prev, until: until.getTime(), vin: settings.vin, limit };
   localStorage.setItem(tripKey(), JSON.stringify(tripMode.v));
 }
 export function cancelTripMode(revert = true) {

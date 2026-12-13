@@ -27,15 +27,15 @@
       </ion-segment>
       <p class="muted small" style="margin:var(--s3) 0 0">80 % is best for everyday driving. Go higher before a long trip.</p>
     </div>
-    <ion-list v-if="tripMode.v.until || (c.targetPct && c.targetPct < 100)" class="inset" lines="full" style="margin-top:calc(-1 * var(--s2))">
+    <ion-list v-if="tripMode.v.until || (nt && c.targetPct && c.targetPct < nt.limit)" class="inset" lines="full" style="margin-top:calc(-1 * var(--s2))">
       <ion-item v-if="tripMode.v.until">
         <ion-icon slot="start" :icon="rocketOutline" />
-        <ion-label class="ion-text-wrap">Full charge for the next trip<span class="sub">100 % until {{ whenShort(tripMode.v.until) }}, then back to {{ tripMode.v.revertTo }} %</span></ion-label>
+        <ion-label class="ion-text-wrap">{{ tripMode.v.limit && tripMode.v.limit < 100 ? `${tripMode.v.limit} % for the next trip` : "Full charge for the next trip" }}<span class="sub">{{ tripMode.v.limit || 100 }} % until {{ whenShort(tripMode.v.until) }}, then back to {{ tripMode.v.revertTo }} %</span></ion-label>
         <ion-button slot="end" class="soft" size="small" @click="cancelTripMode(true)">Cancel</ion-button>
       </ion-item>
-      <ion-item v-else-if="c.targetPct && c.targetPct < 100" button :detail="false" @click="fullForTrip">
+      <ion-item v-else-if="nt && c.targetPct && c.targetPct < nt.limit" button :detail="false" @click="fullForTrip">
         <ion-icon slot="start" :icon="rocketOutline" />
-        <ion-label class="ion-text-wrap">Full charge for the next trip<span class="sub">100 % until {{ whenShort(nextDeparture().at) }}, then back to {{ c.targetPct }} %</span></ion-label>
+        <ion-label class="ion-text-wrap">{{ nt.limit < 100 ? `${nt.limit} % for ${nt.name}` : "Full charge for the next trip" }}<span class="sub">{{ nt.limit }} % until {{ whenShort(nt.until) }}{{ nt.limit < 100 ? ", what the trip needs" : "" }}, then back to {{ c.targetPct }} %</span></ion-label>
       </ion-item>
     </ion-list>
 
@@ -104,6 +104,7 @@ import { flashOutline, leafOutline, speedometerOutline, unlinkOutline, batteryCh
 import Toggle from "../Toggle.vue";
 import { S, act, busy, X, op, ago, openModal, batteryKwh, price, money, chargeSessions, settings, dec } from "../../lib/store.js";
 import { sessionCost, hasNightTariff, tripMode, startTripMode, cancelTripMode, nextDeparture } from "../../lib/extra.js";
+import { nextTripCharge } from "../../lib/plans.js";
 import { num, nice, hhmmOf, minutes, when, MODE_LABEL, socLevel } from "../../lib/format.js";
 
 const c = computed(() => S.data?.charging);
@@ -116,7 +117,9 @@ const ang = computed(() => (2 * Math.PI * (c.value?.targetPct || 0)) / 100);
 const amps = computed(() => op("setChargingCurrent")?.params?.includes("maxChargingCurrentAmpere"));
 const pr = computed(() => price(c.value?.type === "DC" ? "DC" : "AC") ?? (hasNightTariff() ? dec(settings.nightPrice) : null));
 const whenShort = (t) => new Date(t).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
-function fullForTrip() { startTripMode(nextDeparture().at); }
+// a saved trip coming up decides how much (only what it needs); otherwise full for your usual departure
+const nt = computed(() => { S.tick; S.rev; return nextTripCharge(nextDeparture().at); });
+function fullForTrip() { startTripMode(nt.value.until, nt.value.limit, nt.value.name); }
 const liveChips = computed(() => {
   const x = c.value; if (!charging.value) return [];
   return [x.fullAt ? `${num(x.targetPct)} % at ${hhmmOf(x.fullAt)}` : null, x.minutesToFull != null ? `${minutes(x.minutesToFull)} left` : null, x.rateKmh ? `+${num(x.rateKmh)} km/h` : null].filter(Boolean);

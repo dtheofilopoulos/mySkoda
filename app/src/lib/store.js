@@ -423,7 +423,21 @@ export async function checkForUpdate(force = false) {
     const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
     S.update = v.version && v.version !== VERSION ? v : null;
   } catch { /* offline: try later */ }
+  if (!S.update) newerBuild();
   return S.update;
+}
+// A newer build of the same version (fixes and small changes go out without a new number): move to it quietly,
+// once per build, when nothing is open, rather than only on the second time the app is opened.
+async function newerBuild() {
+  try {
+    const b = (await (await fetch("build.json?t=" + Date.now(), { cache: "no-store" })).json())?.build;
+    // eslint-disable-next-line no-undef
+    const mine = typeof __BUILD__ !== "undefined" ? __BUILD__ : null;
+    if (!b || !mine || b <= mine || sessionStorage.getItem("myskoda.build") === b) return;
+    if (S.modal || document.hidden) { setTimeout(newerBuild, 60e3); return; }
+    sessionStorage.setItem("myskoda.build", b);
+    applyUpdate();
+  } catch { /* offline, or a build from before build.json: next time */ }
 }
 export async function applyUpdate() {
   try {

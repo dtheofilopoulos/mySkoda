@@ -11,7 +11,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
-  if (url.pathname.endsWith("/version.json")) return; // always fresh
+  if (url.pathname.endsWith("/version.json") || url.pathname.endsWith("/build.json")) return; // always fresh
   // the car's photo kept from the last time Škoda's picture loaded, for when the link has expired or is missing
   if (url.pathname.endsWith("/car-photo")) {
     e.respondWith(caches.open("myskoda-car").then((c) => c.match("photo-" + (url.searchParams.get("vin") || ""))).then((hit) => hit || new Response("", { status: 404 })));

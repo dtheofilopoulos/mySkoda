@@ -28,7 +28,12 @@ const routes = [
   { path: "/:pathMatch(.*)*", redirect: "/home" },
 ];
 
-const router = createRouter({ history: createWebHashHistory(), routes });
+// No back-and-forward history in the browser: on iPhone, a Home Screen app turns it into an edge swipe that drags
+// the whole app sideways to a picture of the last screen. The app still moves between screens as usual (so every tab
+// keeps its page, ready to switch or swipe to), but the browser only ever holds the current one.
+const history = createWebHashHistory();
+history.push = (to, data) => history.replace(to, data);
+const router = createRouter({ history, routes });
 router.beforeEach((to) => {
   const signedIn = bridgeUrl() && (settings.refresh || (settings.apiKey && settings.vin));
   if (!signedIn && to.path !== "/welcome" && !to.path.startsWith("/shared/")) return "/welcome";

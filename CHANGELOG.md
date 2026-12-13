@@ -74,6 +74,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **One style of icon everywhere**: the scenes, the dashboard cards, Insights, Reports and What's new use the same line icons as the rest of the app instead of emoji.
 
 ### Fixed
+- **Swiping between tabs, made dependable**: tabs no longer get rebuilt behind your back (which left nothing to swipe to and made switching slower); a second finger or a touch the phone takes away mid-swipe puts everything back instead of leaving the page half-moved; a quick second swipe can't jam it; and Charging's views stay as you left them.
 - **The whole app slid sideways** when swiping from the edge of the screen: the iPhone treated moving between tabs as pages to go back to, and dragged the app towards a picture of the last one. Moving between screens no longer builds that history, so only the content moves when you swipe.
 - **Reports looked oversized on the phone**: the preview is now laid out like the printed page and shrunk to fit, so it reads like the PDF; the PDF button's label is normal size again.
 - **Tapping a notification** now opens the right screen (Charging for charging alerts, Location when the car moved, Trips for trip reminders, Car details for the service), also when the app is already open.

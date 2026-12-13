@@ -2,7 +2,7 @@
   <ion-page data-tab="charging">
     <AppHeader>
       <ion-toolbar class="sub-tb">
-        <ion-segment :value="view" @ionChange="(e) => router.replace('/charging' + (e.detail.value === 'now' ? '' : '/' + e.detail.value))">
+        <ion-segment :value="view" @ionChange="(e) => router.push('/charging' + (e.detail.value === 'now' ? '' : '/' + e.detail.value))">
           <ion-segment-button v-for="[k, l] in views" :key="k" :value="k"><ion-label>{{ l }}</ion-label></ion-segment-button>
         </ion-segment>
       </ion-toolbar>

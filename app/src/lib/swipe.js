@@ -23,7 +23,18 @@ export function enableSwipe() {
   // otherwise it springs back. The header and the tab bar stay where they are.
   let s = null;
   const W = () => window.innerWidth;
-  const pageOf = (tab) => document.querySelector(`ion-tabs ion-router-outlet > .ion-page[data-tab="${tab}"]`);
+  const lastShown = {};
+  const shown = () => document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden)");
+  const remember = () => { const p = shown(); if (p?.dataset.tab) lastShown[p.dataset.tab] = p; };
+  let watched = null;
+  const watch = () => { // follow which page each tab shows (only the tab pages, so it stays cheap)
+    const o = document.querySelector("ion-tabs ion-router-outlet");
+    if (!o || o === watched) return; watched = o; remember();
+    new MutationObserver((ms) => { if (ms.some((m) => m.type === "childList" || m.target.parentElement === o)) remember(); })
+      .observe(o, { subtree: true, attributes: true, attributeFilter: ["class"], childList: true });
+  };
+  const iv = setInterval(() => { watch(); if (watched) clearInterval(iv); }, 500);
+  const pageOf = (tab) => (lastShown[tab]?.isConnected ? lastShown[tab] : null) || document.querySelector(`ion-tabs ion-router-outlet > .ion-page[data-tab="${tab}"]`);
   const contentOf = (pg) => pg?.querySelector(":scope > ion-content");
   const move = (el, x, ms = 0) => {
     if (!el) return;
@@ -31,24 +42,32 @@ export function enableSwipe() {
     el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
   };
   // show the neighbour tab under the finger without Ionic switching to it yet
+  const saved = new Map();
+  const keep = (el, k) => { const m = saved.get(el) || {}; if (!(k in m)) m[k] = [el.style.getPropertyValue(k), el.style.getPropertyPriority(k)]; saved.set(el, m); };
+  const set = (el, k, v, imp = "") => { if (!el) return; keep(el, k); el.style.setProperty(k, v, imp); };
+  const restore = (el) => { const m = el && saved.get(el); if (!m) return; for (const [k, [v, p]] of Object.entries(m)) v ? el.style.setProperty(k, v, p) : el.style.removeProperty(k); saved.delete(el); };
   const reveal = (pg) => {
     if (!pg) return;
-    pg.style.setProperty("display", "flex", "important"); pg.style.zIndex = "0"; pg.style.pointerEvents = "none";
-    pg.querySelector(":scope > ion-header")?.style.setProperty("visibility", "hidden");
+    set(pg, "display", "flex", "important"); set(pg, "z-index", "0"); set(pg, "pointer-events", "none");
+    set(pg.querySelector(":scope > ion-header"), "visibility", "hidden");
   };
-  const unreveal = (pg) => {
-    if (!pg) return;
-    for (const k of ["display", "z-index", "pointer-events"]) pg.style.removeProperty(k);
-    pg.querySelector(":scope > ion-header")?.style.removeProperty("visibility");
-  };
+  const unreveal = (pg) => { if (!pg) return; restore(pg); restore(pg.querySelector(":scope > ion-header")); };
   const clear = (st) => {
-    for (const c of [st.cur, st.prevC, st.nextC]) move(c, 0);
-    unreveal(st.prev); unreveal(st.next);
-    if (st.curPage) st.curPage.style.removeProperty("z-index");
+    for (const c of [st.cur, st.prevC, st.nextC]) if (c) { move(c, 0); c.style.transition = ""; }
+    unreveal(st.prev); unreveal(st.next); restore(st.curPage);
   };
 
+  // put a drag back where it started (a second finger, a cancelled touch)
+  const springBack = (st) => {
+    st.busy = true; st.busyAt = performance.now();
+    move(st.cur, 0, 200); move(st.prevC, -W(), 200); move(st.nextC, W(), 200);
+    setTimeout(() => { clear(st); if (s === st) s = null; }, 220);
+  };
   document.addEventListener("touchstart", (e) => {
-    if (s?.busy) return;
+    if (s?.busy && performance.now() - s.busyAt < 1200) return;
+    if (s?.busy) { clear(s); s = null; }
+    if (s && s.dir === "x") { springBack(s); return; } // another finger came down mid-swipe
+    watch();
     s = null;
     if (e.touches.length !== 1 || S.modal || R.html || document.getElementById("splash")) return;
     const t = e.touches[0];
@@ -58,6 +77,7 @@ export function enableSwipe() {
 
   document.addEventListener("touchmove", (e) => {
     if (!s || s.busy) return;
+    if (e.touches.length !== 1) { if (s.dir === "x") springBack(s); else s = null; return; }
     const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y, now = performance.now();
     if (!s.dir) {
       if (Math.abs(dx) < LOCK && Math.abs(dy) < LOCK) return;
@@ -69,7 +89,7 @@ export function enableSwipe() {
         s.cur = contentOf(s.curPage);
         s.prev = i > 0 ? pageOf(s.tabs[i - 1]) : null; s.next = i < bs.length - 1 ? pageOf(s.tabs[i + 1]) : null;
         s.prevC = contentOf(s.prev); s.nextC = contentOf(s.next);
-        if (s.curPage) s.curPage.style.zIndex = "1";
+        set(s.curPage, "z-index", "1");
       }
     }
     if (s.dir !== "x" || !s.cur) return;
@@ -88,13 +108,13 @@ export function enableSwipe() {
     const t = e.changedTouches?.[0], dx = (t ? t.clientX : st.lastX) - st.x, w = W();
     const j = st.i + (dx < 0 ? 1 : -1), ok = j >= 0 && j < st.tabs.length;
     const go = ok && (Math.abs(dx) > w * 0.3 || (Math.abs(st.v) > 0.35 && Math.sign(st.v) === Math.sign(dx) && Math.abs(dx) > 24));
-    st.busy = true;
+    st.busy = true; st.busyAt = performance.now();
     // the time to settle follows how fast you flicked
     const left = go ? w - Math.abs(dx) : Math.abs(dx), ms = Math.round(Math.max(180, Math.min(380, left / Math.max(0.8, Math.abs(st.v)))));
     const incoming = dx < 0 ? st.nextC : st.prevC;
     if (!go) {
       move(st.cur, 0, ms); move(incoming, dx < 0 ? w : -w, ms);
-      setTimeout(() => { clear(st); s = null; }, ms + 20);
+      setTimeout(() => { clear(st); if (s === st) s = null; }, ms + 20);
       return;
     }
     move(st.cur, dx < 0 ? -w : w, ms); move(incoming, 0, ms);
@@ -103,7 +123,7 @@ export function enableSwipe() {
       bs[j]?.click();
       if (!incoming) {
         // that tab wasn't built yet: it slides in on its own
-        clear(st); s = null;
+        clear(st); if (s === st) s = null;
         let n = 0; const late = () => { const c = contentOf(document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden)"));
           if ((!c || c === st.cur) && n++ < 30) return requestAnimationFrame(late);
           if (c && c !== st.cur) { move(c, dx < 0 ? w * 0.5 : -w * 0.5); void c.offsetWidth; requestAnimationFrame(() => move(c, 0, 260)); } };
@@ -115,13 +135,19 @@ export function enableSwipe() {
       const done = () => {
         const now = document.querySelector("ion-tabs ion-router-outlet > .ion-page:not(.ion-page-hidden)");
         if (now === st.curPage && n++ < 40) return requestAnimationFrame(done);
-        clear(st); s = null;
+        clear(st); if (s === st) s = null;
       };
       requestAnimationFrame(done);
     }, ms);
   };
   document.addEventListener("touchend", finish, { passive: true });
-  document.addEventListener("touchcancel", finish, { passive: true });
+  // the phone took the touch away (a call, a notification pulled down): everything goes back where it was
+  document.addEventListener("touchcancel", () => {
+    if (!s || s.busy) return;
+    const st = s;
+    if (st.dir !== "x" || !st.cur) { s = null; return; }
+    springBack(st);
+  }, { passive: true });
 }
 
 /** A sideways swipe on one element (like the month in Reports): cb(-1) for left, cb(1) for right. */

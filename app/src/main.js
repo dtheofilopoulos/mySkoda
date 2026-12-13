@@ -26,11 +26,6 @@ document.addEventListener("ionScroll", (e) => {
 // no zooming: Safari ignores user-scalable=no in the browser, so stop pinch and double-tap zoom here too
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
-// No back-and-forward history between screens: on iPhone, a Home Screen app turns that history into an edge swipe
-// that drags the whole app sideways to a picture of the last screen. Every move between screens replaces the
-// current one instead, so that gesture has nothing to go back to; moving between tabs is by tap or by swiping the content.
-const replace = router.replace.bind(router);
-router.push = (to) => replace(to);
 setRouter(router);
 enableSwipe();
 // #/do/climate-start?k=… : a Siri or Shortcuts link runs its action, then you're on the dashboard
@@ -39,7 +34,7 @@ router.beforeEach((to) => {
   const m = /^\/do\/([a-z0-9-]+)$/.exec((to.redirectedFrom || to).path);
   if (!m || to.query.k == null) return true;
   setTimeout(() => runShortcut(m[1], String(to.query.k || "")), 0);
-  return { path: "/home", query: {}, replace: true };
+  return { path: "/home", query: {} };
 });
 // Larger Text in the iPhone's settings: the app's content grows with it (within limits, so layouts hold)
 function textSize() {
@@ -63,7 +58,7 @@ document.addEventListener("keydown", (e) => {
 });
 // the iPhone's Reduce Motion: no page animations
 const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: true, animated: !still }).use(router);
+const app = createApp(App).use(IonicVue, { mode: "ios", swipeBackEnabled: false, animated: !still }).use(router);
 app.directive("longpress", longpress);
 router.isReady().then(async () => {
   app.mount("#app");
@@ -76,7 +71,7 @@ router.isReady().then(async () => {
 const SHEET_LINKS = new Set(["shortcuts", "details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
 function openFromLink(path) {
   const q = new URLSearchParams(path.split("?")[1] || ""), name = q.get("open");
-  if (name && SHEET_LINKS.has(name)) { openModal(name); router.replace(path.split("?")[0]); }
+  if (name && SHEET_LINKS.has(name)) { openModal(name); router.push(path.split("?")[0]); }
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => {
   if (e.data?.type !== "open" || typeof e.data.url !== "string") return;
@@ -101,7 +96,7 @@ async function buildTabs() {
       if (bs().every((b) => built().has(b.tab))) break;
     }
     bs()[0]?.click(); await wait(40);
-    if (router.currentRoute.value.fullPath !== start) await router.replace(start);
+    if (router.currentRoute.value.fullPath !== start) await router.push(start);
   } finally { S.premount = false; }
 }
 

@@ -81,7 +81,7 @@ export function chargeMins(fromPct, toPct, capKwh = 77, maxKw = null) {
  * How far to charge at each stop: only what gets you to the next stop with your minimum (or to the destination with
  * your spare), plus a little margin, so stops are short. Then, stop by stop, charging past 80 % instead of making the
  * next stop is tried: kept only when it's faster overall (the last 20 % is slow, a stop costs time to get in and out).
- * legs: from planChain ([{ stop }]); o: { lineKm, startPct, cap, cons (kWh/100 km), stopMin, reserve, overhead (min) }.
+ * legs: from planChain ([{ stop }]); o: { lineKm, startPct, cap, cons (kWh/100 km), stopMin, reserve, overhead (min), chargeTo (% at least, at every stop) }.
  * Returns the legs kept, each with arrive, target, mins, and dropped: how many stops charging higher saved.
  */
 export function planCharges(legs, o) {
@@ -93,7 +93,8 @@ export function planCharges(legs, o) {
     return list.map((l, i) => {
       const arrive = at - pct(K(l.stop) - pos);
       const nextKm = (list[i + 1] ? K(list[i + 1].stop) : o.lineKm) - K(l.stop), floor = list[i + 1] ? o.stopMin : o.reserve;
-      const target = Math.min(100, Math.ceil(Math.max(arrive + 5, floor + pct(nextKm) + margin)));
+      // at least what the next stretch needs, and never less than the charge you want from every stop (chargeTo)
+      const target = Math.min(100, Math.ceil(Math.max(arrive + 5, floor + pct(nextKm) + margin, o.chargeTo ?? 0)));
       const mins = chargeMins(arrive, target, o.cap, l.stop.maxKw);
       at = target; pos = K(l.stop);
       return { ...l, arrive: Math.round(arrive), target, mins, km: l.stop.routeKm - (i ? list[i - 1].stop.routeKm : 0) /* on the road, for showing */ };

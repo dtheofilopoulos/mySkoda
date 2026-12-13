@@ -790,6 +790,8 @@ await t("what a road takes: hills, the speed of each stretch, load and a roof bo
   assert.equal(planChain(cands.map(({ ek, ...c }) => c), 200, 100, 250).legs[0].stop.id, "b", "on the map alone it would be the one at 90 km");
   assert.equal(planChain(cands, 200, 100, 250).legs[0].stop.id, "a", "with the climb counted, only the one before it is in reach");
   const pc = planCharges([{ stop: cands[0] }], { lineKm: 200, startPct: 60, cap: 77, cons: 18, stopMin: 10, reserve: 10, merge: false });
+  const pc80 = planCharges([{ stop: cands[0] }], { lineKm: 200, startPct: 60, cap: 77, cons: 18, stopMin: 10, reserve: 10, merge: false, chargeTo: 80 });
+  assert.ok(pc.legs[0].target < 80 && pc80.legs[0].target === 80, `never below the charge-to at a stop: ${pc.legs[0].target} → ${pc80.legs[0].target}`);
   assert.equal(pc.legs[0].km, 70, "shown in km on the road"); assert.ok(pc.legs[0].arrive < 60 - (70 * 18) / 77, "arrives lower than flat driving would say");
 });
 await t("tolls: next year's prices from 1 January, lanes of one plaza, which stations a road passes", async () => {

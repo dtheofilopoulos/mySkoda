@@ -122,6 +122,18 @@ function networkOf(s) {
 }
 export const mine = (s) => (settings.networks || []).length ? (settings.networks || []).includes(networkOf(s)) : false;
 
+/** Stations within maxOffM of a road (a route line), with live status: the whole registry is on the phone, so no lookups. */
+export async function registryAlong(line, maxOffM = 4000) {
+  const [all, status] = await Promise.all([stations(), liveStatus()]);
+  // the road every ~2 km, to throw out the far-away stations quickly
+  const pts = line.pts.filter((p, i) => i === 0 || i === line.pts.length - 1 || Math.floor(p.km / 2) !== Math.floor(line.pts[i - 1].km / 2));
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const p of pts) { s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lon); e = Math.max(e, p.lon); }
+  const pad = (maxOffM + 2500) / 90000;
+  return all.filter((st) => st.lat > s - pad && st.lat < n + pad && st.lon > w - pad * 1.3 && st.lon < e + pad * 1.3 && pts.some((p) => distanceM(p, st) < maxOffM + 2500))
+    .map((st) => ({ ...st, avail: freeOf(st, status), net: networkOf(st), mine: mine(st), registry: true }));
+}
+
 /** Stations near a point, nearest first, with live status. */
 export async function registryNear(lat, lon, radiusM = 4000, onlyMine = false) {
   const [all, status] = await Promise.all([stations(), liveStatus()]);

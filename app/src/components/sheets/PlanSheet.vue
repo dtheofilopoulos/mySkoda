@@ -42,28 +42,37 @@
         <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ plan.weather > 1.03 ? ", with the weather" : plan.weather < 0.97 ? ", with the milder weather" : "" }} · {{ settings.reservePct }} % kept to spare</div>
       </div>
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget"><ion-icon slot="start" :icon="flashOutline" />Set charge limit to {{ plan.target }} %</ion-button>
+
+      <!-- 3. the charging stops, leg after leg, when the battery won't reach -->
+      <template v-if="dest && plan.needStop">
+        <div class="field-label">{{ legs.length > 1 ? `${legs.length} charging stops` : "Charging stop" }}</div>
+        <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
+        <template v-else-if="legs.length">
+          <template v-for="(l, i) in legs" :key="i">
+            <div class="leghead"><b>Stop {{ i + 1 }}</b> · after {{ num(l.stop.routeKm) }} km<span>arrive with ≈{{ l.arrive }} %, ≈{{ l.mins }} min to 80 %</span></div>
+            <ion-list class="inset" lines="full">
+              <ion-item v-for="c in l.options" :key="c.id" button :detail="false" @click="pickStop(i, c)">
+                <ion-icon slot="start" :icon="c.id === l.stop.id ? checkmarkCircle : ellipseOutline" :color="c.id === l.stop.id ? 'success' : 'medium'" />
+                <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "on your side, right by the road" : c.across ? "on the other side of the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types?.length ? " · " + c.types.join(", ") : "" }}</span>
+                  <span class="chips mini"><span v-if="c.sea" class="chip acc">Service area</span><span v-if="c.registry" class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
+                    <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span><span v-if="c.registry && chargerHint(c.id)" class="chip" :class="chargerHint(c.id).k">{{ chargerHint(c.id).t }}</span></span></ion-label>
+                <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
+              </ion-item>
+            </ion-list>
+          </template>
+          <p v-if="!chain.gap" class="muted small" style="margin:0 var(--s1)">Then {{ num(lastLeg.km) }} km to {{ q || "your destination" }}, arriving with ≈{{ lastLeg.arrive }} %.</p>
+        </template>
+        <p v-if="!stopsLoading && chain.gap" class="muted small warnline" style="margin:0 var(--s1)">No fast charger {{ settings.pitStops !== false ? "on your side of the road " : "" }}between km {{ num(chain.gap.fromKm) }} and {{ num(chain.gap.toKm) }}.{{ settings.pitStops !== false ? " Turn off Pit stops only below to include ones a short detour away." : " Check a charging app for that stretch." }}</p>
+        <p v-else-if="!stopsLoading && !legs.length" class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers found along the road. Check a charging app before you go." }}</p>
+        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is as far as the battery safely goes, so you stop as few times as possible; service areas, your networks and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
+      </template>
+
+      <!-- then off you go, stops and all -->
       <template v-if="dest">
         <div class="btnrow nav2">
           <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
-        <p class="muted small" style="margin:0 var(--s1)">{{ via ? `Opens the route with the charging stop at ${via.name} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen.</p>
-      </template>
-
-      <!-- 3. the charging stop, when one is needed -->
-      <template v-if="dest && plan.needStop">
-        <div class="field-label">Charging stop</div>
-        <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
-        <ion-list v-else-if="stops.length" class="inset" lines="full">
-          <ion-item v-for="c in stops" :key="c.id" button :detail="false" @click="via = via?.id === c.id ? null : c">
-            <ion-icon slot="start" :icon="via?.id === c.id ? checkmarkCircle : flashOutline" :color="via?.id === c.id ? 'success' : 'warning'" />
-            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "on your side, right by the road" : c.across ? "on the other side of the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
-              <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
-                <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span><span v-if="c.registry && chargerHint(c.id)" class="chip" :class="chargerHint(c.id).k">{{ chargerHint(c.id).t }}</span></span></ion-label>
-            <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
-          </ion-item>
-        </ion-list>
-        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || (settings.pitStops !== false ? "No fast chargers on your side of the road in reach. Turn off Pit stops only below to see ones a short detour away." : "No fast chargers mapped on the way. Check a charging app before you go.") }}</p>
-        <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Tap one to stop there. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
+        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen.</p>
       </template>
 
       <!-- 4. on the road: weather and tolls -->
@@ -144,11 +153,12 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
-import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl } from "../../lib/extra.js";
+import { planTrip, consumption, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
+import { planChain } from "../../lib/roadside.js";
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
@@ -261,17 +271,33 @@ const tollSub = computed(() => {
   if (t.unknown) parts.push(`${t.unknown} more with no price here`);
   return parts.join(" · ");
 });
-// where to stop for a charge: the road, then fast chargers where the battery gets low
-const stops = ref([]), stopsLoading = ref(false), stopsErr = ref(""), via = ref(null);
-watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settings.pitStops], async () => {
+// where to stop for a charge: every fast charger along the road, then the stops leg after leg
+const cands = ref([]), stopsLoading = ref(false), stopsErr = ref(""), picks = ref([]);
+watch(() => [dest.value?.lat, dest.value?.lon, plan.value?.needStop, settings.pitStops], async () => {
   const p = S.data?.position, pl = plan.value;
-  if (!dest.value || !p?.lat || !pl?.needStop) { stops.value = []; return; }
-  const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${Math.round(pl.rangeNow / 10)}|${settings.pitStops !== false}`; if (key === lastKey) return; lastKey = key;
-  stopsLoading.value = true; stopsErr.value = ""; via.value = null;
-  try { const road = await roadFor(p, where); stops.value = await stopsOnRoute(road, pl.rangeNow, settings.pitStops !== false); remember(stops.value); via.value = stops.value[stops.value.length - 1] || null; }
-  catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
+  if (!dest.value || !p?.lat || !pl?.needStop) { cands.value = []; return; }
+  const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${settings.pitStops !== false}`; if (key === lastKey) return; lastKey = key;
+  stopsLoading.value = true; stopsErr.value = ""; picks.value = [];
+  try { const road = await roadFor(p, where); cands.value = await chargersAlong(road, settings.pitStops !== false); remember(cands.value.filter((c) => c.registry)); }
+  catch (e) { cands.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
   finally { stopsLoading.value = false; }
 }, { immediate: true });
+// from a stop, charged to 80 %, down to the spare
+const legReach = computed(() => { const pl = plan.value; return pl ? ((80 - pl.reservePct) / 100) * pl.cap.kwh * 100 / pl.cons.v : 0; });
+const chain = computed(() => (plan.value?.needStop && cands.value.length ? planChain(cands.value, dec(km.value), plan.value.rangeNow, legReach.value, picks.value) : { legs: [], gap: null }));
+const startPct = computed(() => { const pl = plan.value; return pl ? Math.max(pl.soc, Math.min(100, pl.target)) : 0; });
+const pctFor = (kmDriven) => (kmDriven * plan.value.cons.v) / plan.value.cap.kwh; // % of the battery a stretch uses
+const legs = computed(() => chain.value.legs.map((l, i) => {
+  const arrive = Math.max(0, Math.round((i ? 80 : startPct.value) - pctFor(l.km)));
+  const kwh = Math.max(0, ((80 - arrive) / 100) * plan.value.cap.kwh), kw = Math.min(l.stop.maxKw || 50, 150) * 0.7;
+  return { ...l, arrive, mins: Math.max(5, Math.round(((kwh / kw) * 60) / 5) * 5) };
+}));
+const lastLeg = computed(() => {
+  const ls = legs.value, from = ls.length ? ls[ls.length - 1].stop.routeKm : 0, k = Math.max(0, dec(km.value) - from);
+  return { km: k, arrive: Math.max(0, Math.round((ls.length ? 80 : startPct.value) - pctFor(k))) };
+});
+const via = computed(() => legs.value.map((l) => l.stop));
+function pickStop(i, c) { picks.value = [...chain.value.legs.slice(0, i).map((l) => l.stop.id), c.id]; }
 // both map apps, the one picked in Settings first
 const navApps = computed(() => { const a = [{ id: "apple", name: "Apple Maps" }, { id: "google", name: "Google Maps" }]; return settings.mapsApp === "google" ? a.reverse() : a; });
 // what the trip comes down to, for the card at the top
@@ -279,7 +305,7 @@ const homePrice = () => (dec(settings.nightPrice) > 0 ? dec(settings.nightPrice)
 const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new Date());
 const arrive = computed(() => {
   if (!routeMin.value) return "";
-  const stopMin = plan.value?.needStop ? 30 : 0; // a fast-charging stop on the way
+  const stopMin = legs.value.reduce((a, l) => a + l.mins + 5, 0) || (plan.value?.needStop ? 30 : 0); // charging stops on the way
   const t = new Date(leaveAt().getTime() + (routeMin.value + stopMin) * 60e3);
   const sameDay = t.toDateString() === leaveAt().toDateString();
   return t.toLocaleString(undefined, sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -289,8 +315,9 @@ const verdict = computed(() => {
   const plugBy = pl.startBy ? ` Plug in by ${fmt(pl.startBy)}.` : "";
   const charge = pl.hours ? `About ${pl.hours > 1.5 ? num(pl.hours, 1) + " h" : num(pl.hours * 60) + " min"} at ${num(pl.kw, 1)} kW.` : "";
   if (pl.needStop || pl.tooFar) {
-    const where = via.value ? ` at ${via.value.name}, after ${num(via.value.routeKm)} km` : "";
-    return { title: "Stop to charge on the way", sub: `${pl.soc >= Math.min(100, pl.target) ? "Leave as you are" : `Charge to ${Math.min(100, pl.target)} % before you leave`}, then fast-charge${where}.${pl.soc < Math.min(100, pl.target) ? plugBy : ""}` };
+    const n = via.value.length, first = via.value[0];
+    const where = n ? `${n > 1 ? ` ${n} times` : ""}: first at ${first.name}, after ${num(first.routeKm)} km` : "";
+    return { title: via.value.length > 1 ? `Stop to charge ${via.value.length} times` : "Stop to charge on the way", sub: `${pl.soc >= Math.min(100, pl.target) ? "Leave as you are" : `Charge to ${Math.min(100, pl.target)} % before you leave`}, then fast-charge${where}.${pl.soc < Math.min(100, pl.target) ? plugBy : ""}` };
   }
   if (pl.enough) return { title: "Ready to go", sub: `${num(pl.soc)} % is enough, with ${pl.reservePct} % to spare when you arrive${round.value ? " back" : ""}.` };
   return { title: `Charge to ${pl.target} % first`, sub: `${charge}${plugBy}`.trim() };
@@ -314,7 +341,7 @@ function saveIt() {
     // the points along the road, so the morning-of note can check the weather again
     wx: line && dest.value ? samplePoints(line).map((p) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), min: p.min, km: p.km, dir: Math.round(p.dir), name: nameNow(p) })) : null, wxf: wx.value?.factor || null,
     tolls: tolls.value && (tolls.value.n || tolls.value.unknown) ? { total: tolls.value.total, n: tolls.value.n, unknown: tolls.value.unknown } : tolls.value ? { total: 0, n: 0, unknown: 0 } : undefined,
-    stop: plan.value?.needStop && via.value ? { name: via.value.name, lat: via.value.lat, lon: via.value.lon, km: via.value.routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
+    stop: plan.value?.needStop && via.value.length ? { name: via.value[0].name, lat: via.value[0].lat, lon: via.value[0].lon, km: via.value[0].routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
   syncNotify();
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }
@@ -336,6 +363,9 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .tok { color: var(--ok); } .twarn { color: var(--warn); } .tbad { color: var(--bad); }
 .foot { margin-top: var(--s3); text-align: center; }
 .nav2 ion-button { flex: 1 1 0; }
+.leghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: var(--s3) var(--s1) var(--s2); font-size: 15px; }
+.leghead span { color: var(--muted); font-size: 13px; }
+.warnline { color: var(--warn); }
 .sub-item { --padding-start: 56px; font-size: 15px; }
 .dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
 .spare { width: 160px; }

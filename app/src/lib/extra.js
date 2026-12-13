@@ -1,9 +1,9 @@
 // Features built on data the app already has: battery health, tariffs, trip planning, weather,
 // nearby chargers, parking note, calendar, reports helpers and backup. Nothing here uses Škoda requests
 // unless it says so.
-import { offRoute, isPit, PIT_M } from "./roadside.js";
+import { offRoute, isPit, isServiceArea, PIT_M } from "./roadside.js";
 import { reactive } from "vue";
-import { inGreece, registryNear } from "./registry.js";
+import { inGreece, registryAlong } from "./registry.js";
 import { S, settings, save, safeJson, dec, chargeSessions, batteryKwh, price, act, toast } from "./store.js";
 import { distanceM } from "./format.js";
 
@@ -211,41 +211,53 @@ export async function routeLine(from, to) {
   const scale = km ? r.distance / 1000 / km : 1; for (const p of pts) p.km *= scale;
   return { pts, km: r.distance / 1000, minutes: r.duration / 60 };
 }
-/** Fast chargers along the road where the battery gets low. With pitOnly, only the ones on your side of the road and
- *  right at it (motorway service areas and the like), looked for more often along the way. */
-export async function stopsOnRoute(line, rangeKm, pitOnly = false) {
-  const at = (km) => line.pts.reduce((a, p) => (Math.abs(p.km - km) < Math.abs(a.km - km) ? p : a), line.pts[0]);
-  const from = rangeKm * (pitOnly ? 0.3 : 0.5), to = Math.min(rangeKm * 0.9, line.km - 15);
-  if (to <= from) return [];
-  const n = pitOnly ? Math.min(10, Math.max(3, Math.ceil((to - from) / 20))) : 3;
-  const marks = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / Math.max(1, n - 1));
-  const found = new Map(), radius = pitOnly ? Math.round(Math.max(3000, ((to - from) / n) * 600)) : 6000;
-  for (const k of marks) {
-    const p = at(k);
-    const near = inGreece(p) ? await registryNear(p.lat, p.lon, radius).catch(() => []) : [];
-    for (const c of near.length ? near : await chargersNear(p.lat, p.lon, radius).catch(() => [])) {
-      if (!c.fast || (c.maxKw && c.maxKw < 50) || found.has(c.id)) continue;
-      const o = offRoute(line, c), pit = isPit(o);
-      // pit stops only: on your side and right at the road; otherwise anything within a short detour
-      if ((pitOnly ? pit : o.d < 4000) && o.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: o.km, offM: o.d, pit, across: !pit && o.d < PIT_M });
-    }
+/** Every fast charger (50 kW and up) along the road, with how far along it is, how far off it, which side, and whether
+ *  it's a motorway service area. Pit stops only: just the ones on your side and right at the road. In Greece from the
+ *  national registry (already on the phone), elsewhere one OpenStreetMap lookup along the whole road. */
+export async function chargersAlong(line, pitOnly = false) {
+  const maxOff = pitOnly ? PIT_M : 4000;
+  const greek = line.pts.filter((_, i) => i % 50 === 0).filter((p) => inGreece(p)).length * 2 >= Math.ceil(line.pts.length / 50);
+  let raw = greek ? await registryAlong(line, maxOff).catch(() => []) : [];
+  if (!raw.length) raw = await chargersAlongOsm(line, maxOff);
+  const out = [];
+  for (const c of raw) {
+    if (!c.fast || (c.maxKw && c.maxKw < 50)) continue;
+    const o = offRoute(line, c), pit = isPit(o);
+    if (pitOnly ? !pit : o.d > 4000) continue;
+    out.push({ ...c, routeKm: o.km, offM: o.d, pit, across: !pit && o.d < PIT_M, sea: isServiceArea(c) });
   }
-  // your networks first, then right by the road, then the most powerful; shown in road order
-  return [...found.values()].sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (b.pit ? 1 : 0) - (a.pit ? 1 : 0) || (b.maxKw || 0) - (a.maxKw || 0) || b.routeKm - a.routeKm)
-    .slice(0, 6).sort((a, b) => a.routeKm - b.routeKm);
+  return out.sort((a, b) => a.routeKm - b.routeKm);
+}
+// one Overpass "around" along the road itself (a point every ~3 km)
+async function chargersAlongOsm(line, radius) {
+  const pts = line.pts.filter((p, i) => i === 0 || Math.floor(p.km / 3) !== Math.floor(line.pts[i - 1].km / 3));
+  const poly = pts.map((p) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`).join(",");
+  const q = `[out:json][timeout:50];(node["amenity"="charging_station"](around:${radius + 1500},${poly});way["amenity"="charging_station"](around:${radius + 1500},${poly}););out center tags;`;
+  const r = await fetch("https://overpass-api.de/api/interpreter", { signal: AbortSignal.timeout(60000), method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+  if (!r.ok) throw new Error("The charger map didn't answer. Try again in a minute.");
+  const j = await r.json();
+  return (j.elements || []).map((e) => {
+    const t = e.tags || {}, la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon;
+    const kws = Object.entries(t).filter(([k]) => /^socket:.*:output$/.test(k) || k === "charging_station:output").map(([, v]) => parseFloat(String(v).replace(",", "."))).filter((v) => v > 0);
+    const types = [t["socket:type2_combo"] ? "CCS" : null, t["socket:type2"] || t["socket:type2_cable"] ? "Type 2" : null, t["socket:chademo"] ? "CHAdeMO" : null].filter(Boolean);
+    const maxKw = kws.length ? Math.max(...kws) : null;
+    return { id: e.id, lat: la, lon: lo, name: t.name || t.operator || t.network || "Charging point", operator: t.operator || t.network || "", address: [t["addr:street"], t["addr:city"]].filter(Boolean).join(", "),
+      types, maxKw, fast: maxKw ? maxKw >= 40 : types.includes("CCS"), access: t.access };
+  }).filter((c) => c.lat != null && c.access !== "private");
 }
 /** Directions in the maps app you chose (Settings), with a charging stop on the way when there is one. */
 export function mapsUrl(to, via = null, mode = "driving", app = settings.mapsApp || "apple") {
+  const stops = (Array.isArray(via) ? via : via ? [via] : []).filter((v) => v?.lat != null);
   if (app === "google") {
     const u = new URL("https://www.google.com/maps/dir/");
     u.searchParams.set("api", "1"); u.searchParams.set("destination", `${to.lat},${to.lon}`);
-    if (via) u.searchParams.set("waypoints", `${via.lat},${via.lon}`);
+    if (stops.length) u.searchParams.set("waypoints", stops.map((v) => `${v.lat},${v.lon}`).join("|"));
     u.searchParams.set("travelmode", mode);
     return u.href;
   }
   const u = new URL("https://maps.apple.com/directions");
   u.searchParams.set("destination", `${to.lat},${to.lon}`);
-  if (via) u.searchParams.append("waypoint", `${via.lat},${via.lon}`);
+  for (const v of stops) u.searchParams.append("waypoint", `${v.lat},${v.lon}`);
   u.searchParams.set("mode", mode);
   return u.href;
 }

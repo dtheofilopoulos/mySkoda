@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
-import { offRoute, isPit } from "../../app/src/lib/roadside.js";
+import { offRoute, isPit, planChain, isServiceArea } from "../../app/src/lib/roadside.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -576,6 +576,25 @@ await t("pit stops: on your side of the road and right at it, not across a motor
   assert.equal(isPit(offRoute(east, m(-400))), false, "too far from the road: off the route");
   assert.equal(isPit(offRoute(east, m(10))), true, "on the road itself, either side");
   const o = offRoute(east, m(-100)); assert.ok(Math.abs(o.d - 100) < 2); assert.ok(Math.abs(o.km - 4.385) < 0.05, "how far along");
+});
+await t("charging stops leg after leg: as far as is safe, service areas and free chargers first, until the destination", async () => {
+  const c = (id, km, x = {}) => ({ id, routeKm: km, maxKw: 150, ...x });
+  const cands = [c("a", 120), c("b", 190), c("c", 205, { avail: { known: 1, free: 0 } }), c("d", 230), c("e", 380), c("f", 410, { sea: true }), c("g", 560)];
+  // 650 km, 240 km from the start, 220 km from each stop at 80 %
+  const r = planChain(cands, 650, 240, 220);
+  assert.equal(r.gap, null);
+  assert.deepEqual(r.legs.map((l) => l.stop.id), ["d", "f", "g"], "furthest each time; the service area beats a slightly further charger");
+  assert.ok(r.legs[0].options.some((o) => o.id === "b"), "other stops to pick from");
+  const swapped = planChain(cands, 650, 240, 220, ["b"]);
+  assert.deepEqual(swapped.legs.map((l) => l.stop.id), ["b", "f", "g"], "pick another first stop; the rest follows");
+  assert.deepEqual(planChain(cands, 200, 240, 220).legs, [], "no stop when the destination is in reach");
+  const gap = planChain([c("a", 100)], 700, 240, 220);
+  assert.equal(gap.legs.length, 1); assert.deepEqual(gap.gap, { fromKm: 100, toKm: 320 }, "no charger in reach after the first stop");
+  assert.equal(planChain([c("x", 190), c("y", 200, { avail: { known: 2, free: 0 } })], 400, 240, 220).legs[0].stop.id, "x", "not one with nothing free");
+  assert.equal(planChain([c("near", 200, { pit: true }), c("across", 215, { pit: false, across: true, offM: 120 }), c("detour", 225, { pit: false, offM: 3000 })], 400, 240, 220).legs[0].stop.id, "near", "on your side beats across the road or a detour");
+  assert.equal(isServiceArea({ name: "ΣΕΑ Αλμυρού (προς Λάρισα)" }), true);
+  assert.equal(isServiceArea({ name: "Σ.Ε.Α. Μαλιακός" }), true);
+  assert.equal(isServiceArea({ name: "Σεαρς parking" }), false);
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

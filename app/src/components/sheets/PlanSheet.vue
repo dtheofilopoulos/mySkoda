@@ -58,9 +58,10 @@
         <p v-else class="muted small" style="margin:0 var(--s1)">{{ wxErr }}</p>
         <p v-if="wx" class="muted small" style="margin:0 var(--s1)">For {{ dated && leave ? "when you leave" : "if you leave now" }}, at the time you'd pass each place. From Open-Meteo.</p>
       </template>
-      <template v-if="dest && (tolls || tollsLoading)">
+      <template v-if="dest && (tolls || tollsLoading || tollsErr)">
         <div class="field-label">Tolls</div>
-        <div v-if="tollsLoading && !tolls" class="skeleton" style="height:56px"></div>
+        <p v-if="tollsLoading && !tolls" class="muted small" style="margin:0 var(--s1)">Looking for toll stations on the road… The first time takes up to a minute.</p>
+        <p v-else-if="!tolls" class="muted small" style="margin:0 var(--s1)">{{ tollsErr }}</p>
         <ion-list v-else class="inset" lines="full">
           <ion-item button :detail="false" @click="tollsOpen = !tollsOpen" :aria-expanded="tollsOpen">
             <ion-icon slot="start" :icon="cashOutline" />
@@ -218,17 +219,17 @@ const wxWhy = computed(() => {
   return [avg < 12 ? `${Math.round(avg)} °C on average` : null, wet ? "rain" : null, head > 15 ? "wind against you" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "The weather";
 });
 // tolls on the road: the stations it goes through, priced with the user's passes (Greece only)
-const tolls = ref(null), tollsLoading = ref(false), tollsOpen = ref(false);
+const tolls = ref(null), tollsLoading = ref(false), tollsOpen = ref(false), tollsErr = ref("");
 const inGreece = (l) => l?.pts?.some((p) => p.lat > 34.7 && p.lat < 41.8 && p.lon > 19.3 && p.lon < 28.3);
 watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGreen], async () => {
   const p = S.data?.position;
   if (!dest.value || !p?.lat) { tolls.value = null; return; }
   const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
-  tollsLoading.value = true;
+  tollsLoading.value = true; tollsErr.value = "";
   try {
     const road = await roadFor(p, where);
     if (!inGreece(road)) { tolls.value = null; return; }
-    await loadTolls();
+    try { await loadTolls(); } catch { tolls.value = null; tollsErr.value = "Couldn't look up the toll stations right now (OpenStreetMap is busy). Open the plan again in a while."; return; }
     tolls.value = tollsFor(road);
   } catch { tolls.value = null; } finally { tollsLoading.value = false; }
 }, { immediate: true });

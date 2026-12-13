@@ -4,7 +4,7 @@ import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
-import { classify, tollBooths, norm } from "../src/tolls.js";
+import { classify, tollBooths, norm } from "../../app/src/lib/tollPrices.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -543,11 +543,11 @@ await t("toll stations: names from OpenStreetMap get the right 2026 price", asyn
   assert.notEqual(classify({ name: "Διόδια Μενιδίου" }, 38.1, 23.7).price, 3.55, "the Menidi near Athens is not the Ionia Odos one");
   assert.equal(classify({}, 38.03, 23.8).kind, "attiki", "an unnamed booth on an Athens ramp");
   assert.equal(classify({ name: "Somewhere" }, 40, 22).kind, "unknown");
-  const store = new Map(), cache = { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => store.set(k.url, v) };
   let calls = 0;
-  const op = async (url, o) => { calls++; assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }] })); };
-  const a = await tollBooths(cache, op); await tollBooths(cache, op);
-  assert.equal(calls, 1, "cached"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70); assert.equal(a.attiki, 2.55);
+  const op = async (url, o) => { calls++; if (calls === 1) return new Response("busy", { status: 429 }); assert.match(url, /kumi/); assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }] })); };
+  const a = await tollBooths(op);
+  assert.equal(calls, 2, "the second server when the first is busy"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70);
+  await assert.rejects(tollBooths(async () => new Response("", { status: 504 })));
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

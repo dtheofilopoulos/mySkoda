@@ -1,22 +1,24 @@
-// What a trip costs in motorway tolls (Greece): the toll stations the road goes through, from the bridge's list
-// (OpenStreetMap places, the operators' prices for a car), with the discounts of the passes the user has.
+// What a trip costs in motorway tolls (Greece): the toll stations the road goes through (OpenStreetMap places,
+// the operators' prices for a car), with the discounts of the passes the user has.
 import { reactive } from "vue";
-import { settings, safeJson, bridgeUrl } from "./store.js";
+import { settings, safeJson } from "./store.js";
+import { tollBooths } from "./tollPrices.js";
 
-const KEY = "myskoda.tolls";
-export const T = reactive({ table: safeJson(localStorage.getItem(KEY)) || null });
+const KEY = "myskoda.tolls.v2";
+const kept = safeJson(localStorage.getItem(KEY));
+export const T = reactive({ table: Array.isArray(kept?.booths) && kept.booths.length ? kept : null });
 let loading = null;
 
-/** The list of toll stations: kept on the phone, refreshed once a week. */
+/** The list of toll stations: asked for once, kept on the phone, refreshed once a week. Throws if there's none. */
 export async function loadTolls() {
   if (T.table && Date.now() - (T.table.at || 0) < 7 * 864e5) return T.table;
   if (!loading) loading = (async () => {
     try {
-      const r = await fetch(`${bridgeUrl()}/api/tolls`, { signal: AbortSignal.timeout(60000) });
-      if (!r.ok) throw new Error();
-      const j = await r.json();
-      if (Array.isArray(j.booths) && j.booths.length) { T.table = { ...j, at: Date.now() }; try { localStorage.setItem(KEY, JSON.stringify(T.table)); } catch { /* full */ } }
-    } catch { /* keep the old list */ } finally { loading = null; }
+      const j = await tollBooths();
+      // only what matching needs, so it stays small on the phone
+      T.table = { asOf: j.asOf, operators: j.operators, at: Date.now(), booths: j.booths.map(({ lat, lon, name, kind, key, op, price, green, drivEV }) => ({ lat, lon, name, kind, key, op, price, green, drivEV })) };
+      try { localStorage.setItem(KEY, JSON.stringify(T.table)); } catch { /* full: keep it for this session */ }
+    } catch (e) { if (!T.table) throw e; } finally { loading = null; }
     return T.table;
   })();
   return loading;
@@ -68,7 +70,7 @@ export function boothPrice(b) {
 
 /** Tolls for one way of a road: { total, n, unknown, list, ops }. */
 export function tollsFor(line) {
-  const t = T.table; if (!t || !line) return null;
+  const t = T.table; if (!t?.booths || !line) return null;
   const list = boothsOnRoute(line, t.booths).map((b) => ({ ...b, pay: boothPrice(b) }));
   const priced = list.filter((b) => b.pay != null);
   const total = Math.round(priced.reduce((a, b) => a + b.pay, 0) * 100) / 100;

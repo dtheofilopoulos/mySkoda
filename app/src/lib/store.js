@@ -444,7 +444,7 @@ async function newerBuild() {
     // eslint-disable-next-line no-undef
     const mine = typeof __BUILD__ !== "undefined" ? __BUILD__ : null;
     if (!b || !mine || b <= mine || sessionStorage.getItem("myskoda.build") === b) return;
-    if (S.modal || document.hidden) { setTimeout(newerBuild, 60e3); return; }
+    if (S.modal || document.hidden || S.premount) { setTimeout(newerBuild, S.premount ? 3000 : 60e3); return; } // not while the tabs are being built
     sessionStorage.setItem("myskoda.build", b);
     applyUpdate();
   } catch { /* offline, or a build from before build.json: next time */ }
@@ -458,6 +458,8 @@ export async function applyUpdate() {
     const regs = (await navigator.serviceWorker?.getRegistrations?.()) || [];
     await Promise.all(regs.map((r) => r.update().catch(() => {})));
   } catch {}
+  // back on the dashboard, where the app starts (a reload otherwise keeps whatever page it was on)
+  location.replace(location.href.split("#")[0] + "#/home");
   location.reload();
 }
 setInterval(() => { if (!document.hidden) checkForUpdate(); }, 30 * 60000);

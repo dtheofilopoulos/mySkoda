@@ -95,10 +95,13 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("mess
 // Behind the splash, open each tab once so it's built: switching tabs afterwards is instant. While this runs
 // (S.premount) pages don't ask for your location, load maps or fetch trips; that waits until you open them.
 async function buildTabs() {
+  // a reload in the middle of this (an update, say) would otherwise open on whichever tab it was building
+  try { if (sessionStorage.getItem("myskoda.building") && !router.currentRoute.value.path.startsWith("/home")) await router.replace("/home"); } catch { /* private mode */ }
   const start = router.currentRoute.value.fullPath;
   if (!start.startsWith("/home")) return;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   S.premount = true;
+  try { sessionStorage.setItem("myskoda.building", "1"); } catch { /* private mode */ }
   try {
     await wait(30);
     // through the tab buttons, the way you would: Ionic keeps each tab's page once it has been shown
@@ -111,7 +114,7 @@ async function buildTabs() {
     }
     bs()[0]?.click(); await wait(40);
     if (router.currentRoute.value.fullPath !== start) await router.push(start);
-  } finally { S.premount = false; }
+  } finally { S.premount = false; try { sessionStorage.removeItem("myskoda.building"); } catch { /* private mode */ } }
 }
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {});

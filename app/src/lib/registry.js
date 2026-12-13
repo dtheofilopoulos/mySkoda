@@ -115,9 +115,10 @@ export async function statusOf(ids) {
 export const NETWORKS = [
   { id: "ppc", label: "PPC blue (ΔΕΗ blue)", match: /ΔΕΗ|\bDEI\b|\bPPC\b|blue/i },
   { id: "eko", label: "EKO Charge&Go", match: /EKO|ΕΚΟ|Charge\s*&\s*Go|\bHEC\b|ELPE|ΕΛΠΕ/i },
+  { id: "incharge", label: "InCharge", match: /in\s?charge|protergia|metlen|mytilineos|μυτιληναι/i },
 ];
-function networkOf(s) {
-  const hay = `${s.op} ${s.party} ${s.name}`;
+export function networkOf(s) {
+  const hay = `${s.op || s.operator || ""} ${s.party || ""} ${s.name || ""}`;
   return (NETWORKS.find((n) => n.match.test(hay)) || {}).id || null;
 }
 export const mine = (s) => (settings.networks || []).length ? (settings.networks || []).includes(networkOf(s)) : false;

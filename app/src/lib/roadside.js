@@ -30,7 +30,7 @@ export const isServiceArea = (c) => /(^|[^Α-Ωα-ω])Σ\.?\s?Ε\.?\s?Α\.?([^Α
 /**
  * The charging stops for a whole trip, leg after leg: from where you are (or the last stop) drive as far as the battery
  * safely allows, stop at the best charger there, charge to 80 % and go on, until the destination is in reach.
- * Furthest along wins (fewer stops); a service area, your network or a fast charger counts as a few km more, one with
+ * Your networks (from Settings) whenever one is in reach on a stretch. Furthest along wins (fewer stops); a service area, your network or a fast charger counts as a few km more, one with
  * nothing free now, across the road or off it as less. picks[i] swaps leg i's stop for one of its options; later legs follow from it.
  * cands: chargers along the road ({ id, routeKm, maxKw, sea, mine, avail }), firstReach / legReach in km down to the spare.
  * Returns { legs: [{ stop, options, fromKm, km }], gap: null | { fromKm, toKm } } (a gap: no charger in reach).
@@ -39,15 +39,17 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = []) {
   const legs = []; let pos = 0, reach = firstReach;
   for (let i = 0; i < 12 && pos + reach < lineKm; i++) {
     const lo = pos + Math.min(reach * 0.3, 60), hi = pos + reach;
-    const win = cands.filter((c) => c.routeKm > lo && c.routeKm <= hi);
-    if (!win.length) return { legs, gap: { fromKm: pos, toKm: Math.min(lineKm, hi) } };
+    const all = cands.filter((c) => c.routeKm > lo && c.routeKm <= hi);
+    if (!all.length) return { legs, gap: { fromKm: pos, toKm: Math.min(lineKm, hi) } };
+    // your networks (Settings) whenever one is in reach on this stretch; the others only when none is
+    const yours = all.filter((c) => c.mine), win = yours.length ? yours : all;
     // a charger across the road or off it costs the detour (about 10 km of the score for each km off it)
     const score = (c) => c.routeKm - pos + (c.sea ? 25 : 0) + (c.mine ? 20 : 0) + ((c.maxKw || 0) >= 100 ? 15 : 0) - (c.avail?.known && !c.avail.free ? 60 : 0)
       - (c.across ? 40 : 0) - (c.pit === false ? (c.offM || 0) / 100 : 0);
     const ranked = [...win].sort((a, b) => score(b) - score(a));
     const stop = ranked.find((c) => c.id === picks[i]) || ranked[0];
     const options = ranked.slice(0, 5); if (!options.includes(stop)) options.push(stop);
-    legs.push({ stop, options: options.sort((a, b) => a.routeKm - b.routeKm), fromKm: pos, km: stop.routeKm - pos });
+    legs.push({ stop, options: options.sort((a, b) => a.routeKm - b.routeKm), fromKm: pos, km: stop.routeKm - pos, notYours: !yours.length });
     if (stop.routeKm <= pos) break;
     pos = stop.routeKm; reach = legReach;
   }

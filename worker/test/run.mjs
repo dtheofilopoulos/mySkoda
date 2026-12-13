@@ -592,6 +592,10 @@ await t("charging stops leg after leg: as far as is safe, service areas and free
   assert.equal(gap.legs.length, 1); assert.deepEqual(gap.gap, { fromKm: 100, toKm: 320 }, "no charger in reach after the first stop");
   assert.equal(planChain([c("x", 190), c("y", 200, { avail: { known: 2, free: 0 } })], 400, 240, 220).legs[0].stop.id, "x", "not one with nothing free");
   assert.equal(planChain([c("near", 200, { pit: true }), c("across", 215, { pit: false, across: true, offM: 120 }), c("detour", 225, { pit: false, offM: 3000 })], 400, 240, 220).legs[0].stop.id, "near", "on your side beats across the road or a detour");
+  const nets = planChain([c("theirs", 230, { sea: true }), c("mine", 160, { mine: true }), c("far", 380), c("mine2", 400, { mine: true })], 600, 240, 260);
+  assert.deepEqual(nets.legs.map((l) => l.stop.id), ["mine", "mine2"], "your networks whenever one is in reach");
+  assert.ok(nets.legs.every((l) => l.options.every((o) => o.mine)), "and only yours to pick from then");
+  assert.equal(planChain([c("theirs", 230)], 400, 240, 220).legs[0].notYours, true, "says so when none of yours is in reach");
   assert.equal(isServiceArea({ name: "ΣΕΑ Αλμυρού (προς Λάρισα)" }), true);
   assert.equal(isServiceArea({ name: "Σ.Ε.Α. Μαλιακός" }), true);
   assert.equal(isServiceArea({ name: "Σεαρς parking" }), false);

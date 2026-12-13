@@ -26,7 +26,7 @@
         <ion-label>Night hours</ion-label>
         <span slot="end" class="hours"><input type="time" v-model="f.nightStart" aria-label="Night rate starts" /><span class="muted">–</span><input type="time" v-model="f.nightEnd" aria-label="Night rate ends" /></span>
       </ion-item>
-      <ion-item><ion-label class="ion-text-wrap">Your charging networks<span class="sub">Shown first on the way and marked near the car (Greece)</span></ion-label></ion-item>
+      <ion-item><ion-label class="ion-text-wrap">Your charging networks<span class="sub">Trip plans stop at these whenever one is in reach; marked near the car</span></ion-label></ion-item>
       <ion-item lines="full"><div class="chips pad"><button v-for="n in NETWORKS" :key="n.id" class="chip" :class="(settings.networks || []).includes(n.id) ? 'acc' : 'off'" @click="toggleNet(n.id)">{{ n.label }}</button></div></ion-item>
       <ion-item><ion-input v-model="f.budget" type="text" inputmode="decimal" label="Monthly energy budget (optional)" label-placement="stacked" placeholder="Like 40" autocomplete="off" /></ion-item>
     </ion-list>

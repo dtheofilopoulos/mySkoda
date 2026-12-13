@@ -59,6 +59,4 @@ onBeforeUnmount(() => { ro?.disconnect(); map?.remove(); map = null; });
 .legend { display: flex; flex-wrap: wrap; gap: var(--s4); font-size: 13px; }
 .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 7px; margin-right: 6px; vertical-align: -2px; }
 .legend .r1 { background: var(--ok); opacity: .7; } .legend .r2 { border: 2px solid var(--accent); width: 10px; height: 10px; }
-:global([data-theme=dark]) .reach :deep(.leaflet-control-attribution) { background: rgba(10, 18, 36, .75); color: var(--muted); }
-:global([data-theme=dark]) .reach :deep(.leaflet-control-attribution a) { color: var(--muted); }
 </style>

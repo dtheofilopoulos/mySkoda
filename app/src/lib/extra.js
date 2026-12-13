@@ -3,7 +3,7 @@
 // unless it says so.
 import { offRoute, isPit, isServiceArea, PIT_M } from "./roadside.js";
 import { reactive } from "vue";
-import { inGreece, registryAlong } from "./registry.js";
+import { inGreece, registryAlong, mine } from "./registry.js";
 import { S, settings, save, safeJson, dec, chargeSessions, batteryKwh, price, act, toast } from "./store.js";
 import { distanceM } from "./format.js";
 
@@ -224,7 +224,7 @@ export async function chargersAlong(line, pitOnly = false) {
     if (!c.fast || (c.maxKw && c.maxKw < 50)) continue;
     const o = offRoute(line, c), pit = isPit(o);
     if (pitOnly ? !pit : o.d > 4000) continue;
-    out.push({ ...c, routeKm: o.km, offM: o.d, pit, across: !pit && o.d < PIT_M, sea: isServiceArea(c) });
+    out.push({ ...c, mine: c.registry ? c.mine : mine(c), routeKm: o.km, offM: o.d, pit, across: !pit && o.d < PIT_M, sea: isServiceArea(c) });
   }
   return out.sort((a, b) => a.routeKm - b.routeKm);
 }

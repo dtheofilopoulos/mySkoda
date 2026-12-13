@@ -41,6 +41,7 @@
         </div>
         <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ plan.weather > 1.03 ? ", with the weather" : plan.weather < 0.97 ? ", with the milder weather" : "" }} · {{ settings.reservePct }} % kept to spare</div>
       </div>
+      <RouteMap v-if="dest && roadShown" :line="roadShown" :stops="via" :tolls="tolls?.list || []" :dest="dest" />
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget"><ion-icon slot="start" :icon="flashOutline" />Set charge limit to {{ plan.target }} %</ion-button>
 
       <!-- 3. the charging stops, leg after leg, when the battery won't reach -->
@@ -49,7 +50,8 @@
         <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
         <template v-else-if="legs.length">
           <template v-for="(l, i) in legs" :key="i">
-            <div class="leghead"><b>Stop {{ i + 1 }}</b> · after {{ num(l.stop.routeKm) }} km<span>arrive with ≈{{ l.arrive }} %, ≈{{ l.mins }} min to 80 %</span></div>
+            <div class="leghead"><b>Stop {{ i + 1 }}</b> · after {{ num(l.stop.routeKm) }} km<span>arrive with ≈{{ l.arrive }} %, ≈{{ l.mins }} min to 80 %</span>
+              <span v-if="l.notYours && (settings.networks || []).length" class="warnline">None of your networks in reach on this stretch</span></div>
             <ion-list class="inset" lines="full">
               <ion-item v-for="c in l.options" :key="c.id" button :detail="false" @click="pickStop(i, c)">
                 <ion-icon slot="start" :icon="c.id === l.stop.id ? checkmarkCircle : ellipseOutline" :color="c.id === l.stop.id ? 'success' : 'medium'" />
@@ -64,7 +66,7 @@
         </template>
         <p v-if="!stopsLoading && chain.gap" class="muted small warnline" style="margin:0 var(--s1)">No fast charger {{ settings.pitStops !== false ? "on your side of the road " : "" }}between km {{ num(chain.gap.fromKm) }} and {{ num(chain.gap.toKm) }}.{{ settings.pitStops !== false ? " Turn off Pit stops only below to include ones a short detour away." : " Check a charging app for that stretch." }}</p>
         <p v-else-if="!stopsLoading && !legs.length" class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers found along the road. Check a charging app before you go." }}</p>
-        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is as far as the battery safely goes, so you stop as few times as possible; service areas, your networks and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
+        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is one of your networks (Settings › Charging and costs) whenever one is in reach, as far as the battery safely goes so you stop as few times as possible; service areas and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
       </template>
 
       <!-- then off you go, stops and all -->
@@ -151,7 +153,8 @@
   </div>
 </template>
 <script setup>
-import { computed, ref, watch } from "vue";
+import RouteMap from "../RouteMap.vue";
+import { computed, ref, watch, markRaw } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
@@ -207,11 +210,12 @@ async function pick(r) {
 }
 let lastKey = "", lineFor = "", line = null, linePending = null, pendingFor = "";
 // one road route for the weather, the tolls and the charging stops, fetched once
+const roadShown = ref(null);
 async function roadFor(p, where) {
   if (lineFor === where) return line;
   if (pendingFor !== where) { pendingFor = where; linePending = routeLine(p, dest.value).finally(() => { if (pendingFor === where) pendingFor = ""; }); }
   const l = await linePending;
-  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) { line = l; lineFor = where; }
+  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) { line = l; lineFor = where; roadShown.value = markRaw(l); }
   return l;
 }
 // the road's average speed (from the route), so the plan uses what the car uses at that speed

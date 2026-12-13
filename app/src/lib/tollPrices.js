@@ -2,7 +2,7 @@
 // Overpass API, asked by the phone itself) and what it costs (the operators' 2026 prices, below).
 // Prices change every 1 January: update PRICES and AS_OF then.
 export const AS_OF = "2026-01-01";
-export const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+export const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 // Greece, as a box (a box is much quicker for Overpass than the country's outline)
 const GREECE = "34.8,19.3,41.8,28.3";
 
@@ -94,15 +94,20 @@ export function classify(tags, lat, lon) {
   return { kind: "unknown", key: "?" + n.slice(0, 40), op: null, price: null };
 }
 
-/** Every toll booth in Greece, with what it costs: [{lat, lon, name, kind, key, op, price}]. Tries a second server. */
+/** Every toll booth in Greece, with what it costs: [{lat, lon, name, kind, key, op, price}]. Tries the other servers
+ *  when one is busy or answers with something that isn't the list; says what each one answered when none works. */
 export async function tollBooths(fetcher = fetch) {
   const q = `[out:json][timeout:50];nwr["barrier"="toll_booth"](${GREECE});out center tags;`;
-  let last;
+  // outside a browser (the weekly GitHub workflow), say who's asking: Overpass turns away anonymous scripts
+  const who = typeof window === "undefined" ? { "User-Agent": "mySkoda toll list (https://github.com/dtheofilopoulos/mySkoda)" } : {};
+  const why = [];
   for (const url of OVERPASS) {
     try {
-      const r = await fetcher(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: AbortSignal.timeout(60000) });
-      if (!r.ok) throw new Error("Overpass " + r.status);
-      const j = await r.json();
+      const r = await fetcher(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json", ...who }, signal: AbortSignal.timeout(90000) });
+      const text = await r.text();
+      if (!r.ok) throw new Error(`HTTP ${r.status}: ${text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200)}`);
+      let j; try { j = JSON.parse(text); } catch { throw new Error(`not JSON: ${text.replace(/\s+/g, " ").slice(0, 300)}`); }
+      if (j.remark && !j.elements?.length) throw new Error(`Overpass: ${j.remark}`);
       const booths = [];
       for (const e of j.elements || []) {
         const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
@@ -111,8 +116,8 @@ export async function tollBooths(fetcher = fetch) {
         booths.push({ lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5, name: e.tags?.["name:el"] || e.tags?.name || e.tags?.["name:en"] || "", ...c });
       }
       if (booths.length) return { asOf: AS_OF, operators: OPERATORS, booths };
-      last = new Error("No toll stations found");
-    } catch (e) { last = e; }
+      throw new Error("no toll stations in the answer");
+    } catch (e) { why.push(`${new URL(url).host}: ${e.message}`); }
   }
-  throw last;
+  throw new Error("No Overpass server gave the toll list.\n" + why.join("\n"));
 }

@@ -544,10 +544,11 @@ await t("toll stations: names from OpenStreetMap get the right 2026 price", asyn
   assert.equal(classify({}, 38.03, 23.8).kind, "attiki", "an unnamed booth on an Athens ramp");
   assert.equal(classify({ name: "Somewhere" }, 40, 22).kind, "unknown");
   let calls = 0;
-  const op = async (url, o) => { calls++; if (calls === 1) return new Response("busy", { status: 429 }); assert.match(url, /kumi/); assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }] })); };
+  const op = async (url, o) => { calls++; if (calls === 1) return new Response("busy", { status: 429 }); assert.match(url, /private\.coffee/); assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }] })); };
   const a = await tollBooths(op);
-  assert.equal(calls, 2, "the second server when the first is busy"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70);
-  await assert.rejects(tollBooths(async () => new Response("", { status: 504 })));
+  assert.equal(calls, 2, "the next server when the first is busy"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70);
+  await assert.rejects(tollBooths(async () => new Response("", { status: 504 })), /overpass-api\.de: HTTP 504[\s\S]*kumi/);
+  await assert.rejects(tollBooths(async () => new Response('<?xml version="1.0"?><osm><remark>rate limited</remark></osm>')), /not JSON: <\?xml.*rate limited/);
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

@@ -3,7 +3,15 @@
 import { writeFileSync, readFileSync } from "node:fs";
 import { tollBooths } from "../app/src/lib/tollPrices.js";
 
-const j = await tollBooths();
+// the public Overpass servers get busy: up to three tries, a minute apart
+let j;
+for (let i = 1; ; i++) {
+  try { j = await tollBooths(); break; } catch (e) {
+    console.log(`Try ${i}: ${e.message}`);
+    if (i === 3) throw e;
+    await new Promise((r) => setTimeout(r, 60000));
+  }
+}
 const booths = j.booths
   .map(({ lat, lon, name, kind, key, op, price, green, drivEV }) => ({ lat, lon, name, kind, key, op, price, ...(green != null ? { green } : {}), ...(drivEV ? { drivEV } : {}) }))
   .sort((a, b) => a.lat - b.lat || a.lon - b.lon);

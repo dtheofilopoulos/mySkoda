@@ -41,6 +41,15 @@
         </ion-segment></ion-item>
     </ion-list>
 
+    <div class="h">Motorway tolls</div>
+    <ion-list class="inset" lines="full">
+      <ion-item><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap">DrivEV Green<span class="sub">Nea Odos and Kentriki Odos electric-car pass: 20 % off at their stations</span></ion-label>
+        <ion-toggle slot="end" v-model="settings.drivEV" @ionChange="save" aria-label="DrivEV Green" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap">Green e-pass for the Rio–Antirrio bridge<span class="sub">€12 a crossing instead of €15.90</span></ion-label>
+        <ion-toggle slot="end" v-model="settings.rioGreen" @ionChange="save" aria-label="Green e-pass for the Rio–Antirrio bridge" /></ion-item>
+    </ion-list>
+    <p class="muted small" style="margin:calc(-1 * var(--s2)) var(--s1) var(--s3)">Trip plans add up the tolls on the road at 2026 prices for a car. An Attiki Odos e-PASS opens every motorway's e-pass lanes, but pays the normal price.</p>
+
     <div class="h">Privacy and security</div>
     <ion-list class="inset" lines="full">
       <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
@@ -120,7 +129,7 @@
 <script setup>
 import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { cashOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";

@@ -4,6 +4,7 @@ import worker from "../src/index.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
+import { classify, tollBooths, norm } from "../src/tolls.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -527,6 +528,26 @@ await t("fuel prices from the EU Weekly Oil Bulletin: by country, per litre, kep
   const j = await (await store.values().next().value.clone()).json(); store.clear(); store.set("https://myskoda.cache/fuel-v1", new Response(JSON.stringify({ ...j, fetched: 0 })));
   const kept = await fuelPrices(cache, async () => new Response("", { status: 503 }));
   assert.equal(kept.stale, true); assert.equal(kept.prices.GR.petrol, 1.789);
+});
+await t("toll stations: names from OpenStreetMap get the right 2026 price", async () => {
+  assert.equal(norm("Σταθμός Διοδίων Αφιδνών"), "σταθμοσ διοδιων αφιδνων");
+  assert.equal(classify({ name: "Σταθμός Διοδίων Αφιδνών" }, 38.2, 23.8).price, 3.90);
+  const th = classify({ name: "Μετωπικός Σταθμός Διοδίων Θήβας" }, 38.3, 23.3); assert.equal(th.price, 4.55); assert.equal(th.drivEV, true);
+  assert.equal(classify({ name: "Πλευρικός Σταθμός Διοδίων Θήβας" }, 38.3, 23.3).price, 1.80, "side station");
+  assert.equal(classify({ name: "Toll Moschochori" }, 39.4, 22.6).price, 4.70);
+  assert.equal(classify({ name: "Διόδια Μοσχοχωρίου", operator: "Αυτοκινητόδρομος Αιγαίου" }, 39.4, 22.6).drivEV, false, "no DrivEV off Nea/Kentriki");
+  assert.equal(classify({ name: "Διόδια", operator: "Αττική Οδός" }, 38.0, 23.8).kind, "attiki");
+  assert.equal(classify({ name: "Γέφυρα Ρίου-Αντιρρίου" }, 38.32, 21.77).kind, "bridge");
+  assert.equal(classify({ name: "Διόδια Ρίου" }, 38.29, 21.79).price, 2.70, "Rio on Olympia Odos is not the bridge");
+  assert.equal(classify({ name: "Διόδια Πατρών" }, 38.2, 21.7).price, 3.60);
+  assert.notEqual(classify({ name: "Διόδια Μενιδίου" }, 38.1, 23.7).price, 3.55, "the Menidi near Athens is not the Ionia Odos one");
+  assert.equal(classify({}, 38.03, 23.8).kind, "attiki", "an unnamed booth on an Athens ramp");
+  assert.equal(classify({ name: "Somewhere" }, 40, 22).kind, "unknown");
+  const store = new Map(), cache = { match: async (k) => store.get(k.url)?.clone(), put: async (k, v) => store.set(k.url, v) };
+  let calls = 0;
+  const op = async (url, o) => { calls++; assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }] })); };
+  const a = await tollBooths(cache, op); await tollBooths(cache, op);
+  assert.equal(calls, 1, "cached"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70); assert.equal(a.attiki, 2.55);
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

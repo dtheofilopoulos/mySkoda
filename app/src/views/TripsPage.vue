@@ -20,7 +20,7 @@
             <ion-list class="inset" lines="full">
               <SwipeRow v-for="p in planned.upcoming" :key="p.id" :label="`Delete ${p.name}`" @delete="dropTrip(p)"><ion-item button :detail="false" @click="openModal('plan', p.id)" v-longpress="() => tripMenu(p)">
                 <ion-icon slot="start" :icon="calendarOutline" color="primary" />
-                <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ whenText(p.when) }} · {{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}{{ p.auto ? " · charges automatically" : "" }}</span></ion-label>
+                <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ whenText(p.when) }} · {{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}{{ tollBit(p) }}{{ p.auto ? " · charges automatically" : "" }}</span></ion-label>
                 <span slot="end" class="end"><span class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
                   <a v-if="p.lat != null" class="nav" :href="mapsUrl(p)" target="_blank" rel="noopener" @click.stop :aria-label="`Directions to ${p.name}`"><ion-icon :icon="navigateOutline" /></a></span>
               </ion-item></SwipeRow>
@@ -31,7 +31,7 @@
             <ion-list class="inset" lines="full">
               <SwipeRow v-for="p in planned.favourites" :key="p.id" :label="`Delete ${p.name}`" @delete="dropTrip(p)"><ion-item button :detail="false" @click="openModal('plan', p.id)" v-longpress="() => tripMenu(p)">
                 <ion-icon slot="start" :icon="bookmarkOutline" />
-                <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}</span></ion-label>
+                <ion-label class="ion-text-wrap">{{ p.name }}<span class="sub">{{ num(p.km * (p.round ? 2 : 1)) }} km{{ p.round ? " return" : "" }}{{ tollBit(p) }}</span></ion-label>
                 <span slot="end" class="end"><span class="chip" :class="statusOf(planFor(p)).cls">{{ statusOf(planFor(p)).text }}</span>
                   <a v-if="p.lat != null" class="nav" :href="mapsUrl(p)" target="_blank" rel="noopener" @click.stop :aria-label="`Directions to ${p.name}`"><ion-icon :icon="navigateOutline" /></a></span>
               </ion-item></SwipeRow>
@@ -138,6 +138,8 @@ const fmtDay = (iso) => { const d = new Date(iso + "T12:00:00"); return period.v
 const rangeTxt = computed(() => { const ds = t.value?.days || []; if (!ds.length) return ""; const f = (x) => new Date(x).toLocaleDateString(undefined, { day: "numeric", month: "short" }); return `${f(ds[0].date)} – ${f(ds[ds.length - 1].date)}`; });
 const tripWhen = (x) => { const w = parseWhen(x.start, x.date); return w ? w.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (w.hasTime ? " · " + w.d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") : "Trip"; };
 const tripRoute = (x) => (x.from && x.to ? `${x.from} → ${x.to}` : x.to ? `To ${x.to}` : x.from ? `From ${x.from}` : "");
+// the tolls saved with a trip (both ways for a return trip)
+const tollBit = (p) => (p.tolls?.total > 0 ? ` · ${money(p.tolls.total * (p.round ? 2 : 1))} tolls` : "");
 // saved trips: swipe to delete (with Undo), hold for more
 function dropTrip(p) { const keep = JSON.parse(JSON.stringify(p)); deleteTrip(p.id); syncNotify(); undoToast(`${p.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
 async function shareTrip(p) {
@@ -145,7 +147,7 @@ async function shareTrip(p) {
   const t = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const lines = [`${p.name}${leave ? ` · ${leave.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}` : ""}`,
     leave ? `Leaving ${t(leave)}${mins ? `, arriving about ${t(new Date(leave.getTime() + mins * 60e3))}` : ""}` : null,
-    `${km} km${p.round ? " there and back" : ""}${p.stop ? `, charging at ${p.stop.name} on the way` : ""}`, `In ${carName()}`].filter(Boolean);
+    `${km} km${p.round ? " there and back" : ""}${p.stop ? `, charging at ${p.stop.name} on the way` : ""}`, p.tolls?.total > 0 ? `Tolls about ${money(p.tolls.total * (p.round ? 2 : 1))}` : null, `In ${carName()}`].filter(Boolean);
   const url = p.lat != null ? mapsUrl(p) : undefined;
   try { if (navigator.share) return await navigator.share({ title: p.name, text: lines.join("\n"), url }); } catch (e) { if (e?.name === "AbortError") return; }
   try { await navigator.clipboard.writeText(lines.join("\n") + (url ? "\n" + url : "")); toast("Trip copied", "ok"); } catch { toast("Couldn't share the trip", "bad"); }

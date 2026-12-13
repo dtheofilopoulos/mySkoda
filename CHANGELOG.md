@@ -7,6 +7,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [2.1.0] – 2026-12-12
 
 ### Added
+- **Motorway tolls** in trip plans (Greece): the toll stations on the road, from OpenStreetMap, priced at the operators' 2026 prices for a car, one charge per entry on Attiki Odos, both ways on a return trip. Tap for the stations one by one. Saved trips, the trip share text and the calendar show the tolls too.
+- **Settings › Motorway tolls**: DrivEV Green (20 % off at Nea Odos and Kentriki Odos) and the Rio–Antirrio bridge's Green e-pass (€12 a crossing).
+- Bridge: `/api/tolls`, the toll stations and their prices, cached for a week.
 - **Swipe a row to delete it**, like in Mail: saved trips, car documents, maintenance reminders and the service log. Every delete has **Undo** for a few seconds (a document's photos go only if you don't undo).
 - **Hold for more**: hold a saved trip for Edit, Same trip next week, Directions, Share or Delete; hold the battery on the dashboard to start or stop charging or set the limit to 80 % or 100 %.
 - **Share a trip**: when you leave, when you'll arrive, the distance and any charging stop, with directions.

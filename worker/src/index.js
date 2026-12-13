@@ -1,4 +1,5 @@
 import { fuelPrices } from "./fuel.js";
+import { tollBooths } from "./tolls.js";
 import { withStore, Notifier, b64u, pushReady, vapidPublic, validSub, subscribe, unsubscribe, getSub, sendPush, runChecks, EVENTS } from "./push.js";
 /**
  * mySkoda bridge for Cloudflare Workers.
@@ -1031,6 +1032,13 @@ export default {
         const j = await fuelPrices(typeof caches !== "undefined" ? caches.default : null).catch(() => null);
         if (!j) throw new HttpError(502, "Fuel prices aren't available right now.");
         return json(j, 200, { ...cors, "Cache-Control": "max-age=3600" });
+      }
+
+      // Greek motorway toll stations and what each costs a car (OpenStreetMap + the operators' prices), for trip plans
+      if (path === "/api/tolls" && req.method === "GET") {
+        const j = await tollBooths(typeof caches !== "undefined" ? caches.default : null).catch(() => null);
+        if (!j) throw new HttpError(502, "Toll prices aren't available right now.");
+        return json(j, 200, { ...cors, "Cache-Control": "max-age=86400" });
       }
 
       // Greece's national charger registry (ΜΥΦΑΗ, open OCPI 2.2 data): passed through as is, cached, so the phone can read it

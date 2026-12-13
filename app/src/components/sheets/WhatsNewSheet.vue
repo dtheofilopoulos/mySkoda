@@ -14,13 +14,14 @@
 </template>
 <script setup>
 import { IonList, IonItem, IonLabel, IonButton, IonIcon } from "@ionic/vue";
-import { appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline, alarmOutline, walletOutline } from "ionicons/icons";
+import { cashOutline, appsOutline, barChartOutline, bookmarkOutline, calendarOutline, documentTextOutline, flashOutline, lockClosedOutline, mapOutline, navigateOutline, notificationsOutline, syncOutline, trophyOutline, carOutline, alarmOutline, walletOutline } from "ionicons/icons";
 import { useRouter } from "vue-router";
 import { S, VERSION } from "../../lib/store.js";
 const router = useRouter();
 function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } else S.modal = to; }
 const groups = [
   { t: "Just added", items: [
+    { e: cashOutline, t: "Motorway tolls", s: "Trip plans add up the tolls on the way in Greece, station by station, with DrivEV Green and the Rio–Antirrio Green e-pass.", go: "/trips" },
     { e: documentTextOutline, t: "Reports as PDF", s: "Monthly and annual reports, the trip logbook and charging history, with your car on every page.", go: "reports" },
     { e: calendarOutline, t: "Your car in Outlook", s: "Trips, when to plug in, service and documents in Outlook, Apple or Google Calendar, with reminders.", go: "share" },
     { e: trophyOutline, t: "Awards", s: "Perfect weeks, new records, anniversaries and limited editions, bronze to platinum.", go: "medals" },

@@ -58,6 +58,24 @@
         <p v-else class="muted small" style="margin:0 var(--s1)">{{ wxErr }}</p>
         <p v-if="wx" class="muted small" style="margin:0 var(--s1)">For {{ dated && leave ? "when you leave" : "if you leave now" }}, at the time you'd pass each place. From Open-Meteo.</p>
       </template>
+      <template v-if="dest && (tolls || tollsLoading)">
+        <div class="field-label">Tolls</div>
+        <div v-if="tollsLoading && !tolls" class="skeleton" style="height:56px"></div>
+        <ion-list v-else class="inset" lines="full">
+          <ion-item button :detail="false" @click="tollsOpen = !tollsOpen" :aria-expanded="tollsOpen">
+            <ion-icon slot="start" :icon="cashOutline" />
+            <ion-label class="ion-text-wrap">{{ tolls.n || tolls.unknown ? money((round ? 2 : 1) * tolls.total) : "No tolls" }}<span class="sub">{{ tollSub }}</span></ion-label>
+            <ion-icon v-if="tolls.list.length" slot="end" :icon="tollsOpen ? chevronUpOutline : chevronDownOutline" />
+          </ion-item>
+          <template v-if="tollsOpen">
+            <ion-item v-for="b in tolls.list" :key="b.key + b.km">
+              <ion-label class="ion-text-wrap">{{ b.name || T.table?.operators?.[b.op]?.name || "Toll station" }}<span class="sub">After {{ num(b.km) }} km{{ b.name && T.table?.operators?.[b.op] ? " · " + T.table.operators[b.op].name : "" }}{{ b.pay != null && b.pay !== b.price ? ` · ${money(b.price)} without your pass` : "" }}</span></ion-label>
+              <span slot="end" class="chip" :class="b.pay == null ? 'off' : ''">{{ b.pay == null ? "No price" : money(b.pay) }}</span>
+            </ion-item>
+          </template>
+        </ion-list>
+        <p v-if="tolls" class="muted small" style="margin:0 var(--s1)">For a car, at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ settings.drivEV ? ", with DrivEV Green" : "" }}{{ settings.rioGreen ? ", with the bridge's Green e-pass" : "" }}. Your passes are in Settings › Motorway tolls.</p>
+      </template>
       <template v-if="dest && plan.needStop">
         <div class="field-label">Charging stop on the way</div>
         <ion-list class="inset" lines="none">
@@ -110,7 +128,7 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -118,6 +136,7 @@ import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl,
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes, socTone } from "../../lib/format.js";
+import { T, loadTolls, tollsFor } from "../../lib/tolls.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -159,7 +178,15 @@ async function pick(r) {
     routeMin.value = null; km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
 }
-let lastKey = "", lineFor = "", line = null;
+let lastKey = "", lineFor = "", line = null, linePending = null, pendingFor = "";
+// one road route for the weather, the tolls and the charging stops, fetched once
+async function roadFor(p, where) {
+  if (lineFor === where) return line;
+  if (pendingFor !== where) { pendingFor = where; linePending = routeLine(p, dest.value).finally(() => { if (pendingFor === where) pendingFor = ""; }); }
+  const l = await linePending;
+  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) { line = l; lineFor = where; }
+  return l;
+}
 // the road's average speed (from the route), so the plan uses what the car uses at that speed
 const routeMin = ref(editing?.mins ?? null);
 const speed = computed(() => (routeMin.value > 0 && dec(km.value) > 0 ? dec(km.value) / (routeMin.value / 60) : null));
@@ -175,8 +202,8 @@ watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async 
   wxLoading.value = true; wxErr.value = "";
   try {
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
-    if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; }
-    wx.value = await routeWeather(line, departMs(), consumption({ speed: speed.value }).baseTemp);
+    const road = await roadFor(p, where);
+    wx.value = await routeWeather(road, departMs(), consumption({ speed: speed.value }).baseTemp);
     if (!wx.value) wxErr.value = "The forecast only reaches about a week ahead.";
     const icons = { snow: snowOutline, ice: snowOutline, storm: thunderstormOutline, rain: rainyOutline, wind: flagOutline, fog: cloudOutline };
     wxLines.value = await Promise.all((wx.value?.hazards || []).map(async (z) => ({ icon: icons[z.k], bad: z.bad, text: await hazardText(z) })));
@@ -190,6 +217,29 @@ const wxWhy = computed(() => {
   const head = h.reduce((a, x) => a + (x.wind != null && x.wdir != null && x.dir != null ? x.wind * Math.cos(((x.wdir - x.dir) * Math.PI) / 180) : 0), 0) / h.length;
   return [avg < 12 ? `${Math.round(avg)} °C on average` : null, wet ? "rain" : null, head > 15 ? "wind against you" : null].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()) || "The weather";
 });
+// tolls on the road: the stations it goes through, priced with the user's passes (Greece only)
+const tolls = ref(null), tollsLoading = ref(false), tollsOpen = ref(false);
+const inGreece = (l) => l?.pts?.some((p) => p.lat > 34.7 && p.lat < 41.8 && p.lon > 19.3 && p.lon < 28.3);
+watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGreen], async () => {
+  const p = S.data?.position;
+  if (!dest.value || !p?.lat) { tolls.value = null; return; }
+  const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
+  tollsLoading.value = true;
+  try {
+    const road = await roadFor(p, where);
+    if (!inGreece(road)) { tolls.value = null; return; }
+    await loadTolls();
+    tolls.value = tollsFor(road);
+  } catch { tolls.value = null; } finally { tollsLoading.value = false; }
+}, { immediate: true });
+const tollSub = computed(() => {
+  const t = tolls.value; if (!t) return "";
+  if (!t.n && !t.unknown) return "None on this road";
+  const parts = [`${t.n} station${t.n === 1 ? "" : "s"}${round.value ? " each way" : ""}`];
+  if (t.ops.length) parts.push(t.ops.join(", "));
+  if (t.unknown) parts.push(`${t.unknown} more with no price here`);
+  return parts.join(" · ");
+});
 // where to stop for a charge: the road, then fast chargers where the battery gets low
 const stops = ref([]), stopsLoading = ref(false), stopsErr = ref(""), via = ref(null);
 watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settings.pitStops], async () => {
@@ -197,7 +247,7 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
   if (!dest.value || !p?.lat || !pl?.needStop) { stops.value = []; return; }
   const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${Math.round(pl.rangeNow / 10)}|${settings.pitStops !== false}`; if (key === lastKey) return; lastKey = key;
   stopsLoading.value = true; stopsErr.value = ""; via.value = null;
-  try { if (lineFor !== where) { line = await routeLine(p, dest.value); lineFor = where; } stops.value = await stopsOnRoute(line, pl.rangeNow, settings.pitStops !== false); remember(stops.value); via.value = stops.value[stops.value.length - 1] || null; }
+  try { const road = await roadFor(p, where); stops.value = await stopsOnRoute(road, pl.rangeNow, settings.pitStops !== false); remember(stops.value); via.value = stops.value[stops.value.length - 1] || null; }
   catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
   finally { stopsLoading.value = false; }
 }, { immediate: true });
@@ -207,6 +257,7 @@ function saveIt() {
     auto: dated.value && auto.value && N.on,
     // the points along the road, so the morning-of note can check the weather again
     wx: line && dest.value ? samplePoints(line).map((p) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), min: p.min, km: p.km, dir: Math.round(p.dir), name: nameNow(p) })) : null, wxf: wx.value?.factor || null,
+    tolls: tolls.value && (tolls.value.n || tolls.value.unknown) ? { total: tolls.value.total, n: tolls.value.n, unknown: tolls.value.unknown } : tolls.value ? { total: 0, n: 0, unknown: 0 } : undefined,
     stop: plan.value?.needStop && via.value ? { name: via.value.name, lat: via.value.lat, lon: via.value.lon, km: via.value.routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
   syncNotify();
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;

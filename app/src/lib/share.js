@@ -1,6 +1,6 @@
 // Things the bridge keeps for you on request: the calendar feed, read-only links (family, Home Assistant).
 // Each is opt-in, has its own random address, and is deleted from the bridge when you switch it off.
-import { S, settings, save, bridgeUrl, api, carName } from "./store.js";
+import { S, settings, save, bridgeUrl, api, carName, money } from "./store.js";
 import { savedTrips, planFor } from "./plans.js";
 import { docs, maint, dueOf } from "./garage.js";
 
@@ -15,7 +15,7 @@ function calEvents() {
     const need = !p ? null : p.tooFar ? "Too far for one charge: plan a stop on the way." : p.enough ? `The battery is enough (${p.soc} % now, about ${p.needPct} % needed).` : `Charge to ${p.target} % before you leave (${p.soc} % now).`;
     out.push({ id: `trip-${t.id}`, title: `${car}: ${t.name}`, start: t.when, end: new Date(leave + Math.max(60, Math.round((t.mins || km) * (t.round ? 2 : 1))) * 60e3).toISOString(),
       location: t.name, alarm: 30,
-      note: [`${km} km${t.round ? " there and back" : ""}.`, need, t.stop ? `Charging stop: ${t.stop.name}.` : null, "Planned in mySkoda."].filter(Boolean).join("\n") });
+      note: [`${km} km${t.round ? " there and back" : ""}.`, need, t.stop ? `Charging stop: ${t.stop.name}.` : null, t.tolls?.total > 0 ? `Tolls: about ${money(t.tolls.total * (t.round ? 2 : 1))}.` : null, "Planned in mySkoda."].filter(Boolean).join("\n") });
     // when it needs charging: the evening before (or 3 hours before a trip within the day), a reminder to plug in
     if (p && !p.enough && !p.tooFar) {
       const eve = new Date(leave); eve.setDate(eve.getDate() - 1); eve.setHours(20, 0, 0, 0);

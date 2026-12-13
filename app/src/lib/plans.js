@@ -23,6 +23,7 @@ export function saveTrip(t) {
   load();
   const trip = { id: t.id || Math.random().toString(36).slice(2, 10), name: String(t.name || "Trip").trim().slice(0, 60), place: t.place || null,
     lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, mins: Number(t.mins) > 0 ? Math.round(Number(t.mins)) : (saved.list.find((x) => x.id === t.id)?.mins ?? null), round: !!t.round, when: t.when || null, auto: !!t.auto, back: t.back ?? null,
+    tolls: t.tolls && Number.isFinite(Number(t.tolls.total)) ? { total: Math.round(Number(t.tolls.total) * 100) / 100, n: Number(t.tolls.n) || 0, unknown: Number(t.tolls.unknown) || 0 } : t.tolls === null ? null : (saved.list.find((x) => x.id === t.id)?.tolls ?? null),
     stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), lat: t.stop.lat ?? null, lon: t.stop.lon ?? null, km: Math.round(t.stop.km || 0) } : t.stop === null ? null : (saved.list.find((x) => x.id === t.id)?.stop ?? null), wx: Array.isArray(t.wx) ? t.wx.slice(0, 8) : t.wx === undefined ? (saved.list.find((x) => x.id === t.id)?.wx ?? null) : null, wxAt: t.wxf ? (t.wxAt ?? Date.now()) : null, wxf: t.wxf ?? null, at: Date.now() };
   const i = saved.list.findIndex((x) => x.id === trip.id);
   if (i >= 0) saved.list.splice(i, 1, trip); else { saved.list.push(trip); const k = "myskoda.plannedcount." + settings.vin; localStorage.setItem(k, String((Number(localStorage.getItem(k)) || 0) + 1)); }

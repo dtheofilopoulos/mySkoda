@@ -1,0 +1,86 @@
+// What a trip costs in motorway tolls (Greece): the toll stations the road goes through, from the bridge's list
+// (OpenStreetMap places, the operators' prices for a car), with the discounts of the passes the user has.
+import { reactive } from "vue";
+import { settings, safeJson, bridgeUrl } from "./store.js";
+
+const KEY = "myskoda.tolls";
+export const T = reactive({ table: safeJson(localStorage.getItem(KEY)) || null });
+let loading = null;
+
+/** The list of toll stations: kept on the phone, refreshed once a week. */
+export async function loadTolls() {
+  if (T.table && Date.now() - (T.table.at || 0) < 7 * 864e5) return T.table;
+  if (!loading) loading = (async () => {
+    try {
+      const r = await fetch(`${bridgeUrl()}/api/tolls`, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error();
+      const j = await r.json();
+      if (Array.isArray(j.booths) && j.booths.length) { T.table = { ...j, at: Date.now() }; try { localStorage.setItem(KEY, JSON.stringify(T.table)); } catch { /* full */ } }
+    } catch { /* keep the old list */ } finally { loading = null; }
+    return T.table;
+  })();
+  return loading;
+}
+
+// metres from p to the segment a–b (flat-earth: fine for a few hundred metres)
+function segDist(p, a, b) {
+  const kx = 111320 * Math.cos((p.lat * Math.PI) / 180), ky = 110540;
+  const ax = (a.lon - p.lon) * kx, ay = (a.lat - p.lat) * ky, bx = (b.lon - p.lon) * kx, by = (b.lat - p.lat) * ky;
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+  return { d: Math.hypot(ax + t * dx, ay + t * dy), t };
+}
+
+/** The toll stations a road goes through, in order: [{name, op, price, km}]. One per station even when it has a booth per lane. */
+export function boothsOnRoute(line, booths, nearM = 50) {
+  const pts = line?.pts || []; if (pts.length < 2 || !booths?.length) return [];
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const p of pts) { s = Math.min(s, p.lat); n = Math.max(n, p.lat); w = Math.min(w, p.lon); e = Math.max(e, p.lon); }
+  const hits = [];
+  for (const b of booths) {
+    if (b.lat < s - 0.01 || b.lat > n + 0.01 || b.lon < w - 0.01 || b.lon > e + 0.01) continue;
+    let best = { d: Infinity, km: 0 };
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], c = pts[i];
+      if (Math.abs(a.lat - b.lat) > 0.02 && Math.abs(c.lat - b.lat) > 0.02) continue;
+      const r = segDist(b, a, c);
+      if (r.d < best.d) best = { d: r.d, km: a.km + r.t * (c.km - a.km) };
+    }
+    if (best.d <= nearM) hits.push({ ...b, km: best.km });
+  }
+  hits.sort((a, b) => a.km - b.km);
+  const out = [];
+  for (const h of hits) {
+    const same = out.find((o) => o.key === h.key && Math.abs(o.km - h.km) < 3);
+    if (!same) out.push(h);
+  }
+  // Attiki Odos charges once each time you get on it: one charge for each stretch on it
+  return out.filter((h, i) => h.kind !== "attiki" || !out.slice(0, i).some((o) => o.kind === "attiki" && h.km - o.km < 40));
+}
+
+/** What a car pays at a station with the user's passes. */
+export function boothPrice(b) {
+  if (b.price == null) return null;
+  if (b.kind === "bridge") return settings.rioGreen ? b.green ?? b.price : b.price;
+  if (b.drivEV && settings.drivEV) return Math.round(b.price * 0.8 * 100) / 100;
+  return b.price;
+}
+
+/** Tolls for one way of a road: { total, n, unknown, list, ops }. */
+export function tollsFor(line) {
+  const t = T.table; if (!t || !line) return null;
+  const list = boothsOnRoute(line, t.booths).map((b) => ({ ...b, pay: boothPrice(b) }));
+  const priced = list.filter((b) => b.pay != null);
+  const total = Math.round(priced.reduce((a, b) => a + b.pay, 0) * 100) / 100;
+  const ops = [...new Set(priced.map((b) => t.operators?.[b.op]?.name).filter(Boolean))];
+  return { total, n: priced.length, unknown: list.length - priced.length, list, ops, asOf: t.asOf };
+}
+
+/** "€9.10 (4 stations: Nea Odos, Aegean Motorway)" */
+export function tollText(r, cur = "€", round = false) {
+  if (!r) return "";
+  if (!r.n && !r.unknown) return "No tolls on this road";
+  const sum = (round ? 2 : 1) * r.total, m = `${cur}${sum.toFixed(2)}`;
+  const what = `${r.n} station${r.n === 1 ? "" : "s"}${round ? " each way" : ""}${r.ops.length ? ": " + r.ops.join(", ") : ""}`;
+  return `${m} (${what})${r.unknown ? ` + ${r.unknown} with no price here` : ""}`;
+}

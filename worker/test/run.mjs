@@ -598,6 +598,9 @@ await t("charging stops leg after leg: as far as is safe, service areas and free
   assert.deepEqual(nets.legs.map((l) => l.stop.id), ["mine", "mine2"], "your networks whenever one is in reach");
   assert.ok(nets.legs.every((l) => l.options.every((o) => o.mine)), "and only yours to pick from then");
   assert.equal(planChain([c("theirs", 230)], 400, 240, 220).legs[0].notYours, true, "says so when none of yours is in reach");
+  // your network only 64 km out: not worth an early stop, the others further on are used instead
+  const early = planChain([c("mineEarly", 64, { mine: true }), c("far1", 230), c("far2", 420)], 600, 240, 220);
+  assert.equal(early.legs[0].stop.id, "far1", "no early stop just for your network");
   // stops need 30 % left (reach 180 / 160 km), the destination only the spare (reach 240 / 220 km)
   const fl = planChain([c("s1", 150), c("s2", 175), c("s3", 300), c("s4", 330)], 500, 180, 160, [], { first: 240, leg: 220 });
   assert.deepEqual(fl.legs.map((l) => l.stop.id), ["s2", "s4"], "every stop within the minimum, then on to the destination on the spare");
@@ -642,8 +645,11 @@ await t("how far to charge at each stop: what the next stretch needs, past 80 % 
   const m = planCharges([st("a", 300), st("b", 320)], { ...o, lineKm: 560 });
   assert.equal(m.legs.length, 1, "the second stop is dropped"); assert.equal(m.dropped, 1);
   assert.equal(planCharges([st("a", 300), st("b", 320)], { ...o, lineKm: 560, merge: false }).legs.length, 2, "not when you picked the stops yourself");
+  // a first stop the battery doesn't need (arriving with 78 %) is dropped: the next one is reached from home
+  const first = planCharges([st("early", 64), st("b", 300)], { ...o, lineKm: 540 });
+  assert.deepEqual(first.legs.map((l) => l.stop.id), ["b"], "no stop at 78 %");
   // but not when it means a long, slow charge past 80 %: two quick stops are faster
-  assert.equal(planCharges([st("a", 280), st("b", 330)], { ...o, lineKm: 620 }).legs.length, 2, "the last 20 % costs more than a stop");
+  assert.deepEqual(planCharges([st("a", 280), st("b", 330)], { ...o, lineKm: 620 }).legs.map((l) => l.stop.id), ["b"], "two stops 50 km apart: the first one goes");
 });
 await t("typical traffic: rush hours, the Friday and holiday exodus, quiet early mornings", async () => {
   assert.deepEqual([2025, 2026, 2027].map(orthodoxEaster), ["2025-04-20", "2026-04-12", "2027-05-02"]);

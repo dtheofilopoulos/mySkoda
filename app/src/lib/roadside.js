@@ -45,7 +45,8 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = [], finis
     const all = cands.filter((c) => c.routeKm > lo && c.routeKm <= hi);
     if (!all.length) return { legs, gap: { fromKm: pos, toKm: Math.min(lineKm, hi) } };
     // your networks (Settings) whenever one is in reach on this stretch; the others only when none is
-    const yours = all.filter((c) => c.mine), win = yours.length ? yours : all;
+    // (only ones in the second half of the stretch: stopping early for your network would just mean more stops)
+    const yours = all.filter((c) => c.mine && c.routeKm >= pos + reach * 0.5), win = yours.length ? yours : all;
     // a charger across the road or off it costs the detour (about 10 km of the score for each km off it)
     const score = (c) => c.routeKm - pos + (c.sea ? 25 : 0) + (c.mine ? 20 : 0) + ((c.maxKw || 0) >= 100 ? 15 : 0) - (c.avail?.known && !c.avail.free ? 60 : 0) - (c.usuallyBusy ? 45 : 0)
       - (c.across ? 40 : 0) - (c.pit === false ? (c.offM || 0) / 100 : 0);
@@ -99,9 +100,9 @@ export function planCharges(legs, o) {
   const ok = (list) => { let at = o.startPct, pos = 0; for (let i = 0; i < list.length; i++) { const arr = at - pct(list[i].stop.routeKm - pos); if (arr < o.stopMin - 0.5) return false; at = list[i].target; pos = list[i].stop.routeKm; } return at - pct(o.lineKm - pos) >= o.reserve - 0.5; };
   let best = build(stops), dropped = 0;
   // try leaving out a stop (charging more at the one before): keep it when it's both possible and faster
-  for (let changed = o.merge !== false; changed && best.length > 1;) {
+  for (let changed = o.merge !== false; changed && best.length > 0;) {
     changed = false;
-    for (let i = 1; i < best.length; i++) {
+    for (let i = 0; i < best.length; i++) {
       const trial = build(best.filter((_, j) => j !== i).map((l) => ({ stop: l.stop, options: l.options, fromKm: l.fromKm, notYours: l.notYours })));
       if (trial.every((l) => l.target <= 100) && ok(trial) && total(trial) < total(best) - 1) { best = trial; dropped++; changed = true; break; }
     }

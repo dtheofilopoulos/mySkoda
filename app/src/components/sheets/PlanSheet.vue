@@ -13,8 +13,16 @@
       <ion-item v-if="!dest">
         <ion-input v-model="km" type="text" inputmode="decimal" label="Or the distance one way (km)" label-placement="stacked" placeholder="Like 120" />
       </ion-item>
-      <ion-item><ion-icon slot="start" :icon="repeatOutline" /><ion-label>Return trip</ion-label><ion-toggle slot="end" v-model="round" aria-label="Return trip" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="calendarOutline" /><ion-label>On a date</ion-label><ion-toggle slot="end" v-model="dated" aria-label="On a date" /></ion-item>
+      <ion-item class="when-row">
+        <div class="when">
+          <ion-segment :value="round ? 'return' : 'one'" @ionChange="round = $event.detail.value === 'return'" aria-label="One way or return">
+            <ion-segment-button value="one"><ion-label>One way</ion-label></ion-segment-button><ion-segment-button value="return"><ion-label>Return</ion-label></ion-segment-button>
+          </ion-segment>
+          <ion-segment :value="dated ? 'later' : 'now'" @ionChange="dated = $event.detail.value === 'later'" aria-label="Leave now or later">
+            <ion-segment-button value="now"><ion-label>Now</ion-label></ion-segment-button><ion-segment-button value="later"><ion-label>Later</ion-label></ion-segment-button>
+          </ion-segment>
+        </div>
+      </ion-item>
       <ion-item v-if="dated">
         <ion-icon slot="start" :icon="timeOutline" /><ion-label class="lbl">Leave</ion-label>
         <input slot="end" class="dt" type="datetime-local" v-model="leave" />
@@ -22,50 +30,44 @@
     </ion-list>
     <p v-if="routeNote && !routeMin" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
 
-    <!-- 2. how it plans: up front, folded to one line of what's set -->
-    <ion-list class="inset" lines="full">
-      <ion-item button :detail="false" @click="optsOpen = !optsOpen" :aria-expanded="optsOpen">
-        <ion-icon slot="start" :icon="optionsOutline" />
-        <ion-label class="ion-text-wrap">Trip options<span class="sub">{{ optsLine }}</span></ion-label>
-        <ion-icon slot="end" :icon="optsOpen ? chevronUpOutline : chevronDownOutline" color="medium" />
-      </ion-item>
-      <template v-if="optsOpen">
-        <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
-          <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
+    <!-- 2. how it plans: what's set, as chips; tap to change -->
+    <div class="opts card" :class="{ open: optsOpen }">
+      <button class="opts-head" @click="optsOpen = !optsOpen" :aria-expanded="optsOpen">
+        <ion-icon :icon="optionsOutline" /><b>Trip options</b>
+        <span class="opts-edit">{{ optsOpen ? "Done" : "Change" }}</span>
+      </button>
+      <div v-if="!optsOpen" class="chips mini" @click="optsOpen = true">
+        <span v-for="c in optChips" :key="c" class="chip off">{{ c }}</span>
+      </div>
+      <template v-else>
+        <div class="og">
+          <span class="ol">Keep to spare</span>
+          <ion-segment class="os" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
             <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
           </ion-segment>
-        </ion-item>
-        <ion-item><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="nowrap-l">Min at stop</ion-label>
-          <ion-segment slot="end" class="spare four" :value="String(stopMin)" @ionChange="(e) => { settings.stopMinPct = Number(e.detail.value); save(); }">
+          <span class="ol">Arrive at stops with</span>
+          <ion-segment class="os" :value="String(stopMin)" @ionChange="(e) => { settings.stopMinPct = Number(e.detail.value); save(); }">
             <ion-segment-button v-for="v in [15, 20, 25, 30]" :key="v" :value="String(v)" :disabled="v < (Number(settings.reservePct) || 15)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
           </ion-segment>
-        </ion-item>
-        <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label class="nowrap-l">Charge to</ion-label>
-          <ion-segment slot="end" class="spare" :value="String(chargeTo)" @ionChange="(e) => { settings.stopChargePct = Number(e.detail.value); save(); }">
+          <span class="ol">Charge stops to</span>
+          <ion-segment class="os" :value="String(chargeTo)" @ionChange="(e) => { settings.stopChargePct = Number(e.detail.value); save(); }">
             <ion-segment-button v-for="v in [80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
           </ion-segment>
-        </ion-item>
-        <ion-item><ion-icon slot="start" :icon="thermometerOutline" />
-          <ion-label class="ion-text-wrap">Climate on the way<span class="sub">{{ settings.tripClimate === false ? "Off: no heating or air conditioning counted, so it takes less" : `On, at ${Number(S.temp ?? S.data?.climate?.targetC ?? 21)} °C (from the Climate tab)` }}</span></ion-label>
-          <ion-toggle slot="end" :checked="settings.tripClimate !== false" @ionChange="settings.tripClimate = $event.detail.checked; save()" aria-label="Climate on the way" /></ion-item>
-        <ion-item><ion-icon slot="start" :icon="peopleOutline" /><ion-label class="nowrap-l">People</ion-label>
-          <ion-segment slot="end" class="spare five" :value="String(settings.tripPeople || 1)" @ionChange="(e) => { settings.tripPeople = Number(e.detail.value); save(); }">
+          <span class="ol">People</span>
+          <ion-segment class="os" :value="String(settings.tripPeople || 1)" @ionChange="(e) => { settings.tripPeople = Number(e.detail.value); save(); }">
             <ion-segment-button v-for="v in [1, 2, 3, 4, 5]" :key="v" :value="String(v)"><ion-label>{{ v }}</ion-label></ion-segment-button>
           </ion-segment>
-        </ion-item>
-        <ion-item><ion-icon slot="start" :icon="briefcaseOutline" /><ion-label class="nowrap-l">Luggage</ion-label>
-          <ion-segment slot="end" class="spare" :value="String(settings.tripLuggage || 0)" @ionChange="(e) => { settings.tripLuggage = Number(e.detail.value); save(); }">
+          <span class="ol">Luggage</span>
+          <ion-segment class="os" :value="String(settings.tripLuggage || 0)" @ionChange="(e) => { settings.tripLuggage = Number(e.detail.value); save(); }">
             <ion-segment-button v-for="v in [[0, 'Light'], [50, 'Bags'], [120, 'Full']]" :key="v[0]" :value="String(v[0])"><ion-label>{{ v[1] }}</ion-label></ion-segment-button>
           </ion-segment>
-        </ion-item>
-        <ion-item><ion-icon slot="start" :icon="cubeOutline" />
-          <ion-label class="ion-text-wrap">Roof box or bikes<span class="sub">More air drag: about 12 % more energy at motorway speed, hardly any in town</span></ion-label>
-          <ion-toggle slot="end" :checked="!!settings.tripRoof" @ionChange="settings.tripRoof = $event.detail.checked; save()" aria-label="Roof box or bikes" /></ion-item>
-        <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
-          <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Only chargers on your side of the road and right at it, like motorway service areas: no crossing over, no leaving the route</span></ion-label>
-          <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
+        </div>
+        <div class="chips ot">
+          <button v-for="t in optToggles" :key="t.k" class="chip" :class="t.on ? 'acc' : 'off'" :aria-pressed="t.on" @click="t.flip()"><ion-icon :icon="t.on ? checkmarkCircle : ellipseOutline" />{{ t.label }}</button>
+        </div>
+        <p class="muted small" style="margin:0">Climate at {{ Number(S.temp ?? S.data?.climate?.targetC ?? 21) }} °C from the Climate tab. A roof box or bikes add about 12 % at motorway speed. Pit stops only: chargers on your side of the road and right at it, like service areas.</p>
       </template>
-    </ion-list>
+    </div>
     <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in <button class="lnk" @click="S.modal = 'settings'">Settings</button> to see what the trip costs in charging.</p>
 
     <template v-if="plan">
@@ -117,7 +119,7 @@
         </template>
         <p v-if="!stopsLoading && chain.gap" class="muted small warnline" style="margin:0 var(--s1)">No fast charger {{ settings.pitStops !== false ? "on your side of the road " : "" }}between km {{ num(chain.gap.fromKm) }} and {{ num(chain.gap.toKm) }}.{{ settings.pitStops !== false ? " Turn off Pit stops only below to include ones a short detour away." : " Check a charging app for that stretch." }}</p>
         <p v-else-if="!stopsLoading && !legs.length" class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers found along the road. Check a charging app before you go." }}</p>
-        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop charges to at least {{ chargeTo }} %, more where the next stretch needs it, at your networks, service areas and faster chargers first.{{ charged.dropped ? ` ${charged.dropped === 1 ? "One stop is" : charged.dropped + " stops are"} left out: charging a little more elsewhere is quicker.` : "" }} Tip: half an hour before each stop, set it as the destination in the car's navigation so the battery warms up. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now." : "From OpenStreetMap." }}</p>
+        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">{{ charged.dropped ? `${charged.dropped === 1 ? "One stop" : charged.dropped + " stops"} left out: charging a little more elsewhere is quicker. ` : "" }}Half an hour before a stop, set it as the car's destination so the battery warms up. {{ legs[0].stop.registry ? "From Greece's charger registry." : "From OpenStreetMap." }}</p>
       </template>
 
       <!-- then off you go, stops and all -->
@@ -125,8 +127,11 @@
         <div class="btnrow nav2">
           <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
-        <ion-button class="btn soft" expand="block" :disabled="carSend.busy" @click="sendToCar"><ion-icon slot="start" :icon="carOutline" />{{ carSend.busy ? "Sending to the car…" : "Send to the car's navigation" }}<span class="beta">Beta</span></ion-button>
-        <ion-button class="btn soft" expand="block" :disabled="favSend.busy" @click="saveFavs"><ion-icon slot="start" :icon="starOutline" />{{ favSend.busy ? "Saving…" : via.length ? "Save the stops as favourites in the car" : "Save as a favourite in the car" }}<span class="beta">Beta</span></ion-button>
+        <div class="acts">
+          <button class="act" :disabled="carSend.busy" @click="sendToCar"><ion-icon :icon="carOutline" />{{ carSend.busy ? "Sending…" : "To the car" }}<span class="beta">Beta</span></button>
+          <button class="act" :disabled="favSend.busy" @click="saveFavs"><ion-icon :icon="starOutline" />{{ favSend.busy ? "Saving…" : "Car favourites" }}<span class="beta">Beta</span></button>
+          <button class="act" @click="tripPdf"><ion-icon :icon="documentTextOutline" />PDF</button>
+        </div>
         <div v-if="carSend.done" class="carsend" :class="carSend.ok ? 'ok' : 'no'" role="status">
           <b>{{ carSend.title }}</b>
           <span>{{ carSend.text }}</span>
@@ -137,8 +142,7 @@
           <span>{{ favSend.text }}</span>
           <ion-button v-if="favSend.detail" size="small" class="btn soft" @click="copyFav"><ion-icon slot="start" :icon="clipboardOutline" />Copy what Škoda answered</ion-button>
         </div>
-        <ion-button class="btn soft" expand="block" @click="tripPdf"><ion-icon slot="start" :icon="documentTextOutline" />Trip plan as PDF</ion-button>
-        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen. The two beta buttons reach the car's own navigation (a route, or favourite places to pick there): Škoda never published how its app does it, so mySkoda tries the likely ways (a few requests, once), and even when Škoda accepts, the car has to be online to show it.</p>
+        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `With ${via.length > 1 ? `all ${via.length} stops` : "the stop"}` : "To your destination" }}; with CarPlay it shows on the car's screen. The beta buttons send it to the car's own navigation, or its favourites, in the way Škoda's app most likely does.</p>
       </template>
 
       <!-- 5. on the road: weather and tolls -->
@@ -155,22 +159,14 @@
               <ion-icon slot="start" :icon="sunnyOutline" color="success" />
               <ion-label class="ion-text-wrap">No bad weather on the way<span class="sub">{{ wxTemps }}</span></ion-label>
             </ion-item>
-            <ion-item v-if="wx.climate?.off">
-              <ion-icon slot="start" :icon="thermometerOutline" />
-              <ion-label class="ion-text-wrap">Climate off for this trip<span class="sub">No heating or air conditioning counted{{ wxTemps ? ` with ${wxTemps.replace(" along the way", "")} outside` : "" }}: the plan takes less than your usual consumption, which had it in. Switch it back on under Trip options.</span></ion-label>
-            </ion-item>
-            <ion-item v-else-if="wx.climate && wx.climate.kwh >= 0.5">
-              <ion-icon slot="start" :icon="thermometerOutline" />
-              <ion-label class="ion-text-wrap">Climate at {{ wx.climate.cabin }} °C: about {{ num(wx.climate.kwh, 1) }} kWh<span class="sub">≈{{ num(wx.climate.kw, 1) }} kW on average with {{ wxTemps.replace(" along the way", "") }} outside, about {{ Math.round(wx.climate.kwh / (plan?.needKwh || 1) * 100) }} % of the trip's energy, already counted. Change the temperature on the Climate tab.</span></ion-label>
-            </ion-item>
-            <ion-item v-if="routeWhy && (routeWhy.text || Math.abs(routeWhy.pct) >= 2)">
+            <ion-item v-if="extra.parts.length" button :detail="false" @click="extraOpen = !extraOpen" :aria-expanded="extraOpen">
               <ion-icon slot="start" :icon="trendingUpOutline" />
-              <ion-label class="ion-text-wrap">{{ Math.abs(routeWhy.pct) < 2 ? "The road itself costs about the same as flat driving" : routeWhy.pct > 0 ? `About ${routeWhy.pct} % more energy for this road` : `About ${-routeWhy.pct} % less energy for this road` }}<span class="sub">{{ routeWhy.text ? routeWhy.text.replace(/^./, (c) => c.toUpperCase()) + ", and" : "With" }} the speed of each stretch: counted above and in where you stop</span></ion-label>
+              <ion-label class="ion-text-wrap">{{ extra.title }}<span class="sub">{{ extra.parts.map((x) => x.short).join(" · ") }}, already counted</span></ion-label>
+              <ion-icon slot="end" :icon="extraOpen ? chevronUpOutline : chevronDownOutline" color="medium" />
             </ion-item>
-            <ion-item v-if="wx.factor > 1.03">
-              <ion-icon slot="start" :icon="thermometerOutline" />
-              <ion-label class="ion-text-wrap">About {{ Math.round((wx.factor - 1) * 100) }} % more energy<span class="sub">{{ wxWhy }}, already counted above</span></ion-label>
-            </ion-item>
+            <template v-if="extraOpen">
+              <ion-item v-for="x in extra.parts" :key="x.short" class="sub-item"><ion-label class="ion-text-wrap">{{ x.long }}</ion-label></ion-item>
+            </template>
           </template>
           <ion-item v-else-if="wxErr"><ion-icon slot="start" :icon="cloudOutline" /><ion-label class="ion-text-wrap muted">{{ wxErr }}</ion-label></ion-item>
           <ion-item v-if="wx && wx.min != null && wx.min < 5 && Number(settings.reservePct) < 20" button :detail="false" @click="settings.reservePct = 20; save()">
@@ -239,7 +235,7 @@ import RouteMap from "../RouteMap.vue";
 import { routeEnergy, elevationFor } from "../../lib/routeEnergy.js";
 import { computed, ref, watch, markRaw, reactive } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { documentTextOutline, optionsOutline, starOutline, trendingUpOutline, peopleOutline, briefcaseOutline, cubeOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { documentTextOutline, optionsOutline, starOutline, trendingUpOutline, carOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, timeOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, sunnyOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price, api, VERSION } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -417,11 +413,28 @@ const legReach = computed(() => { const pl = plan.value; return pl ? ((chargeTo.
 // the charge you want left whenever you pull in at a stop (Settings), never less than your spare
 const stopMin = computed(() => Math.max(Number(settings.stopMinPct) || 20, plan.value?.reservePct || 0));
 // the least you charge to at any stop (Settings › Trip options): 80 % unless you pick more
-// the trip options, folded: what's set, in one line
+// the trip options: what's set, as chips, and the on/off ones
 const optsOpen = ref(false);
-const optsLine = computed(() => [`${settings.reservePct} % spare`, `stops from ${stopMin.value} % to ${chargeTo.value} %`, settings.tripClimate === false ? "climate off" : "climate on",
+const optChips = computed(() => [`${settings.reservePct} % spare`, `stops ${stopMin.value}→${chargeTo.value} %`, settings.tripClimate === false ? "climate off" : "climate on",
   `${Number(settings.tripPeople) || 1} ${(Number(settings.tripPeople) || 1) > 1 ? "people" : "person"}`, Number(settings.tripLuggage) ? (Number(settings.tripLuggage) > 60 ? "full boot" : "bags") : null,
-  settings.tripRoof ? "roof load" : null, settings.pitStops !== false ? "pit stops only" : null].filter(Boolean).join(" · "));
+  settings.tripRoof ? "roof load" : null, settings.pitStops !== false ? "pit stops only" : "any charger"].filter(Boolean));
+const flip = (k, def) => () => { settings[k] = !(def ? settings[k] !== false : !!settings[k]); save(); };
+const optToggles = computed(() => [
+  { k: "climate", label: "Climate", on: settings.tripClimate !== false, flip: flip("tripClimate", true) },
+  { k: "roof", label: "Roof box or bikes", on: !!settings.tripRoof, flip: flip("tripRoof", false) },
+  { k: "pit", label: "Pit stops only", on: settings.pitStops !== false, flip: flip("pitStops", true) },
+]);
+// what the trip takes beyond your usual consumption, in one row: the climate, the road (hills, speed, load), the weather
+const extraOpen = ref(false);
+const extra = computed(() => {
+  const parts = [], w = wx.value, c = w?.climate, r = routeWhy.value;
+  if (c?.off) parts.push({ short: "climate off", long: "Climate off for this trip: no heating or air conditioning counted, so it takes less than your usual consumption, which had it in." });
+  else if (c && c.kwh >= 0.5) parts.push({ short: `climate ${num(c.kw, 1)} kW`, long: `Climate at ${c.cabin} °C: about ${num(c.kwh, 1)} kWh (≈${num(c.kw, 1)} kW with ${wxTemps.value.replace(" along the way", "")} outside), about ${Math.round((c.kwh / (plan.value?.needKwh || 1)) * 100)} % of the trip's energy.` });
+  if (r && (r.text || Math.abs(r.pct) >= 2)) parts.push({ short: `road ${r.pct >= 0 ? "+" : "−"}${Math.abs(r.pct)} %`, long: `${Math.abs(r.pct) < 2 ? "The road costs about the same as flat driving" : r.pct > 0 ? `About ${r.pct} % more for this road` : `About ${-r.pct} % less for this road`}: ${r.text ? r.text + ", and " : ""}the speed of each stretch.` });
+  if (w && w.factor > 1.03) parts.push({ short: `weather +${Math.round((w.factor - 1) * 100)} %`, long: `About ${Math.round((w.factor - 1) * 100)} % more for the weather and climate: ${wxWhy.value.toLowerCase()}.` });
+  const pct = Math.round(((w?.factor || 1) * (energy.value?.f || 1) - 1) * 100);
+  return { parts, title: Math.abs(pct) < 2 ? "Energy about as usual" : pct > 0 ? `About ${pct} % more energy than usual` : `About ${-pct} % less energy than usual` };
+});
 const chargeTo = computed(() => Math.max(80, Math.min(100, Number(settings.stopChargePct) || 80)));
 const kmOn = (fromPct, toPct) => { const pl = plan.value; return pl ? Math.max(0, ((fromPct - toPct) / 100) * pl.cap.kwh * 100 / consOut.value) : 0; };
 // when you'd get to each charger (driving at the road's pace, plus a stop for every leg before it), to skip usually-busy ones
@@ -636,6 +649,18 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .leghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: var(--s3) var(--s1) var(--s2); font-size: 15px; }
 .leghead span { color: var(--muted); font-size: 13px; }
 .warnline { color: var(--warn); }
+.when-row { --inner-padding-end: var(--s3, 12px); }
+.when { display: flex; gap: var(--s2); width: 100%; padding: 6px 0; } .when ion-segment { flex: 1 1 0; }
+.opts { display: grid; gap: var(--s2); padding: var(--s3); margin-bottom: var(--s3); }
+.opts-head { all: unset; display: flex; align-items: center; gap: 8px; cursor: pointer; } .opts-head ion-icon { color: var(--accent); font-size: 20px; }
+.opts-edit { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 14px; }
+.og { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; }
+.ol { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.os { min-width: 0; }
+.ot .chip { cursor: pointer; border: 0; font: inherit; font-size: 13px; } .ot .chip ion-icon { font-size: 15px; }
+.acts { display: flex; gap: 8px; margin: var(--s2) 0 var(--s3); }
+.act { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 0; border-radius: 14px; background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.act ion-icon { font-size: 20px; color: var(--accent); } .act .beta { margin: 0; padding: 1px 6px; font-size: 9.5px; } .act:disabled { opacity: .5; }
 .lnk { all: unset; color: var(--accent, var(--ion-color-primary)); cursor: pointer; }
 .avoid-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .okline { color: var(--ok); }

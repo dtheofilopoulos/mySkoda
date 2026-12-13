@@ -81,6 +81,8 @@
       <ion-item button detail @click="S.modal = 'shortcuts'"><ion-icon slot="start" :icon="micOutline" /><ion-label class="ion-text-wrap">Siri and Shortcuts<span class="sub">"Hey Siri, warm up the car", from the Home Screen or the Action Button</span></ion-label></ion-item>
       <ion-item v-if="badgeSupported()"><ion-icon slot="start" :icon="notificationsCircleOutline" /><ion-label class="ion-text-wrap">Count on the app icon<span class="sub">How many notifications you haven't seen yet. Opening the app clears it</span></ion-label>
         <ion-toggle slot="end" :checked="settings.badge !== false" @ionChange="(e) => setBadge(e.detail.checked)" aria-label="Count on the app icon" /></ion-item>
+      <ion-item v-if="canSpeak()"><ion-icon slot="start" :icon="volumeHighOutline" /><ion-label class="ion-text-wrap">Spoken tips<span class="sub">On a trip, the next charging stop and any warning, read out through the car (CarPlay or Bluetooth) while mySkoda is open. With mySkoda closed, iPhone can read its notifications in CarPlay: iPhone Settings › Notifications › Announce Notifications</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.speak !== false" @ionChange="(e) => setSpeak(e.detail.checked)" aria-label="Spoken tips" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="mapOutline" /><ion-label class="nowrap">Directions in</ion-label>
         <ion-segment slot="end" class="seg2" :value="settings.mapsApp || 'apple'" @ionChange="(e) => { settings.mapsApp = e.detail.value; save(); }">
           <ion-segment-button value="apple"><ion-label>Apple</ion-label></ion-segment-button><ion-segment-button value="google"><ion-label>Google</ion-label></ion-segment-button>
@@ -124,10 +126,11 @@
 </template>
 
 <script setup>
+import { canSpeak, setSpeak } from "../../lib/speak.js";
 import TollPasses from "../TollPasses.vue";
 import { computed, reactive, ref, onBeforeUnmount } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { volumeHighOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";

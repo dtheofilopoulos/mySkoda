@@ -57,11 +57,22 @@ export async function routeWeather(line, departMs, baseTemp = null) { return wea
 /** The same for points already sampled (a saved trip keeps them). */
 export async function weatherAlong(pts, departMs, baseTemp = null) {
   if (!pts?.length || departMs - Date.now() > 6.5 * 864e5) return null;
+  return weatherAt(await forecastFor(pts), pts, departMs, baseTemp);
+}
+// the hourly forecast for a set of points, asked for once (a week of hours, so other departures need no new call)
+const fc = new Map();
+async function forecastFor(pts) {
+  const key = pts.map((p) => `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`).join(";");
+  const hit = fc.get(key); if (hit && Date.now() - hit.at < 30 * 60e3) return hit.data;
   const qs = new URLSearchParams({ latitude: pts.map((p) => p.lat.toFixed(3)).join(","), longitude: pts.map((p) => p.lon.toFixed(3)).join(","),
     hourly: "temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility", forecast_days: "7", timezone: "GMT" });
   const r = await fetch("https://api.open-meteo.com/v1/forecast?" + qs, { signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error("No weather forecast right now.");
   let data = await r.json(); if (!Array.isArray(data)) data = [data];
+  fc.set(key, { data, at: Date.now() });
+  return data;
+}
+function weatherAt(data, pts, departMs, baseTemp) {
   const hours = pts.map((p, i) => {
     const H = data[i]?.hourly; if (!H) return null;
     const at = departMs + p.min * 60e3, j = near(H.time, at);
@@ -75,6 +86,27 @@ export async function weatherAlong(pts, departMs, baseTemp = null) {
   }
   const temps = hours.map((h) => h.temp).filter((t) => t != null);
   return { hours, hazards, factor: weatherFactor(hours, baseTemp), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null };
+}
+/**
+ * A better time to leave, if there is one: tries from 3 hours earlier to 4 hours later (never in the past, within the
+ * forecast) and weighs bad weather on the way (snow, ice, storms count most) and the energy the weather costs.
+ * Returns null, or { at, wx, gain: { hazards: [kinds avoided], energyPct } } when it's clearly better.
+ */
+export async function bestDeparture(pts, departMs, baseTemp = null) {
+  if (!pts?.length || departMs - Date.now() > 6.3 * 864e5) return null;
+  const data = await forecastFor(pts);
+  const cost = (w) => w.hazards.reduce((a, z) => a + (z.bad ? 40 : 15), 0) + (w.factor - 1) * 100;
+  const now = weatherAt(data, pts, departMs, baseTemp), base = cost(now);
+  let best = null;
+  for (let h = -3; h <= 4; h++) {
+    if (!h) continue;
+    const t = departMs + h * 36e5; if (t < Date.now() + 15 * 60e3) continue;
+    const w = weatherAt(data, pts, t, baseTemp), c = cost(w);
+    if (c < base - 10 && (!best || c < best.c - 2 || (Math.abs(c - best.c) <= 2 && Math.abs(h) < Math.abs(best.h)))) best = { h, c, at: t, wx: w };
+  }
+  if (!best) return null;
+  const kinds = new Set(best.wx.hazards.map((z) => z.k));
+  return { at: best.at, wx: best.wx, gain: { hazards: [...new Set(now.hazards.filter((z) => !kinds.has(z.k)).map((z) => z.t.split(",")[0]))], energyPct: Math.round((now.factor - best.wx.factor) * 100) } };
 }
 
 /** Town names for where the weather turns (OpenStreetMap, only for the few points that need one). */

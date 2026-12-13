@@ -203,8 +203,8 @@ export async function chargersNear(lat, lon, radius = 4000) {
 }
 
 /** The road from the car to a place (OSRM), as points with the km from the start. */
-export async function routeLine(from, to) {
-  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(20000) })).json();
+export async function routeLine(from, to, exclude = "") {
+  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson${exclude ? "&exclude=" + exclude : ""}`, { signal: AbortSignal.timeout(20000) })).json();
   const r = j.routes?.[0]; if (!r) throw new Error("No road route found.");
   const pts = []; let km = 0, prev = null;
   for (const [lon, lat] of r.geometry?.coordinates || []) { const p = { lat, lon }; if (prev) km += distanceM(prev, p) / 1000; pts.push({ ...p, km }); prev = p; }

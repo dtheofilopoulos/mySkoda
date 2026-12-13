@@ -41,6 +41,18 @@
 
         <p v-if="notice" class="notice">{{ notice.text }}<template v-if="notice.settings"> <button class="linkish" @click="openModal('settings')">Settings</button>.</template></p>
 
+        <!-- on the way: the next charging stop of the trip you're on, with the charge you'd get there with now -->
+        <div v-if="underway" class="card underway" :class="{ warn: underway.warn }">
+          <div class="uw-head"><ion-icon :icon="navigateOutline" /><b>{{ underway.t.name }}</b><small>{{ num(underway.leftKm) }} km to go</small>
+            <button class="mute" :aria-label="speakOn ? 'Mute spoken tips' : 'Speak tips'" @click="setSpeak(!speakOn)"><ion-icon :icon="speakOn ? volumeHighOutline : volumeMuteOutline" /></button></div>
+          <div class="uw-line">{{ underway.next ? `Next stop: ${underway.next.name}, about ${num(underway.km)} km` : `About ${num(underway.km)} km to ${underway.t.name}` }}<span class="chip" :class="underway.warn ? 'bad' : underway.arrive < 25 ? 'warn' : ''">≈{{ underway.arrive }} % there</span></div>
+          <div v-if="underway.next && underway.km <= 60" class="uw-tip">Set {{ underway.next.name }} as the destination in the car's own navigation now: the Elroq warms the battery on the way, so it fast-charges quicker.</div>
+          <div v-if="underway.warn" class="uw-warn">At this rate you'd get there below your {{ settings.reservePct }} % spare. Charge sooner:
+            <ion-button size="small" class="btn" router-link="/location">Chargers near the car</ion-button></div>
+          <div class="uw-btns"><ion-button v-if="underway.next" size="small" class="btn soft" :href="mapsUrl(underway.next)" target="_blank">Directions to the stop</ion-button>
+            <ion-button size="small" class="btn soft" :href="mapsUrl({ lat: underway.t.lat, lon: underway.t.lon }, underway.t.stops?.filter((x) => underway.t.stops.indexOf(x) >= underway.t.stops.indexOf(underway.next)) || null)" target="_blank">Rest of the route</ion-button></div>
+          <small class="muted">From where the car last reported, {{ ago(S.data?.position?.updated || S.data?.updated) }}.</small>
+        </div>
         <button v-if="trip && !ready && !frost" class="card nexttrip" @click="openModal('plan', trip.t.id)">
           <span class="nt-head"><ion-icon :icon="calendarOutline" /><b>{{ trip.t.name }}</b><small>{{ whenText(trip.t.when) }}</small></span>
           <span class="nt-line">
@@ -126,19 +138,20 @@ import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, actionSheetController } from "@ionic/vue";
-import { warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
+import { volumeMuteOutline, warningOutline, checkmarkCircle, chevronForward, lockClosed, lockOpen, snowOutline, flashOutline, megaphoneOutline, bulbOutline,
   alarmOutline, analyticsOutline, locationOutline, speedometerOutline, timeOutline, barChartOutline, sparklesOutline, calendarOutline, mapOutline, volumeHighOutline, stopCircleOutline, trophyOutline, rainyOutline, sunnyOutline, cloudOutline, bookOutline, giftOutline, navigateOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import InstallHint from "../components/InstallHint.vue";
 import Toggle from "../components/Toggle.vue";
-import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago, safeJson } from "../lib/store.js";
+import { S, act, busy, has, X, toast, carStatus, keyNotice, openModal, weekDistance, odoWeek, carName, money, settings, ago, safeJson, batteryKwh } from "../lib/store.js";
 import { mapsUrl, mapsName } from "../lib/extra.js";
-import { soonTrip, planFor, statusOf, whenText, savedTrips } from "../lib/plans.js";
+import { soonTrip, planFor, statusOf, whenText, savedTrips, tripUnderway } from "../lib/plans.js";
+import { say, setSpeak, speaking as speechOn } from "../lib/speak.js";
 import { scenes, runScene } from "../lib/scenes.js";
 import { attention as garageAttention } from "../lib/garage.js";
 import { A } from "../lib/achieveRun.js";
-import { nextDeparture, weather, forecastAt, tripMode } from "../lib/extra.js";
+import { nextDeparture, weather, forecastAt, tripMode, consumption } from "../lib/extra.js";
 import { num, nice, hhmmOf, minutes, daysText, MODE_LABEL, socLevel, deg } from "../lib/format.js";
 
 const router = useRouter();
@@ -306,6 +319,19 @@ const sceneBusy = ref(null);
 async function go(sc) { sceneBusy.value = sc.id; try { await runScene(sc); } finally { sceneBusy.value = null; } }
 
 // the next saved trip (Trips › Planned) within a day and a half
+// a trip you're on: how the battery is doing for the next stop, said out loud when it matters
+const speakOn = computed(() => { settings.speak; return speechOn(); });
+const underway = computed(() => {
+  S.tick; S.rev; const cap = batteryKwh()?.kwh, soc = S.data?.charging?.socPct;
+  return tripUnderway(S.data?.position, soc, cap, consumption().v, Number(settings.reservePct) || 15);
+});
+watch(underway, (u) => {
+  if (!u) return;
+  const where = u.next ? u.next.name : u.t.name;
+  if (u.warn) say(`Careful: at this rate you'd reach ${where} with about ${u.arrive} percent, below your spare. Charge sooner. Chargers near the car are under Location.`, `warn:${u.t.id}:${where}`, 1);
+  if (u.next && u.km <= 60) say(`Set ${where} as the destination in the car's navigation now, so the battery warms up for fast charging.`, `precond:${u.t.id}:${where}`, 6);
+  else say(u.next ? `Next charging stop: ${where}, in about ${u.km} kilometres. You'll get there with about ${u.arrive} percent.` : `About ${u.km} kilometres to ${where}. You'll arrive with about ${u.arrive} percent.`, `next:${u.t.id}:${where}`, 2);
+}, { immediate: true });
 const trip = computed(() => { S.tick; S.rev; S.modal; const t = soonTrip(); if (!t) return null; const p = planFor(t); return { t, p, s: statusOf(p) }; });
 
 // "Ready to leave?": shown in the 3 hours before a departure timer, a saved trip, or a full-charge trip
@@ -384,6 +410,14 @@ const widgets = computed(() => {
 .ready h3 ion-icon { color: var(--accent); font-size: 18px; }
 .wx { display: flex; align-items: center; gap: 6px; margin: var(--s3) 0 var(--s2); color: var(--muted); font-size: 14px; }
 .wx ion-icon { font-size: 18px; color: var(--accent); }
+.underway { display: grid; gap: var(--s2); }
+.underway.warn { box-shadow: inset 0 0 0 2px var(--bad); }
+.uw-head { display: flex; align-items: center; gap: 8px; } .uw-head small { color: var(--muted); margin-left: auto; }
+.uw-head .mute { background: var(--surface2); color: var(--text); border: 0; border-radius: 16px; width: 32px; height: 32px; display: grid; place-items: center; font-size: 18px; }
+.uw-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.uw-warn { color: var(--bad); display: grid; gap: 6px; }
+.uw-tip { font-size: 14px; color: var(--accent); }
+.uw-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .nexttrip { display: grid; gap: var(--s2); text-align: left; width: 100%; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .nt-head { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .nt-head ion-icon { color: var(--accent); font-size: 20px; flex: none; }

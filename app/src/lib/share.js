@@ -67,3 +67,12 @@ export const dataUrl = (t) => `${bridgeUrl()}/api/share/${t}`;
 export async function forgetAll() {
   await Promise.all([calDisable().catch(() => {}), ...(settings.shares || []).map((x) => revokeLink(x.token).catch(() => {}))]);
 }
+
+/** Puts a trip on every read-only link (or takes it off): family sees where you're going, the charging stops and
+ *  when you'll arrive, next to the car's live battery and place. Best-effort: a link that's gone is skipped. */
+export async function tripToLinks(t, arriveMs) {
+  const links = settings.shares || []; if (!links.length || !bridgeUrl()) return;
+  const body = !t || !t.when || !arriveMs ? { remove: true } : { name: t.name, km: t.km, leave: t.when, arrive: new Date(arriveMs).toISOString(),
+    dest: t.lat != null ? { lat: t.lat, lon: t.lon } : null, stops: (t.stops || []).map((x) => ({ name: x.name, lat: x.lat, lon: x.lon, km: x.km })) };
+  await Promise.all(links.map((l) => api.req(`/api/share/${l.token}/trip`, { method: "POST", body: JSON.stringify(body) }).catch(() => {})));
+}

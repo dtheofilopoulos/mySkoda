@@ -23,6 +23,7 @@ export function saveTrip(t) {
   load();
   const trip = { id: t.id || Math.random().toString(36).slice(2, 10), name: String(t.name || "Trip").trim().slice(0, 60), place: t.place || null,
     lat: t.lat ?? null, lon: t.lon ?? null, km: Number(t.km) || 0, mins: Number(t.mins) > 0 ? Math.round(Number(t.mins)) : (saved.list.find((x) => x.id === t.id)?.mins ?? null), round: !!t.round, when: t.when || null, auto: !!t.auto, back: t.back ?? null,
+    stops: Array.isArray(t.stops) ? t.stops.filter((x) => Number.isFinite(x?.lat) && Number.isFinite(x?.lon)).slice(0, 12).map((x) => ({ name: String(x.name || "Charger").slice(0, 60), lat: x.lat, lon: x.lon, km: Math.round(Number(x.km) || 0) })) : (saved.list.find((x) => x.id === t.id)?.stops ?? null),
     tolls: t.tolls && Number.isFinite(Number(t.tolls.total)) ? { total: Math.round(Number(t.tolls.total) * 100) / 100, n: Number(t.tolls.n) || 0, unknown: Number(t.tolls.unknown) || 0 } : t.tolls === null ? null : (saved.list.find((x) => x.id === t.id)?.tolls ?? null),
     stop: t.stop?.name ? { name: String(t.stop.name).slice(0, 60), lat: t.stop.lat ?? null, lon: t.stop.lon ?? null, km: Math.round(t.stop.km || 0) } : t.stop === null ? null : (saved.list.find((x) => x.id === t.id)?.stop ?? null), wx: Array.isArray(t.wx) ? t.wx.slice(0, 8) : t.wx === undefined ? (saved.list.find((x) => x.id === t.id)?.wx ?? null) : null, wxAt: t.wxf ? (t.wxAt ?? Date.now()) : null, wxf: t.wxf ?? null, at: Date.now() };
   const i = saved.list.findIndex((x) => x.id === trip.id);
@@ -102,4 +103,25 @@ export function tripRules() {
     if (t.back) out.push({ id: `trip-${t.id}-back`, at: new Date(leave + 3 * 36e5).toISOString(), limit: t.back, label: `Back to ${t.back} % after ${t.name}` });
   }
   return out;
+}
+
+/**
+ * A saved trip you're on right now (left in the last 14 hours, not there yet) and how the battery is doing for it:
+ * the next charging stop still ahead (or the destination), how far, and the charge you'd get there with now.
+ * warn: you'd get there below the spare, so charge sooner. Uses the car's last position and charge.
+ */
+export function tripUnderway(pos, soc, cap, cons, reservePct) {
+  if (!pos?.lat || soc == null || !cap || !cons) return null;
+  const now = Date.now(), d = (a, b) => { const R = 6371, x = ((b.lon - a.lon) * Math.PI / 180) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), y = (b.lat - a.lat) * Math.PI / 180; return R * Math.hypot(x, y); };
+  load();
+  const t = saved.list.filter((x) => x.when && Date.parse(x.when) <= now && now - Date.parse(x.when) < 14 * 36e5 && x.lat != null)
+    .sort((a, b) => Date.parse(b.when) - Date.parse(a.when))[0];
+  if (!t) return null;
+  const dest = { lat: t.lat, lon: t.lon }, left = d(pos, dest) * 1.25;
+  if (left < 3) return null; // there
+  if (left > t.km * 1.1) return null; // not set off yet, or on the way back
+  const ahead = (t.stops || []).filter((x) => d(x, dest) * 1.25 < left - 2);
+  const next = ahead[0] || null, to = next ? d(pos, next) * 1.25 : left;
+  const arrive = Math.round(soc - (to * cons) / cap); // cons is kWh per 100 km, so km·cons/cap is the % used
+  return { t, next, km: Math.round(to), leftKm: Math.round(left), arrive, warn: arrive < reservePct };
 }

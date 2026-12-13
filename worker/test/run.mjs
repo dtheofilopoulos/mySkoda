@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
 import { offRoute, isPit, planChain, isServiceArea } from "../../app/src/lib/roadside.js";
+import { bestDeparture } from "../../app/src/lib/routeWeather.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -600,6 +601,23 @@ await t("charging stops leg after leg: as far as is safe, service areas and free
   assert.equal(isServiceArea({ name: "Σ.Ε.Α. Μαλιακός" }), true);
   assert.equal(isServiceArea({ name: "Σεαρς parking" }), false);
 });
+await t("a better time to leave: around a storm on the way, never in the past", async () => {
+  const start = Date.UTC(2030, 0, 1, 0), hours = Array.from({ length: 168 }, (_, i) => new Date(start + i * 36e5).toISOString().slice(0, 16));
+  const stormy = (i) => i >= 8 && i <= 10; // 08:00–10:00 UTC
+  const H = { time: hours, temperature_2m: hours.map(() => 12), rain: hours.map((_, i) => (stormy(i) ? 6 : 0)), snowfall: hours.map(() => 0), weather_code: hours.map((_, i) => (stormy(i) ? 95 : 1)),
+    wind_speed_10m: hours.map(() => 5), wind_direction_10m: hours.map(() => 0), wind_gusts_10m: hours.map(() => 10), visibility: hours.map(() => 20000) };
+  const real = globalThis.fetch, now = Date.now;
+  globalThis.fetch = async () => new Response(JSON.stringify([{ hourly: H }, { hourly: H }]));
+  Date.now = () => start + 6 * 36e5; // it's 06:00
+  try {
+    const pts = [{ lat: 38, lon: 23.7, min: 0, km: 0, dir: 0 }, { lat: 39, lon: 22.5, min: 90, km: 150, dir: 0 }];
+    const b = await bestDeparture(pts, start + 8 * 36e5); // leaving at 08:00, into the storm
+    assert.ok(b, "suggests another time");
+    assert.ok(b.at >= start + 6.25 * 36e5, "not in the past");
+    assert.ok(b.gain.hazards.length > 0, "says what it avoids");
+    assert.equal(await bestDeparture(pts, start + 14 * 36e5), null, "nothing to suggest on a calm day");
+  } finally { globalThis.fetch = real; Date.now = now; }
+});
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };
   const rec = { events: ["tripStop"], prefs: { tz: "Europe/Athens" }, trips: [trip] };
@@ -713,6 +731,14 @@ await t("read-only link and calendar feed", async () => {
   let r = await call("GET", `/api/share/${token}`, { env });
   assert.equal(r.status, 200); assert.equal(r.data.name, "Rocky"); assert.equal(typeof r.data.socPct, "number");
   assert.ok(!("lat" in r.data) && !JSON.stringify(r.data).includes("KEY1"), "no location when not shared, never the key");
+  const leave = new Date(Date.now() - 36e5).toISOString(), arrive = new Date(Date.now() + 2 * 36e5).toISOString();
+  assert.equal((await call("POST", `/api/share/${token}/trip`, { env, key: "WRONG", body: { name: "Thessaloniki", leave, arrive } })).status, 404, "only the owner's key");
+  assert.equal((await call("POST", `/api/share/${token}/trip`, { env, key: "KEY1", body: { name: "Thessaloniki", leave, arrive, km: 500, dest: { lat: 40.6, lon: 22.9 }, stops: [{ name: "EKO Μαλιακός", lat: 38.9, lon: 22.6, km: 210 }] } })).status, 200);
+  r = await call("GET", `/api/share/${token}`, { env });
+  assert.equal(r.data.trip.name, "Thessaloniki"); assert.equal(r.data.trip.stops[0].name, "EKO Μαλιακός");
+  assert.equal(r.data.trip.dest, null, "no places on a link without the location"); assert.ok(!("lat" in r.data.trip.stops[0]));
+  await call("POST", `/api/share/${token}/trip`, { env, key: "KEY1", body: { remove: true } });
+  assert.ok(!("trip" in (await call("GET", `/api/share/${token}`, { env })).data));
   await call("POST", `/api/share/${token}/revoke`, { env });
   assert.equal((await call("GET", `/api/share/${token}`, { env })).status, 404);
   const sid = "s".repeat(43);

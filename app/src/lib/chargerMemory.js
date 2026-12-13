@@ -47,3 +47,10 @@ export function chargerHint(id) {
   const best = Object.entries(byHour).filter(([, v]) => v[0] >= 4 && v[1] / v[0] >= 0.6).sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0])[0];
   return best ? { k: "warn", t: `Often busy around ${hourText(best[0])}` } : null;
 }
+/** Whether a charger is usually busy (or broken lately) around a given time: for picking stops on a trip. */
+export function busyAt(id, at) {
+  const m = mem[id]; if (!m) return false;
+  if (m.down.length && m.down[m.down.length - 1] > m.ok && Date.now() - m.down[m.down.length - 1] < 14 * 864e5) return true;
+  const d = new Date(at), wd = (d.getDay() + 6) % 7, hr = d.getHours();
+  return [hr - 1, hr, hr + 1].some((h) => { const x = m.h[`${wd}-${h}`]; return x && x[0] >= 3 && x[1] / x[0] >= 0.6; });
+}

@@ -1060,7 +1060,22 @@ export default {
         const sn = snapshot(d), c = d.charging || {};
         return json({ name: sh.name || d.vehicle?.name || "Car", socPct: sn.socPct, rangeKm: sn.rangeKm, locked: sn.locked, charging: sn.charging, pluggedIn: sn.pluggedIn,
           powerKw: sn.charging ? sn.powerKw : null, fullAt: sn.charging ? c.fullAt ?? null : null, targetPct: sn.targetPct, climateOn: sn.climateOn, open: sn.open, inMotion: sn.inMotion,
-          ...(sh.location !== false ? { address: sn.address, lat: sn.lat, lon: sn.lon } : {}), updated: sn.updated, odometerKm: sn.odo }, 200, { ...cors, "Access-Control-Allow-Origin": "*" });
+          ...(sh.location !== false ? { address: sn.address, lat: sn.lat, lon: sn.lon } : {}), updated: sn.updated, odometerKm: sn.odo,
+          // the trip the car is on (or about to be): shown from 12 hours before leaving until 6 hours after arriving
+          ...(sh.trip && Date.parse(sh.trip.leave) - 12 * 36e5 < Date.now() && Date.parse(sh.trip.arrive) + 6 * 36e5 > Date.now() ? { trip: sh.location !== false ? sh.trip : { ...sh.trip, stops: sh.trip.stops.map((x) => ({ name: x.name, km: x.km })), dest: null } } : {}) }, 200, { ...cors, "Access-Control-Allow-Origin": "*" });
+      }
+      // the owner puts a trip on their read-only links (family sees where you're going, your charging stops and when you'll arrive)
+      if ((sm2 = path.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})\/trip$/)) && req.method === "POST") {
+        if (!pushReady(env)) throw new HttpError(404, "Not found");
+        const sh = JSON.parse((await env.NOTIFY.get("share:" + sm2[1])) || "null");
+        if (!sh || (req.headers.get("X-Api-Key") || "").trim() !== sh.apiKey) throw new HttpError(404, "Not found");
+        const b = await req.json().catch(() => ({})), num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+        const pt = (p) => (p && num(p.lat) != null && num(p.lon) != null ? { lat: num(p.lat), lon: num(p.lon) } : null);
+        sh.trip = b.remove || isNaN(Date.parse(b.leave)) || isNaN(Date.parse(b.arrive)) ? null : {
+          name: String(b.name || "A trip").slice(0, 60), dest: pt(b.dest), km: num(b.km), leave: new Date(b.leave).toISOString(), arrive: new Date(b.arrive).toISOString(),
+          stops: (Array.isArray(b.stops) ? b.stops : []).slice(0, 12).map((x) => ({ name: String(x?.name || "Charger").slice(0, 60), km: Math.round(num(x?.km) || 0), ...(pt(x) || {}) })) };
+        await env.NOTIFY.put("share:" + sm2[1], JSON.stringify(sh));
+        return json({ ok: true }, 200, cors);
       }
       if (path === "/api/share" && req.method === "POST") {
         if (!pushReady(env)) throw new HttpError(404, "Not found");

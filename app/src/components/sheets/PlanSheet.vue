@@ -56,7 +56,7 @@
               <ion-item v-for="c in l.options" :key="c.id" button :detail="false" @click="pickStop(i, c)">
                 <ion-icon slot="start" :icon="c.id === l.stop.id ? checkmarkCircle : ellipseOutline" :color="c.id === l.stop.id ? 'success' : 'medium'" />
                 <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "on your side, right by the road" : c.across ? "on the other side of the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types?.length ? " · " + c.types.join(", ") : "" }}</span>
-                  <span class="chips mini"><span v-if="c.sea" class="chip acc">Service area</span><span v-if="c.registry" class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
+                  <span class="chips mini"><span v-if="c.sea" class="chip acc">Service area</span><span v-if="c.usuallyBusy" class="chip warn">Usually busy when you'd arrive</span><span v-if="c.registry" class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
                     <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span><span v-if="c.registry && chargerHint(c.id)" class="chip" :class="chargerHint(c.id).k">{{ chargerHint(c.id).t }}</span></span></ion-label>
                 <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
               </ion-item>
@@ -66,6 +66,7 @@
         </template>
         <p v-if="!stopsLoading && chain.gap" class="muted small warnline" style="margin:0 var(--s1)">No fast charger {{ settings.pitStops !== false ? "on your side of the road " : "" }}between km {{ num(chain.gap.fromKm) }} and {{ num(chain.gap.toKm) }}.{{ settings.pitStops !== false ? " Turn off Pit stops only below to include ones a short detour away." : " Check a charging app for that stretch." }}</p>
         <p v-else-if="!stopsLoading && !legs.length" class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers found along the road. Check a charging app before you go." }}</p>
+        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Tip: about half an hour before each stop, set it as the destination in the car's own navigation. The Elroq then warms the battery on the way and fast-charges quicker, most of all in the cold.</p>
         <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is one of your networks (Settings › Charging and costs) whenever one is in reach, as far as the battery safely goes so you stop as few times as possible; service areas and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
       </template>
 
@@ -97,6 +98,14 @@
             </ion-item>
           </template>
           <ion-item v-else-if="wxErr"><ion-icon slot="start" :icon="cloudOutline" /><ion-label class="ion-text-wrap muted">{{ wxErr }}</ion-label></ion-item>
+          <ion-item v-if="wx && wx.min != null && wx.min < 5 && Number(settings.reservePct) < 20" button :detail="false" @click="settings.reservePct = 20; save()">
+            <ion-icon slot="start" :icon="snowOutline" color="primary" />
+            <ion-label class="ion-text-wrap">Cold on the way: keep 20 % to spare<span class="sub">Škoda's battery engineers suggest a bigger reserve in winter. Tap to plan with 20 %.</span></ion-label>
+          </ion-item>
+          <ion-item v-if="better" button :detail="false" @click="leaveAtBetter">
+            <ion-icon slot="start" :icon="timeOutline" color="success" />
+            <ion-label class="ion-text-wrap">Better to leave at {{ fmt(new Date(better.at)) }}<span class="sub">{{ [better.gain.hazards.length ? "no " + better.gain.hazards.join(", ").toLowerCase() + " on the way" : null, better.gain.energyPct > 0 ? `about ${better.gain.energyPct} % less energy` : null].filter(Boolean).join(", ") || "Kinder weather on the way" }}. Tap to plan for then.</span></ion-label>
+          </ion-item>
 
           <ion-item v-if="tollsLoading && !tolls"><ion-icon slot="start" :icon="cashOutline" /><ion-label class="muted">Adding up the tolls…</ion-label></ion-item>
           <ion-item v-else-if="!tolls && tollsErr"><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap muted">{{ tollsErr }}</ion-label></ion-item>
@@ -105,6 +114,10 @@
               <ion-icon slot="start" :icon="cashOutline" />
               <ion-label class="ion-text-wrap">{{ tolls.n || tolls.unknown ? `Tolls ${money((round ? 2 : 1) * tolls.total)}` : "No tolls" }}<span class="sub">{{ tollSub }}</span></ion-label>
               <ion-icon v-if="tolls.list.length" slot="end" :icon="tollsOpen ? chevronUpOutline : chevronDownOutline" />
+            </ion-item>
+            <ion-item v-if="noToll">
+              <ion-icon slot="start" :icon="swapHorizontalOutline" />
+              <ion-label class="ion-text-wrap">Avoiding tolls: {{ noToll.extraMin >= 0 ? "+" : "−" }}{{ minutes(Math.max(1, Math.round(Math.abs(noToll.extraMin)))) }}, {{ noToll.extraKm >= 0 ? "+" : "" }}{{ num(noToll.extraKm) }} km<span class="sub">{{ noToll.saved > 0.5 ? `Saves about ${money((round ? 2 : 1) * noToll.saved)}${round ? " there and back" : ""}, after the extra charging` : "Saves nothing once the extra charging is counted" }}{{ noToll.left ? `; ${noToll.left} toll station${noToll.left === 1 ? "" : "s"} can't be avoided` : "" }}. To take it, pick Avoid tolls in the route options of your maps app.</span></ion-label>
             </ion-item>
             <template v-if="tollsOpen">
               <ion-item v-for="b in tolls.list" :key="b.key + b.km" class="sub-item">
@@ -153,17 +166,18 @@
   </div>
 </template>
 <script setup>
+import { tripToLinks } from "../../lib/share.js";
 import RouteMap from "../RouteMap.vue";
 import { computed, ref, watch, markRaw } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
 import { planChain } from "../../lib/roadside.js";
-import { remember, chargerHint } from "../../lib/chargerMemory.js";
-import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
+import { remember, chargerHint, busyAt } from "../../lib/chargerMemory.js";
+import { routeWeather, hazardText, samplePoints, nameNow, bestDeparture } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
 import { T, loadTolls, tollsFor, myPasses } from "../../lib/tolls.js";
 
@@ -223,7 +237,7 @@ const routeMin = ref(editing?.mins ?? null);
 const speed = computed(() => (routeMin.value > 0 && dec(km.value) > 0 ? dec(km.value) / (routeMin.value / 60) : null));
 const plan = computed(() => planTrip({ km: dec(km.value), roundTrip: round.value, reservePct: Number(settings.reservePct) || 15, departAt: dated.value && leave.value ? new Date(leave.value) : null, weather: wx.value?.factor || 1, speed: speed.value }));
 // weather along the road, at the time you'd pass each place
-const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
+const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]), better = ref(null);
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
 let wxKey = "";
 watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async () => {
@@ -235,6 +249,7 @@ watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value], async 
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
     const road = await roadFor(p, where);
     wx.value = await routeWeather(road, departMs(), consumption({ speed: speed.value }).baseTemp);
+    better.value = await bestDeparture(samplePoints(road), departMs(), consumption({ speed: speed.value }).baseTemp).catch(() => null);
     if (!wx.value) wxErr.value = "The forecast only reaches about a week ahead.";
     const icons = { snow: snowOutline, ice: snowOutline, storm: thunderstormOutline, rain: rainyOutline, wind: flagOutline, fog: cloudOutline };
     wxLines.value = await Promise.all((wx.value?.hazards || []).map(async (z) => ({ icon: icons[z.k], bad: z.bad, text: await hazardText(z) })));
@@ -267,6 +282,22 @@ watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGree
     tolls.value = tollsFor(road);
   } catch { tolls.value = null; } finally { tollsLoading.value = false; }
 }, { immediate: true });
+// the same trip avoiding tolls: how much longer, and what it saves (tolls less the extra energy)
+const noToll = ref(null);
+watch(() => [tolls.value?.total, dest.value?.lat], async () => {
+  noToll.value = null;
+  const t = tolls.value, p = S.data?.position; if (!t?.n || !t.total || !dest.value || !p?.lat || !roadShown.value) return;
+  const want = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
+  try {
+    const alt = await routeLine(p, dest.value, "toll");
+    if (want !== `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) return;
+    const at = tollsFor(alt), base = roadShown.value, cons = plan.value?.cons?.v || consumption().v, hp = homePrice();
+    const extraKm = alt.km - base.km, extraMin = alt.minutes - base.minutes;
+    const saved = (t.total - (at?.total || 0)) - (hp ? (extraKm * cons) / 100 * hp : 0);
+    if (extraMin < 3 && Math.abs(extraKm) < 2) return; // the same road
+    noToll.value = { extraKm, extraMin, saved, left: at?.n || 0 };
+  } catch { /* no alternative */ }
+});
 const tollSub = computed(() => {
   const t = tolls.value; if (!t) return "";
   if (!t.n && !t.unknown) return "None on this road";
@@ -288,7 +319,12 @@ watch(() => [dest.value?.lat, dest.value?.lon, plan.value?.needStop, settings.pi
 }, { immediate: true });
 // from a stop, charged to 80 %, down to the spare
 const legReach = computed(() => { const pl = plan.value; return pl ? ((80 - pl.reservePct) / 100) * pl.cap.kwh * 100 / pl.cons.v : 0; });
-const chain = computed(() => (plan.value?.needStop && cands.value.length ? planChain(cands.value, dec(km.value), plan.value.rangeNow, legReach.value, picks.value) : { legs: [], gap: null }));
+// when you'd get to each charger (driving at the road's pace, plus a stop for every leg before it), to skip usually-busy ones
+const candsTimed = computed(() => {
+  const sp = speed.value || 90, t0 = leaveAt().getTime(), leg = Math.max(100, legReach.value || 250);
+  return cands.value.map((c) => ({ ...c, usuallyBusy: !!c.registry && busyAt(c.id, t0 + (c.routeKm / sp) * 36e5 + Math.floor(c.routeKm / leg) * 30 * 60e3) }));
+});
+const chain = computed(() => (plan.value?.needStop && candsTimed.value.length ? planChain(candsTimed.value, dec(km.value), plan.value.rangeNow, legReach.value, picks.value) : { legs: [], gap: null }));
 const startPct = computed(() => { const pl = plan.value; return pl ? Math.max(pl.soc, Math.min(100, pl.target)) : 0; });
 const pctFor = (kmDriven) => (kmDriven * plan.value.cons.v) / plan.value.cap.kwh; // % of the battery a stretch uses
 const legs = computed(() => chain.value.legs.map((l, i) => {
@@ -301,16 +337,18 @@ const lastLeg = computed(() => {
   return { km: k, arrive: Math.max(0, Math.round((ls.length ? 80 : startPct.value) - pctFor(k))) };
 });
 const via = computed(() => legs.value.map((l) => l.stop));
+function leaveAtBetter() { dated.value = true; leave.value = local(new Date(better.value.at)); better.value = null; }
 function pickStop(i, c) { picks.value = [...chain.value.legs.slice(0, i).map((l) => l.stop.id), c.id]; }
 // both map apps, the one picked in Settings first
 const navApps = computed(() => { const a = [{ id: "apple", name: "Apple Maps" }, { id: "google", name: "Google Maps" }]; return settings.mapsApp === "google" ? a.reverse() : a; });
 // what the trip comes down to, for the card at the top
 const homePrice = () => (dec(settings.nightPrice) > 0 ? dec(settings.nightPrice) : price("AC"));
 const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new Date());
+// driving plus each charging stop (and 5 minutes to get in and out)
+const tripMin = () => (routeMin.value || 0) + (legs.value.reduce((a, l) => a + l.mins + 5, 0) || (plan.value?.needStop ? 30 : 0));
 const arrive = computed(() => {
   if (!routeMin.value) return "";
-  const stopMin = legs.value.reduce((a, l) => a + l.mins + 5, 0) || (plan.value?.needStop ? 30 : 0); // charging stops on the way
-  const t = new Date(leaveAt().getTime() + (routeMin.value + stopMin) * 60e3);
+  const t = new Date(leaveAt().getTime() + tripMin() * 60e3);
   const sameDay = t.toDateString() === leaveAt().toDateString();
   return t.toLocaleString(undefined, sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
 });
@@ -345,11 +383,13 @@ function saveIt() {
     // the points along the road, so the morning-of note can check the weather again
     wx: line && dest.value ? samplePoints(line).map((p) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), min: p.min, km: p.km, dir: Math.round(p.dir), name: nameNow(p) })) : null, wxf: wx.value?.factor || null,
     tolls: tolls.value && (tolls.value.n || tolls.value.unknown) ? { total: tolls.value.total, n: tolls.value.n, unknown: tolls.value.unknown } : tolls.value ? { total: 0, n: 0, unknown: 0 } : undefined,
+    stops: plan.value?.needStop ? via.value.map((v) => ({ name: v.name, lat: v.lat, lon: v.lon, km: v.routeKm })) : [],
     stop: plan.value?.needStop && via.value.length ? { name: via.value[0].name, lat: via.value[0].lat, lon: via.value[0].lon, km: via.value[0].routeKm } : null, back: editing?.back ?? (S.data?.charging?.targetPct && S.data.charging.targetPct < 100 ? S.data.charging.targetPct : null) });
   syncNotify();
+  if (t.when && routeMin.value) tripToLinks(t, Date.parse(t.when) + tripMin() * 60e3);
   toast(editing ? "Trip saved" : `"${t.name}" saved in Trips › Planned`, "ok"); S.modal = null;
 }
-function remove() { const keep = JSON.parse(JSON.stringify(getTrip(editing.id) || editing)); deleteTrip(editing.id); syncNotify(); S.modal = null; undoToast(`${keep.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
+function remove() { const keep = JSON.parse(JSON.stringify(getTrip(editing.id) || editing)); deleteTrip(editing.id); syncNotify(); tripToLinks(null); S.modal = null; undoToast(`${keep.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target} %`); }
 </script>
 <style scoped>

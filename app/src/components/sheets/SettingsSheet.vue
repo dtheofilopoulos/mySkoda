@@ -108,6 +108,8 @@
     <ion-list class="inset" lines="full">
       <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label class="ion-text-wrap">Check it's you before car commands<span class="sub">While the car is parked and locked, climate, window heating, horn and lights, and waking the car ask for Face ID first (a confirmation where Face ID isn't available). Unlocking always asks, and needs your S-PIN too.</span></ion-label>
         <ion-toggle slot="end" :checked="settings.verifyCmds !== false" @ionChange="(e) => { settings.verifyCmds = e.detail.checked; if (!e.detail.checked) settings.cmdKey = ''; save(); }" aria-label="Check it's you before car commands" /></ion-item>
+      <ion-item v-if="vaultOk"><ion-icon slot="start" :icon="keyOutline" /><ion-label class="ion-text-wrap">Face ID instead of the S-PIN<span class="sub">{{ settings.spinVault?.ct ? "On: unlocking, locking and auxiliary heating ask Face ID, not the S-PIN. It's kept on this phone, encrypted with a key only Face ID gives; never in backups or sync" : "Type your S-PIN once; it's kept on this phone encrypted with a key only Face ID gives (a passkey), never in backups or sync. Needs iOS 18 or later" }}</span></ion-label>
+        <ion-toggle slot="end" :key="'v' + vRev" :checked="!!settings.spinVault?.ct" @ionChange="(e) => spinToggle(e.detail.checked)" aria-label="Face ID instead of the S-PIN" /></ion-item>
       <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
         <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
@@ -223,6 +225,17 @@ const startF = JSON.stringify(f);
 onBeforeUnmount(() => { if (!saved && settings.apiKey && JSON.stringify(f) !== startF) saveAll(true); });
 async function logout() { saved = true; await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
 
+// Face ID in place of the S-PIN (lib/spinVault.js)
+const vaultOk = ref(false), vRev = ref(0);
+import("../../lib/spinVault.js").then((m) => m.vaultSupported()).then((ok) => { vaultOk.value = ok || !!settings.spinVault?.ct; });
+async function spinToggle(on) {
+  const m = await import("../../lib/spinVault.js");
+  if (!on) { if (settings.spinVault?.ct) { m.forgetSpin(); toast("The S-PIN is no longer kept: you'll type it again", "ok"); } return; }
+  if (settings.spinVault?.ct) return;
+  try { if (await m.enrollSpin()) toast("Face ID now gives your S-PIN", "ok"); }
+  catch (e) { toast(e.message || "Couldn't set it up.", "bad"); }
+  vRev.value++;
+}
 // opened for one part (from Find, or a link): scroll to it and mark it for a moment
 onMounted(() => {
   const sec = typeof S.modalArg === "string" ? S.modalArg : null; if (!sec) return;

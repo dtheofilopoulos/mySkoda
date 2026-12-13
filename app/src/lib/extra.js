@@ -331,7 +331,7 @@ export function toggleMark(x) {
 export const markOf = (x) => marks.v[tripId(x)] || "private";
 
 // ------------------------------------------------------------------ backup and restore (this phone's own data)
-const SECRET = ["apiKey", "access", "refresh", "syncKey", "syncId", "faceId", "faceLock", "cmdKey", "shares", "calToken", "cars"];
+const SECRET = ["apiKey", "access", "refresh", "syncKey", "syncId", "faceId", "faceLock", "cmdKey", "spinVault", "shares", "calToken", "cars"];
 export function backupJson() {
   const out = { app: "mySkoda", version: 1, at: new Date().toISOString(), data: {} };
   for (let i = 0; i < localStorage.length; i++) {

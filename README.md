@@ -119,7 +119,7 @@ Its commands start and stop charging and climate, set the charge limit and curre
   All of it lives in your own Cloudflare account (a Durable Object), never anywhere else. Signing out switches off notifications, links and the calendar feed on the bridge; synced data stays for your other devices until you turn sync off everywhere.
 - **Your other data stays on your phone:** logs, saved trips, notes and photos, documents, maintenance, badges. Backups and device sync never include the API key or your sign-in.
 - **Your password is never stored.** It is only used for the extras: it goes through the bridge to Škoda once, at sign-in.
-- **Your S-PIN is never stored.** You type it each time you lock, unlock or start auxiliary heating.
+- **Your S-PIN is never stored**, unless you choose **Face ID instead of the S-PIN** (Settings › Privacy and security). Then it's kept only on your iPhone, encrypted with a key that a passkey gives after Face ID (the passkey PRF extension, iOS 18 or later); the key itself is never stored, and the S-PIN never goes into backups or device sync. Otherwise you type it each time you lock, unlock or start auxiliary heating.
 - This is for personal use with your own car, as Škoda's public API terms require.
 
 ## Setup (one time)

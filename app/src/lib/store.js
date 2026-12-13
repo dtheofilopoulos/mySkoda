@@ -14,7 +14,7 @@ export function safeJson(s) { try { return JSON.parse(s) || {}; } catch { return
 // ------------------------------------------------------------------ settings (kept on this device only)
 export const settings = reactive(Object.assign(
   { url: "", access: "", refresh: "", email: "", vin: "", apiKey: "", plate: "", carName: "", batteryKwh: "", priceAc: "", priceDc: "", currency: "EUR", theme: "", hideInstall: false, notifyEvents: [],
-    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15, stopMinPct: 20, stopChargePct: 80, tripPeople: 1, tripLuggage: 0, tripRoof: false, heatPump: false, tripClimate: true, verifyCmds: true, cmdKey: "",
+    nightPrice: "", nightStart: "", nightEnd: "", petrolPrice: "1.85", petrolL100: "6.5", reservePct: 15, stopMinPct: 20, stopChargePct: 80, tripPeople: 1, tripLuggage: 0, tripRoof: false, heatPump: false, tripClimate: true, verifyCmds: true, cmdKey: "", spinVault: null,
     nightFrom: "23:00", nightTo: "06:00", plugPct: 40, plugAt: "20:00", away: false, limitRules: [], networks: [], shares: [], calToken: "", cars: [], syncId: "", syncKey: "", mapsApp: "", appIcon: "car", goals: [], monthBudget: "", officialKm: "", privacy: false, badge: true, faceLock: false, faceId: "" },
   safeJson(localStorage.getItem(KEY))
 ));
@@ -61,7 +61,7 @@ export async function undoToast(message, undo, done = null) {
   if (r.role === "undo") undo(); else done?.();
 }
 
-/** The S-PIN, asked for each time and never kept. */
+/** The S-PIN, asked for each time and never kept (unless you set up Face ID for it: then only encrypted, lib/spinVault.js). */
 async function askPin(label) {
   const a = await alertController.create({
     header: label, message: "Your 4-digit S-PIN. Never stored.", cssClass: "pin-alert",
@@ -366,10 +366,21 @@ export const busy = (key) => S.pending[key];
 export async function act(name, body = {}, label = "Command") {
   const key = GROUPS[name] || name;
   if (!api || S.pending[key]) { S.rev++; return false; }
+  const needsPin = ["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin;
+  // Face ID in place of the S-PIN, when it's set up (lib/spinVault.js): that Face ID is the check that it's you too
+  let viaFace = false;
+  if (needsPin && settings.spinVault?.ct) {
+    const { spinByFaceId } = await import("./spinVault.js");
+    const r = await spinByFaceId(label, name === "unlock" ? "Opens the car." : "");
+    if (r === null) { S.rev++; return false; }
+    if (r !== "type") { body.spin = r; viaFace = true; }
+  }
   // opening the car, or drawing on its battery while it's parked and locked: check it's you first (lib/verify.js)
-  const { verifyCommand } = await import("./verify.js");
-  if (!(await verifyCommand(name, label))) { S.rev++; return false; }
-  if (["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin) {
+  if (!viaFace) {
+    const { verifyCommand } = await import("./verify.js");
+    if (!(await verifyCommand(name, label))) { S.rev++; return false; }
+  }
+  if (needsPin && !body.spin) {
     const spin = await askPin(label);
     if (!spin) { S.rev++; return false; }
     body.spin = spin;

@@ -38,7 +38,7 @@ tbody tr:nth-child(even) td{background:#fafbfd}tfoot td{font-weight:700;border-t
 tr{break-inside:avoid}thead{display:table-header-group}
 .sig{margin-top:48px;display:flex;gap:60px}.sig div{border-top:1px solid #999;padding-top:4px;width:200px;color:#666}
 footer{margin-top:28px;color:#888;font-size:11px;display:flex;justify-content:space-between;gap:12px}
-@page{margin:14mm}
+@page{size:A4 portrait;margin:14mm}
 @media print{body{margin:0}}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}@media screen{html{background:#e9edf3}body{width:720px;margin:20px auto;padding:28px;background:#fff;border-radius:6px;box-shadow:0 2px 12px rgba(0,0,0,.08)}}`;
 

@@ -4,11 +4,18 @@ import { writeFileSync, readFileSync } from "node:fs";
 import { tollBooths, boothsOnRoute, priceOn } from "../app/src/lib/tollPrices.js";
 
 // the public Overpass servers get busy: up to three tries, a minute apart
-let j;
+let j, kept = false;
 for (let i = 1; ; i++) {
   try { j = await tollBooths(); break; } catch (e) {
     console.log(`Try ${i}: ${e.message}`);
-    if (i === 3) throw e;
+    if (i === 3) {
+      // OpenStreetMap's servers are busy: keep the list already shipped (the prices in it are worked out on the
+      // phone from tollPrices.js anyway) and still check the roads, instead of failing the run
+      try { j = JSON.parse(readFileSync("app/public/tolls.json", "utf8")); } catch { /* none */ }
+      if (!Array.isArray(j?.booths) || j.booths.length < 50) throw e;
+      kept = true; console.log(`::warning::OpenStreetMap's servers were busy: kept the current list of ${j.booths.length} stations`);
+      break;
+    }
     await new Promise((r) => setTimeout(r, 60000));
   }
 }
@@ -17,7 +24,7 @@ const booths = j.booths
   .sort((a, b) => a.lat - b.lat || a.lon - b.lon);
 if (booths.length < 50) throw new Error(`Only ${booths.length} toll stations: not replacing the list`);
 const out = JSON.stringify({ asOf: j.asOf, nextFrom: j.nextFrom, operators: j.operators, booths });
-for (const f of ["app/public/tolls.json", "docs/tolls.json"]) {
+for (const f of kept ? [] : ["app/public/tolls.json", "docs/tolls.json"]) {
   let old = ""; try { old = readFileSync(f, "utf8"); } catch { /* new */ }
   if (old !== out) writeFileSync(f, out);
 }

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
+import { offRoute, isPit } from "../../app/src/lib/roadside.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -563,6 +564,18 @@ await t("toll stations: names from OpenStreetMap get the right 2026 price", asyn
   assert.equal(calls, 2, "the next server when the first is busy"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70);
   await assert.rejects(tollBooths(async () => new Response("", { status: 504 })), /overpass-api\.de: HTTP 504[\s\S]*kumi/);
   await assert.rejects(tollBooths(async () => new Response('<?xml version="1.0"?><osm><remark>rate limited</remark></osm>')), /not JSON: <\?xml.*rate limited/);
+});
+await t("pit stops: on your side of the road and right at it, not across a motorway or down a side road", async () => {
+  const east = { pts: Array.from({ length: 11 }, (_, i) => ({ lat: 38, lon: 23 + i * 0.01, km: i * 0.877 })) };
+  const west = { pts: [...east.pts].reverse().map((p, i) => ({ ...p, km: i * 0.877 })) };
+  const m = (dy) => ({ lat: 38 + dy / 110540, lon: 23.05 }); // dy metres north of the road
+  assert.equal(isPit(offRoute(east, m(-100))), true, "service area on the right going east");
+  assert.equal(isPit(offRoute(east, m(100))), false, "the one across the motorway");
+  assert.equal(isPit(offRoute(west, m(100))), true, "going west, north is your side");
+  assert.equal(isPit(offRoute(west, m(-100))), false);
+  assert.equal(isPit(offRoute(east, m(-400))), false, "too far from the road: off the route");
+  assert.equal(isPit(offRoute(east, m(10))), true, "on the road itself, either side");
+  const o = offRoute(east, m(-100)); assert.ok(Math.abs(o.d - 100) < 2); assert.ok(Math.abs(o.km - 4.385) < 0.05, "how far along");
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

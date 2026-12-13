@@ -1,6 +1,7 @@
 // Features built on data the app already has: battery health, tariffs, trip planning, weather,
 // nearby chargers, parking note, calendar, reports helpers and backup. Nothing here uses Škoda requests
 // unless it says so.
+import { offRoute, isPit, PIT_M } from "./roadside.js";
 import { reactive } from "vue";
 import { inGreece, registryNear } from "./registry.js";
 import { S, settings, save, safeJson, dec, chargeSessions, batteryKwh, price, act, toast } from "./store.js";
@@ -210,24 +211,8 @@ export async function routeLine(from, to) {
   const scale = km ? r.distance / 1000 / km : 1; for (const p of pts) p.km *= scale;
   return { pts, km: r.distance / 1000, minutes: r.duration / 60 };
 }
-/** How far a charger is from the road (to the nearest stretch of it, not just its corners) and how far along it is. */
-function offRoute(line, c) {
-  const kx = 111320 * Math.cos((c.lat * Math.PI) / 180), ky = 110540;
-  let best = { d: Infinity, km: 0 };
-  for (let i = 1; i < line.pts.length; i++) {
-    const a = line.pts[i - 1], b = line.pts[i];
-    const ax = (a.lon - c.lon) * kx, ay = (a.lat - c.lat) * ky, bx = (b.lon - c.lon) * kx, by = (b.lat - c.lat) * ky;
-    const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
-    const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;
-    const d = Math.hypot(ax + t * dx, ay + t * dy);
-    if (d < best.d) best = { d, km: a.km + t * (b.km - a.km) };
-  }
-  return best;
-}
-// "Right on the road": a charger this close to the route is at the roadside or a service area, no detour.
-export const PIT_M = 300;
-/** Fast chargers along the road where the battery gets low. With pitOnly, only the ones right by the road
- *  (motorway service areas and the like), looked for more often along the way. */
+/** Fast chargers along the road where the battery gets low. With pitOnly, only the ones on your side of the road and
+ *  right at it (motorway service areas and the like), looked for more often along the way. */
 export async function stopsOnRoute(line, rangeKm, pitOnly = false) {
   const at = (km) => line.pts.reduce((a, p) => (Math.abs(p.km - km) < Math.abs(a.km - km) ? p : a), line.pts[0]);
   const from = rangeKm * (pitOnly ? 0.3 : 0.5), to = Math.min(rangeKm * 0.9, line.km - 15);
@@ -240,8 +225,9 @@ export async function stopsOnRoute(line, rangeKm, pitOnly = false) {
     const near = inGreece(p) ? await registryNear(p.lat, p.lon, radius).catch(() => []) : [];
     for (const c of near.length ? near : await chargersNear(p.lat, p.lon, radius).catch(() => [])) {
       if (!c.fast || (c.maxKw && c.maxKw < 50) || found.has(c.id)) continue;
-      const o = offRoute(line, c);
-      if (o.d < (pitOnly ? PIT_M : 4000) && o.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: o.km, offM: o.d, pit: o.d < PIT_M });
+      const o = offRoute(line, c), pit = isPit(o);
+      // pit stops only: on your side and right at the road; otherwise anything within a short detour
+      if ((pitOnly ? pit : o.d < 4000) && o.km <= rangeKm * 0.95) found.set(c.id, { ...c, routeKm: o.km, offM: o.d, pit, across: !pit && o.d < PIT_M });
     }
   }
   // your networks first, then right by the road, then the most powerful; shown in road order

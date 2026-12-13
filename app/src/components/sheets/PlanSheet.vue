@@ -56,13 +56,13 @@
         <ion-list v-else-if="stops.length" class="inset" lines="full">
           <ion-item v-for="c in stops" :key="c.id" button :detail="false" @click="via = via?.id === c.id ? null : c">
             <ion-icon slot="start" :icon="via?.id === c.id ? checkmarkCircle : flashOutline" :color="via?.id === c.id ? 'success' : 'warning'" />
-            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "right by the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
+            <ion-label class="ion-text-wrap">{{ c.name }}<span class="sub">After {{ num(c.routeKm) }} km · {{ c.pit ? "on your side, right by the road" : c.across ? "on the other side of the road" : `${num(c.offM / 1000, 1)} km off the road` }}{{ c.types.length ? " · " + c.types.join(", ") : "" }}</span>
               <span v-if="c.registry" class="chips mini"><span class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
                 <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span><span v-if="c.registry && chargerHint(c.id)" class="chip" :class="chargerHint(c.id).k">{{ chargerHint(c.id).t }}</span></span></ion-label>
             <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
           </ion-item>
         </ion-list>
-        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || (settings.pitStops !== false ? "No fast chargers right by the road in reach. Turn off Pit stops only below to see ones a short detour away." : "No fast chargers mapped on the way. Check a charging app before you go.") }}</p>
+        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || (settings.pitStops !== false ? "No fast chargers on your side of the road in reach. Turn off Pit stops only below to see ones a short detour away." : "No fast chargers mapped on the way. Check a charging app before you go.") }}</p>
         <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Tap one to stop there. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
       </template>
 
@@ -135,7 +135,7 @@
         </ion-segment>
       </ion-item>
       <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
-        <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Charging stops right by the road, like motorway service areas</span></ion-label>
+        <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Only chargers on your side of the road and right at it, like motorway service areas: no crossing over, no leaving the route</span></ion-label>
         <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
     </ion-list>
     <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in Settings to see what the trip costs in charging.</p>

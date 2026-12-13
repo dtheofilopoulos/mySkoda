@@ -27,6 +27,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **On the way**: while you're on a saved trip, the dashboard shows the next charging stop, how far, and the charge you'd get there with now, warns you if that's below your spare (with the chargers near the car), and links straight to the stop and the rest of the route. Half an hour out, it reminds you to set the stop in the car's own navigation so the battery warms up for fast charging.
 - **Spoken tips**: those recommendations read out through the car (CarPlay or Bluetooth) while mySkoda is open, with a mute button on the card and a switch in Settings › Using the app.
 - **Your trip on family links**: saving a dated trip puts it on your read-only links, so family sees where you're going, the charging stops (crossed off as you pass them), how far is left and when you should get there.
+- **A minimum charge at every stop**: Plan a trip › How it plans › "At each stop, at least" (15–30 %, 20 % to start, never below your spare). Every charging stop is picked so you pull in with at least that much; only the last leg to your destination goes down to the spare. The on-the-way card warns against the same minimum.
 - The trip planner asks for the road once, for the distance, weather, tolls and charging stops together.
 
 ## [2.1.0] – 2026-12-12

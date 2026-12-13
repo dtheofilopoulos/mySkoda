@@ -597,6 +597,9 @@ await t("charging stops leg after leg: as far as is safe, service areas and free
   assert.deepEqual(nets.legs.map((l) => l.stop.id), ["mine", "mine2"], "your networks whenever one is in reach");
   assert.ok(nets.legs.every((l) => l.options.every((o) => o.mine)), "and only yours to pick from then");
   assert.equal(planChain([c("theirs", 230)], 400, 240, 220).legs[0].notYours, true, "says so when none of yours is in reach");
+  // stops need 30 % left (reach 180 / 160 km), the destination only the spare (reach 240 / 220 km)
+  const fl = planChain([c("s1", 150), c("s2", 175), c("s3", 300), c("s4", 330)], 500, 180, 160, [], { first: 240, leg: 220 });
+  assert.deepEqual(fl.legs.map((l) => l.stop.id), ["s2", "s4"], "every stop within the minimum, then on to the destination on the spare");
   assert.equal(isServiceArea({ name: "ΣΕΑ Αλμυρού (προς Λάρισα)" }), true);
   assert.equal(isServiceArea({ name: "Σ.Ε.Α. Μαλιακός" }), true);
   assert.equal(isServiceArea({ name: "Σεαρς parking" }), false);

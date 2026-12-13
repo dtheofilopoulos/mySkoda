@@ -47,7 +47,7 @@
             <button class="mute" :aria-label="speakOn ? 'Mute spoken tips' : 'Speak tips'" @click="setSpeak(!speakOn)"><ion-icon :icon="speakOn ? volumeHighOutline : volumeMuteOutline" /></button></div>
           <div class="uw-line">{{ underway.next ? `Next stop: ${underway.next.name}, about ${num(underway.km)} km` : `About ${num(underway.km)} km to ${underway.t.name}` }}<span class="chip" :class="underway.warn ? 'bad' : underway.arrive < 25 ? 'warn' : ''">≈{{ underway.arrive }} % there</span></div>
           <div v-if="underway.next && underway.km <= 60" class="uw-tip">Set {{ underway.next.name }} as the destination in the car's own navigation now: the Elroq warms the battery on the way, so it fast-charges quicker.</div>
-          <div v-if="underway.warn" class="uw-warn">At this rate you'd get there below your {{ settings.reservePct }} % spare. Charge sooner:
+          <div v-if="underway.warn" class="uw-warn">At this rate you'd get there below {{ underway.floor }} %. Charge sooner:
             <ion-button size="small" class="btn" router-link="/location">Chargers near the car</ion-button></div>
           <div class="uw-btns"><ion-button v-if="underway.next" size="small" class="btn soft" :href="mapsUrl(underway.next)" target="_blank">Directions to the stop</ion-button>
             <ion-button size="small" class="btn soft" :href="mapsUrl({ lat: underway.t.lat, lon: underway.t.lon }, underway.t.stops?.filter((x) => underway.t.stops.indexOf(x) >= underway.t.stops.indexOf(underway.next)) || null)" target="_blank">Rest of the route</ion-button></div>
@@ -323,12 +323,12 @@ async function go(sc) { sceneBusy.value = sc.id; try { await runScene(sc); } fin
 const speakOn = computed(() => { settings.speak; return speechOn(); });
 const underway = computed(() => {
   S.tick; S.rev; const cap = batteryKwh()?.kwh, soc = S.data?.charging?.socPct;
-  return tripUnderway(S.data?.position, soc, cap, consumption().v, Number(settings.reservePct) || 15);
+  return tripUnderway(S.data?.position, soc, cap, consumption().v, Number(settings.reservePct) || 15, Number(settings.stopMinPct) || 20);
 });
 watch(underway, (u) => {
   if (!u) return;
   const where = u.next ? u.next.name : u.t.name;
-  if (u.warn) say(`Careful: at this rate you'd reach ${where} with about ${u.arrive} percent, below your spare. Charge sooner. Chargers near the car are under Location.`, `warn:${u.t.id}:${where}`, 1);
+  if (u.warn) say(`Careful: at this rate you'd reach ${where} with about ${u.arrive} percent, below your ${u.floor} percent minimum. Charge sooner. Chargers near the car are under Location.`, `warn:${u.t.id}:${where}`, 1);
   if (u.next && u.km <= 60) say(`Set ${where} as the destination in the car's navigation now, so the battery warms up for fast charging.`, `precond:${u.t.id}:${where}`, 6);
   else say(u.next ? `Next charging stop: ${where}, in about ${u.km} kilometres. You'll get there with about ${u.arrive} percent.` : `About ${u.km} kilometres to ${where}. You'll arrive with about ${u.arrive} percent.`, `next:${u.t.id}:${where}`, 2);
 }, { immediate: true });

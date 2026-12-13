@@ -35,9 +35,12 @@ export const isServiceArea = (c) => /(^|[^Α-Ωα-ω])Σ\.?\s?Ε\.?\s?Α\.?([^Α
  * cands: chargers along the road ({ id, routeKm, maxKw, sea, mine, avail }), firstReach / legReach in km down to the spare.
  * Returns { legs: [{ stop, options, fromKm, km }], gap: null | { fromKm, toKm } } (a gap: no charger in reach).
  */
-export function planChain(cands, lineKm, firstReach, legReach, picks = []) {
-  const legs = []; let pos = 0, reach = firstReach;
-  for (let i = 0; i < 12 && pos + reach < lineKm; i++) {
+export function planChain(cands, lineKm, firstReach, legReach, picks = [], finish = null) {
+  // reach: how far to a stop, keeping the minimum you want at each stop; finish: how far to the destination,
+  // keeping your spare there (the two can differ: arrive at stops with more, at home with the spare)
+  const fin = finish || { first: firstReach, leg: legReach };
+  const legs = []; let pos = 0, reach = firstReach, end = fin.first;
+  for (let i = 0; i < 12 && pos + end < lineKm; i++) {
     const lo = pos + Math.min(reach * 0.3, 60), hi = pos + reach;
     const all = cands.filter((c) => c.routeKm > lo && c.routeKm <= hi);
     if (!all.length) return { legs, gap: { fromKm: pos, toKm: Math.min(lineKm, hi) } };
@@ -51,7 +54,7 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = []) {
     const options = ranked.slice(0, 5); if (!options.includes(stop)) options.push(stop);
     legs.push({ stop, options: options.sort((a, b) => a.routeKm - b.routeKm), fromKm: pos, km: stop.routeKm - pos, notYours: !yours.length });
     if (stop.routeKm <= pos) break;
-    pos = stop.routeKm; reach = legReach;
+    pos = stop.routeKm; reach = legReach; end = fin.leg;
   }
   return { legs, gap: null };
 }

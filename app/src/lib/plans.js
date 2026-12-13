@@ -110,7 +110,7 @@ export function tripRules() {
  * the next charging stop still ahead (or the destination), how far, and the charge you'd get there with now.
  * warn: you'd get there below the spare, so charge sooner. Uses the car's last position and charge.
  */
-export function tripUnderway(pos, soc, cap, cons, reservePct) {
+export function tripUnderway(pos, soc, cap, cons, reservePct, stopMinPct = reservePct) {
   if (!pos?.lat || soc == null || !cap || !cons) return null;
   const now = Date.now(), d = (a, b) => { const R = 6371, x = ((b.lon - a.lon) * Math.PI / 180) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), y = (b.lat - a.lat) * Math.PI / 180; return R * Math.hypot(x, y); };
   load();
@@ -123,5 +123,6 @@ export function tripUnderway(pos, soc, cap, cons, reservePct) {
   const ahead = (t.stops || []).filter((x) => d(x, dest) * 1.25 < left - 2);
   const next = ahead[0] || null, to = next ? d(pos, next) * 1.25 : left;
   const arrive = Math.round(soc - (to * cons) / cap); // cons is kWh per 100 km, so km·cons/cap is the % used
-  return { t, next, km: Math.round(to), leftKm: Math.round(left), arrive, warn: arrive < reservePct };
+  const floor = next ? Math.max(stopMinPct, reservePct) : reservePct;
+  return { t, next, km: Math.round(to), leftKm: Math.round(left), arrive, floor, warn: arrive < floor };
 }

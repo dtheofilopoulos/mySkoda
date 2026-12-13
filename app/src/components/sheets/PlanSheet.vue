@@ -67,7 +67,7 @@
         <p v-if="!stopsLoading && chain.gap" class="muted small warnline" style="margin:0 var(--s1)">No fast charger {{ settings.pitStops !== false ? "on your side of the road " : "" }}between km {{ num(chain.gap.fromKm) }} and {{ num(chain.gap.toKm) }}.{{ settings.pitStops !== false ? " Turn off Pit stops only below to include ones a short detour away." : " Check a charging app for that stretch." }}</p>
         <p v-else-if="!stopsLoading && !legs.length" class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers found along the road. Check a charging app before you go." }}</p>
         <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Tip: about half an hour before each stop, set it as the destination in the car's own navigation. The Elroq then warms the battery on the way and fast-charges quicker, most of all in the cold.</p>
-        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is one of your networks (Settings › Charging and costs) whenever one is in reach, as far as the battery safely goes so you stop as few times as possible; service areas and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
+        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is one of your networks (Settings › Charging and costs) whenever one is in reach, as far as the battery goes while still arriving with at least your minimum (below) so you stop as few times as possible; service areas and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
       </template>
 
       <!-- then off you go, stops and all -->
@@ -158,6 +158,11 @@
           <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
         </ion-segment>
       </ion-item>
+      <ion-item><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="ion-text-wrap">At each stop, at least</ion-label>
+        <ion-segment slot="end" class="spare four" :value="String(stopMin)" @ionChange="(e) => { settings.stopMinPct = Number(e.detail.value); save(); }">
+          <ion-segment-button v-for="v in [15, 20, 25, 30]" :key="v" :value="String(v)" :disabled="v < (Number(settings.reservePct) || 15)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
+        </ion-segment>
+      </ion-item>
       <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
         <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Only chargers on your side of the road and right at it, like motorway service areas: no crossing over, no leaving the route</span></ion-label>
         <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
@@ -170,7 +175,7 @@ import { tripToLinks } from "../../lib/share.js";
 import RouteMap from "../RouteMap.vue";
 import { computed, ref, watch, markRaw } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -319,12 +324,15 @@ watch(() => [dest.value?.lat, dest.value?.lon, plan.value?.needStop, settings.pi
 }, { immediate: true });
 // from a stop, charged to 80 %, down to the spare
 const legReach = computed(() => { const pl = plan.value; return pl ? ((80 - pl.reservePct) / 100) * pl.cap.kwh * 100 / pl.cons.v : 0; });
+// the charge you want left whenever you pull in at a stop (Settings), never less than your spare
+const stopMin = computed(() => Math.max(Number(settings.stopMinPct) || 20, plan.value?.reservePct || 0));
+const kmOn = (fromPct, toPct) => { const pl = plan.value; return pl ? Math.max(0, ((fromPct - toPct) / 100) * pl.cap.kwh * 100 / pl.cons.v) : 0; };
 // when you'd get to each charger (driving at the road's pace, plus a stop for every leg before it), to skip usually-busy ones
 const candsTimed = computed(() => {
   const sp = speed.value || 90, t0 = leaveAt().getTime(), leg = Math.max(100, legReach.value || 250);
   return cands.value.map((c) => ({ ...c, usuallyBusy: !!c.registry && busyAt(c.id, t0 + (c.routeKm / sp) * 36e5 + Math.floor(c.routeKm / leg) * 30 * 60e3) }));
 });
-const chain = computed(() => (plan.value?.needStop && candsTimed.value.length ? planChain(candsTimed.value, dec(km.value), plan.value.rangeNow, legReach.value, picks.value) : { legs: [], gap: null }));
+const chain = computed(() => (plan.value?.needStop && candsTimed.value.length ? planChain(candsTimed.value, dec(km.value), kmOn(startPct.value, stopMin.value), kmOn(80, stopMin.value), picks.value, { first: plan.value.rangeNow, leg: legReach.value }) : { legs: [], gap: null }));
 const startPct = computed(() => { const pl = plan.value; return pl ? Math.max(pl.soc, Math.min(100, pl.target)) : 0; });
 const pctFor = (kmDriven) => (kmDriven * plan.value.cons.v) / plan.value.cap.kwh; // % of the battery a stretch uses
 const legs = computed(() => chain.value.legs.map((l, i) => {
@@ -412,7 +420,7 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .warnline { color: var(--warn); }
 .sub-item { --padding-start: 56px; font-size: 15px; }
 .dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
-.spare { width: 160px; }
+.spare { width: 160px; } .spare.four { width: 210px; }
 .lbl { flex: 0 0 auto; margin-right: var(--s2); }
 .chips.mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chips.mini .chip { font-size: 11px; padding: 2px 7px; }

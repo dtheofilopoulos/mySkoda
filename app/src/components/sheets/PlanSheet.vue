@@ -1,5 +1,6 @@
 <template>
   <div class="sheet">
+    <!-- 1. where and when -->
     <div class="field-label">Where to</div>
     <ion-list class="inset" lines="full">
       <ion-item>
@@ -9,8 +10,8 @@
       <ion-item v-for="r in results" :key="r.place_id" button :detail="false" @click="pick(r)">
         <ion-icon slot="start" :icon="locationOutline" /><ion-label class="ion-text-wrap">{{ r.name || r.display_name.split(",")[0] }}<span class="sub">{{ r.display_name }}</span></ion-label>
       </ion-item>
-      <ion-item>
-        <ion-input v-model="km" type="text" inputmode="decimal" label="Distance one way (km)" label-placement="stacked" placeholder="Or type the km" />
+      <ion-item v-if="!dest">
+        <ion-input v-model="km" type="text" inputmode="decimal" label="Or the distance one way (km)" label-placement="stacked" placeholder="Like 120" />
       </ion-item>
       <ion-item><ion-icon slot="start" :icon="repeatOutline" /><ion-label>Return trip</ion-label><ion-toggle slot="end" v-model="round" aria-label="Return trip" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="calendarOutline" /><ion-label>On a date</ion-label><ion-toggle slot="end" v-model="dated" aria-label="On a date" /></ion-item>
@@ -19,71 +20,33 @@
         <input slot="end" class="dt" type="datetime-local" v-model="leave" />
       </ion-item>
     </ion-list>
-    <p v-if="routeNote" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
+    <p v-if="routeNote && !routeMin" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
 
     <template v-if="plan">
-      <div class="field-label">You'll need</div>
-      <div class="card center">
-        <div class="need" :class="plan.tooFar ? 'bad' : plan.enough ? 'ok' : 'warn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div>
-        <div class="muted small">for {{ num(plan.dist) }} km · ≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ plan.weather > 1.03 ? `, with the weather` : plan.weather < 0.97 ? `, with the milder weather` : "" }} · {{ settings.reservePct }} % to spare</div>
-        <div class="chips c" style="margin-top:var(--s3)">
-          <span class="chip" :class="socTone(plan.soc)">Now {{ num(plan.soc) }} %</span>
-          <span v-if="plan.enough" class="chip">Enough already</span>
-          <span v-else-if="plan.tooFar" class="chip bad">Needs a charging stop</span>
-          <template v-else>
-            <span class="chip off">{{ num(plan.hours * 60 > 90 ? plan.hours : plan.hours * 60, plan.hours * 60 > 90 ? 1 : 0) }} {{ plan.hours * 60 > 90 ? "h" : "min" }} at {{ num(plan.kw, 1) }} kW</span>
-            <span v-if="plan.startBy" class="chip acc">Plug in by {{ fmt(plan.startBy) }}</span>
-          </template>
+      <!-- 2. the answer at a glance: is the car ready, what to do, how long, what it costs -->
+      <div class="field-label">Your trip</div>
+      <div class="card trip">
+        <div class="verdict" :class="plan.tooFar || plan.needStop ? 'bad' : plan.enough ? 'ok' : 'warn'">
+          <ion-icon :icon="plan.enough && !plan.needStop ? checkmarkCircle : plan.tooFar || plan.needStop ? alertCircleOutline : flashOutline" />
+          <div>
+            <div class="vt">{{ verdict.title }}</div>
+            <div class="vs">{{ verdict.sub }}</div>
+          </div>
         </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Distance</div><div class="v">{{ num(plan.dist) }} km</div><div class="s">{{ round ? "there and back" : "one way" }}</div></div>
+          <div class="stat"><div class="k">Drive</div><div class="v">{{ routeMin ? minutes(Math.round(routeMin)) : "—" }}</div><div class="s">{{ arrive ? `arrive about ${arrive}` : round ? "each way" : "by road" }}</div></div>
+          <div class="stat"><div class="k">Battery</div><div class="v" :class="plan.tooFar ? 'tbad' : plan.enough ? 'tok' : 'twarn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div><div class="s">needed · now {{ num(plan.soc) }} %</div></div>
+          <div class="stat"><div class="k">Cost</div><div class="v">{{ cost.total != null ? "≈" + money(cost.total) : "—" }}</div><div class="s">{{ cost.sub }}</div></div>
+        </div>
+        <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ plan.weather > 1.03 ? ", with the weather" : plan.weather < 0.97 ? ", with the milder weather" : "" }} · {{ settings.reservePct }} % kept to spare</div>
       </div>
-      <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget">Set charge limit to {{ plan.target }} %</ion-button>
+      <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget"><ion-icon slot="start" :icon="flashOutline" />Set charge limit to {{ plan.target }} %</ion-button>
+      <ion-button v-if="dest" class="btn soft" expand="block" :href="mapsUrl(dest, via)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? `Directions with the charging stop · ${mapsName()}` : `Directions in ${mapsName()}` }}</ion-button>
 
-      <template v-if="dest && (wx || wxLoading || wxErr)">
-        <div class="field-label">Weather on the way</div>
-        <div v-if="wxLoading && !wx" class="skeleton" style="height:90px"></div>
-        <ion-list v-else-if="wx" class="inset" lines="full">
-          <ion-item v-for="(h, i) in wxLines" :key="i">
-            <ion-icon slot="start" :icon="h.icon" :color="h.bad ? 'danger' : 'warning'" />
-            <ion-label class="ion-text-wrap">{{ h.text }}</ion-label>
-          </ion-item>
-          <ion-item v-if="!wx.hazards.length">
-            <ion-icon slot="start" :icon="sunnyOutline" color="success" />
-            <ion-label class="ion-text-wrap">No bad weather on the way<span class="sub">{{ wxTemps }}</span></ion-label>
-          </ion-item>
-          <ion-item v-if="wx.factor > 1.03">
-            <ion-icon slot="start" :icon="thermometerOutline" />
-            <ion-label class="ion-text-wrap">About {{ Math.round((wx.factor - 1) * 100) }} % more energy<span class="sub">{{ wxWhy }}, already counted in what you'll need</span></ion-label>
-          </ion-item>
-        </ion-list>
-        <p v-else class="muted small" style="margin:0 var(--s1)">{{ wxErr }}</p>
-        <p v-if="wx" class="muted small" style="margin:0 var(--s1)">For {{ dated && leave ? "when you leave" : "if you leave now" }}, at the time you'd pass each place. From Open-Meteo.</p>
-      </template>
-      <template v-if="dest && (tolls || tollsLoading || tollsErr)">
-        <div class="field-label">Tolls</div>
-        <p v-if="tollsLoading && !tolls" class="muted small" style="margin:0 var(--s1)">Adding up the tolls on the road…</p>
-        <p v-else-if="!tolls" class="muted small" style="margin:0 var(--s1)">{{ tollsErr }}</p>
-        <ion-list v-else class="inset" lines="full">
-          <ion-item button :detail="false" @click="tollsOpen = !tollsOpen" :aria-expanded="tollsOpen">
-            <ion-icon slot="start" :icon="cashOutline" />
-            <ion-label class="ion-text-wrap">{{ tolls.n || tolls.unknown ? money((round ? 2 : 1) * tolls.total) : "No tolls" }}<span class="sub">{{ tollSub }}</span></ion-label>
-            <ion-icon v-if="tolls.list.length" slot="end" :icon="tollsOpen ? chevronUpOutline : chevronDownOutline" />
-          </ion-item>
-          <template v-if="tollsOpen">
-            <ion-item v-for="b in tolls.list" :key="b.key + b.km">
-              <ion-label class="ion-text-wrap">{{ b.name || T.table?.operators?.[b.op]?.name || "Toll station" }}<span class="sub">After {{ num(b.km) }} km{{ b.name && T.table?.operators?.[b.op] ? " · " + T.table.operators[b.op].name : "" }}{{ b.pay != null && b.pay !== b.price ? ` · ${money(b.price)} without your pass` : "" }}</span></ion-label>
-              <span slot="end" class="chip" :class="b.pay == null ? 'off' : ''">{{ b.pay == null ? "No price" : money(b.pay) }}</span>
-            </ion-item>
-          </template>
-        </ion-list>
-        <p v-if="tolls" class="muted small" style="margin:0 var(--s1)">For a car, at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ settings.drivEV ? ", with DrivEV Green" : "" }}{{ settings.rioGreen ? ", with the bridge's Green e-pass" : "" }}. Your passes are in Settings › Motorway tolls.</p>
-      </template>
+      <!-- 3. the charging stop, when one is needed -->
       <template v-if="dest && plan.needStop">
-        <div class="field-label">Charging stop on the way</div>
-        <ion-list class="inset" lines="none">
-          <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
-            <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Chargers right by the road, like motorway service areas, so you don't leave your route</span></ion-label>
-            <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
-        </ion-list>
+        <div class="field-label">Charging stop</div>
         <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
         <ion-list v-else-if="stops.length" class="inset" lines="full">
           <ion-item v-for="c in stops" :key="c.id" button :detail="false" @click="via = via?.id === c.id ? null : c">
@@ -94,12 +57,53 @@
             <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
           </ion-item>
         </ion-list>
-        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || (settings.pitStops !== false ? "No fast chargers right by the road in reach. Turn off Pit stops only to see ones a short detour away." : "No fast chargers mapped on the way. Check a charging app before you go.") }}</p>
-        <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
+        <p v-else class="muted small" style="margin:0 var(--s1)">{{ stopsErr || (settings.pitStops !== false ? "No fast chargers right by the road in reach. Turn off Pit stops only below to see ones a short detour away." : "No fast chargers mapped on the way. Check a charging app before you go.") }}</p>
+        <p v-if="stops.length" class="muted small" style="margin:0 var(--s1)">{{ stops[0]?.registry ? "Fast chargers (50 kW and up) from Greece's charger registry, where your battery gets low, your networks first. Tap one to stop there. Availability is for now, not when you arrive." : "Fast chargers (50 kW and up) from OpenStreetMap, where your battery gets low. Tap one to stop there; availability isn't shown." }}</p>
       </template>
-      <ion-button v-if="dest" class="btn soft" expand="block" :href="mapsUrl(dest, via)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ via ? `Directions with the charging stop · ${mapsName()}` : `Directions in ${mapsName()}` }}</ion-button>
+
+      <!-- 4. on the road: weather and tolls -->
+      <template v-if="dest && (wx || wxLoading || wxErr || tolls || tollsLoading || tollsErr)">
+        <div class="field-label">On the road</div>
+        <ion-list class="inset" lines="full">
+          <ion-item v-if="wxLoading && !wx"><ion-icon slot="start" :icon="cloudOutline" /><ion-label class="muted">Checking the weather on the way…</ion-label></ion-item>
+          <template v-else-if="wx">
+            <ion-item v-for="(h, i) in wxLines" :key="i">
+              <ion-icon slot="start" :icon="h.icon" :color="h.bad ? 'danger' : 'warning'" />
+              <ion-label class="ion-text-wrap">{{ h.text }}</ion-label>
+            </ion-item>
+            <ion-item v-if="!wx.hazards.length">
+              <ion-icon slot="start" :icon="sunnyOutline" color="success" />
+              <ion-label class="ion-text-wrap">No bad weather on the way<span class="sub">{{ wxTemps }}</span></ion-label>
+            </ion-item>
+            <ion-item v-if="wx.factor > 1.03">
+              <ion-icon slot="start" :icon="thermometerOutline" />
+              <ion-label class="ion-text-wrap">About {{ Math.round((wx.factor - 1) * 100) }} % more energy<span class="sub">{{ wxWhy }}, already counted above</span></ion-label>
+            </ion-item>
+          </template>
+          <ion-item v-else-if="wxErr"><ion-icon slot="start" :icon="cloudOutline" /><ion-label class="ion-text-wrap muted">{{ wxErr }}</ion-label></ion-item>
+
+          <ion-item v-if="tollsLoading && !tolls"><ion-icon slot="start" :icon="cashOutline" /><ion-label class="muted">Adding up the tolls…</ion-label></ion-item>
+          <ion-item v-else-if="!tolls && tollsErr"><ion-icon slot="start" :icon="cashOutline" /><ion-label class="ion-text-wrap muted">{{ tollsErr }}</ion-label></ion-item>
+          <template v-else-if="tolls">
+            <ion-item button :detail="false" @click="tollsOpen = !tollsOpen" :aria-expanded="tollsOpen">
+              <ion-icon slot="start" :icon="cashOutline" />
+              <ion-label class="ion-text-wrap">{{ tolls.n || tolls.unknown ? `Tolls ${money((round ? 2 : 1) * tolls.total)}` : "No tolls" }}<span class="sub">{{ tollSub }}</span></ion-label>
+              <ion-icon v-if="tolls.list.length" slot="end" :icon="tollsOpen ? chevronUpOutline : chevronDownOutline" />
+            </ion-item>
+            <template v-if="tollsOpen">
+              <ion-item v-for="b in tolls.list" :key="b.key + b.km" class="sub-item">
+                <ion-label class="ion-text-wrap">{{ b.name || T.table?.operators?.[b.op]?.name || "Toll station" }}<span class="sub">After {{ num(b.km) }} km{{ b.name && T.table?.operators?.[b.op] ? " · " + T.table.operators[b.op].name : "" }}{{ b.pay != null && b.pay !== b.price ? ` · ${money(b.price)} without your pass` : "" }}</span></ion-label>
+                <span slot="end" class="chip" :class="b.pay == null ? 'off' : ''">{{ b.pay == null ? "No price" : money(b.pay) }}</span>
+              </ion-item>
+            </template>
+          </template>
+        </ion-list>
+        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ (tolls.asOf || "").slice(0, 4) }} prices{{ settings.drivEV ? ", with DrivEV Green" : "" }}{{ settings.rioGreen ? ", with the bridge's Green e-pass" : "" }}.</template></p>
+      </template>
     </template>
-    <p v-else class="muted small center" style="margin:0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
+    <p v-else class="muted small center" style="margin:var(--s3) 0 0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
+
+    <!-- 5. keep it -->
     <template v-if="dec(km) > 0">
       <div class="field-label">{{ editing ? "Saved trip" : "Save it for later" }}</div>
       <ion-list class="inset" lines="full">
@@ -117,20 +121,32 @@
       <p class="muted small" style="margin:0 var(--s1)">{{ dated ? "It shows in Trips › Planned, and on the dashboard the day before." : "Without a date it's a favourite: check it before any trip in Trips › Planned." }}</p>
     </template>
 
+    <!-- 6. how plans are worked out -->
+    <div class="field-label">How it plans</div>
     <ion-list class="inset" lines="full">
       <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
         <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
           <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
         </ion-segment>
       </ion-item>
+      <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
+        <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Charging stops right by the road, like motorway service areas</span></ion-label>
+        <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="cashOutline" />
+        <ion-label class="ion-text-wrap">DrivEV Green<span class="sub">20 % off at Nea Odos and Kentriki Odos</span></ion-label>
+        <ion-toggle slot="end" v-model="settings.drivEV" @ionChange="save" aria-label="DrivEV Green" /></ion-item>
+      <ion-item><ion-icon slot="start" :icon="cashOutline" />
+        <ion-label class="ion-text-wrap">Rio–Antirrio Green e-pass<span class="sub">€12 a crossing instead of €15.90</span></ion-label>
+        <ion-toggle slot="end" v-model="settings.rioGreen" @ionChange="save" aria-label="Rio–Antirrio Green e-pass" /></ion-item>
     </ion-list>
+    <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in Settings to see what the trip costs in charging.</p>
   </div>
 </template>
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
-import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast } from "../../lib/store.js";
+import { alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
@@ -254,6 +270,39 @@ watch(() => [dest.value?.lat, plan.value?.needStop, plan.value?.rangeNow, settin
   catch (e) { stops.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
   finally { stopsLoading.value = false; }
 }, { immediate: true });
+// what the trip comes down to, for the card at the top
+const homePrice = () => (dec(settings.nightPrice) > 0 ? dec(settings.nightPrice) : price("AC"));
+const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new Date());
+const arrive = computed(() => {
+  if (!routeMin.value) return "";
+  const stopMin = plan.value?.needStop ? 30 : 0; // a fast-charging stop on the way
+  const t = new Date(leaveAt().getTime() + (routeMin.value + stopMin) * 60e3);
+  const sameDay = t.toDateString() === leaveAt().toDateString();
+  return t.toLocaleString(undefined, sameDay ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
+});
+const verdict = computed(() => {
+  const pl = plan.value; if (!pl) return { title: "", sub: "" };
+  const plugBy = pl.startBy ? ` Plug in by ${fmt(pl.startBy)}.` : "";
+  const charge = pl.hours ? `About ${pl.hours > 1.5 ? num(pl.hours, 1) + " h" : num(pl.hours * 60) + " min"} at ${num(pl.kw, 1)} kW.` : "";
+  if (pl.needStop || pl.tooFar) {
+    const where = via.value ? ` at ${via.value.name}, after ${num(via.value.routeKm)} km` : "";
+    return { title: "Stop to charge on the way", sub: `${pl.soc >= Math.min(100, pl.target) ? "Leave as you are" : `Charge to ${Math.min(100, pl.target)} % before you leave`}, then fast-charge${where}.${pl.soc < Math.min(100, pl.target) ? plugBy : ""}` };
+  }
+  if (pl.enough) return { title: "Ready to go", sub: `${num(pl.soc)} % is enough, with ${pl.reservePct} % to spare when you arrive${round.value ? " back" : ""}.` };
+  return { title: `Charge to ${pl.target} % first`, sub: `${charge}${plugBy}`.trim() };
+});
+const cost = computed(() => {
+  const pl = plan.value; if (!pl) return { total: null, sub: "" };
+  const hp = homePrice(), dc = price("DC");
+  // what you'd charge back at home for this trip, and the part bought at a fast charger on the way
+  const fromFull = ((100 - pl.reservePct) / 100) * pl.cap.kwh;
+  const dcKwh = pl.needStop || pl.tooFar ? Math.max(0, pl.needKwh - fromFull) : 0;
+  const energy = hp ? (pl.needKwh - dcKwh) * hp + dcKwh * (dc ?? hp) : null;
+  const tl = tolls.value?.n ? (round.value ? 2 : 1) * tolls.value.total : 0;
+  const total = energy != null ? energy + tl : tl || null;
+  const parts = [energy != null ? `${money(energy)} charging` : null, tl ? `${money(tl)} tolls` : null].filter(Boolean);
+  return { total, sub: energy == null ? (tl ? `${money(tl)} tolls, without charging` : "add prices in Settings") : parts.join(" + ") };
+});
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
     km: dec(km.value), mins: routeMin.value ? Math.round(routeMin.value) : null, round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
@@ -269,8 +318,20 @@ function remove() { const keep = JSON.parse(JSON.stringify(getTrip(editing.id) |
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target} %`); }
 </script>
 <style scoped>
-.need { font-size: 48px; font-weight: 700; letter-spacing: -.02em; }
-.need.ok { color: var(--ok); } .need.warn { color: var(--warn); } .need.bad { color: var(--bad); }
+.trip { padding: var(--s3); }
+.verdict { display: flex; gap: var(--s3); align-items: flex-start; padding: var(--s3); border-radius: 14px; background: var(--surface2); }
+.verdict ion-icon { font-size: 28px; flex: 0 0 auto; margin-top: 2px; }
+.verdict.ok ion-icon { color: var(--ok); } .verdict.warn ion-icon { color: var(--warn); } .verdict.bad ion-icon { color: var(--bad); }
+.verdict .vt { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.verdict .vs { color: var(--muted); font-size: 14px; margin-top: 2px; line-height: 1.35; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s3); }
+.stat { background: var(--surface2); border-radius: 12px; padding: var(--s2) var(--s3); min-width: 0; }
+.stat .k { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.stat .v { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat .s { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.tok { color: var(--ok); } .twarn { color: var(--warn); } .tbad { color: var(--bad); }
+.foot { margin-top: var(--s3); text-align: center; }
+.sub-item { --padding-start: 56px; font-size: 15px; }
 .dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
 .spare { width: 160px; }
 .lbl { flex: 0 0 auto; margin-right: var(--s2); }

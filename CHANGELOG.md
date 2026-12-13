@@ -7,6 +7,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [2.1.0] – 2026-12-12
 
 ### Added
+- **Plan a trip, rearranged around the answer**: a "Your trip" card says first whether the car is ready (Ready to go, Charge to X % first with when to plug in, or Stop to charge on the way and where), then distance, drive time and arrival, battery needed against now, and what the trip costs (charging at your home price, the fast-charge part at your DC price, plus tolls). Set the charge limit and Directions (with the charging stop) right under it; then the charging stop, then weather and tolls together under "On the road", then saving; spare, Pit stops only and the toll passes under "How it plans".
 - **Motorway tolls** in trip plans (Greece): the toll stations on the road, from OpenStreetMap, priced at the operators' 2026 prices for a car, one charge per entry on Attiki Odos, both ways on a return trip. Tap for the stations one by one. Saved trips, the trip share text and the calendar show the tolls too.
 - **Settings › Motorway tolls**: DrivEV Green (20 % off at Nea Odos and Kentriki Odos) and the Rio–Antirrio bridge's Green e-pass (€12 a crossing).
 - The toll stations ship with the app as `tolls.json`, rebuilt every Monday from OpenStreetMap by a GitHub workflow (and whenever the prices change), so the tolls show at once. If the file is missing, the phone asks OpenStreetMap itself, with a second server if the first is busy; if neither answers, the plan says so.

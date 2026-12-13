@@ -841,6 +841,37 @@ await t("BETA: a trip to the car's navigation, by careful guesses", async () => 
   assert.equal((await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { dest: { lat: 999, lon: 0 } } })).status, 400);
   assert.equal(state.route.calls, undefined, "nothing reached Škoda"); delete state.route;
 });
+await t("who can use the car, the manual, favourite places (adding is a beta)", async () => {
+  let r = await call("GET", `/api/vehicles/${VIN}/access`, A());
+  assert.equal(r.data.primary.name, "Dio T"); assert.deepEqual(r.data.guests.map((g) => [g.name, g.nickname, g.known]), [["Joe Guest", "JG", true]]);
+  assert.ok(!JSON.stringify(r.data).includes("profilePicture"), "no picture links");
+  assert.equal((await call("POST", `/api/vehicles/${VIN}/access/remove`, { ...A(), body: { id: "../../x" } })).status, 400, "only a real id");
+  assert.equal((await call("POST", `/api/vehicles/${VIN}/access/remove`, { ...A(), body: { id: r.data.guests[0].id } })).status, 200);
+  assert.ok(`/v2/garage/vehicles/${VIN}/users/guests/${r.data.guests[0].id}` in state.lastBody);
+  assert.equal((await call("GET", `/api/vehicles/${VIN}/access`, { key: "KEY1" })).status, 403, "needs the Škoda ID sign-in");
+  assert.equal((await call("GET", `/api/vehicles/${VIN}/manual`, A())).data.url, "https://manual.skoda-auto.com/elroq");
+  // favourites: read
+  const efteling = { type: "LOCATION", id: "67a13f8ca5798575d11cb638", placeDetail: { placeId: "ChIJ", gpsCoordinates: { latitude: 51.6503, longitude: 5.0469 }, formattedAddress: "Europalaan 1", name: "Efteling" } };
+  state.fav = { versions: ["v3"], form: "wrapped", places: [efteling] };
+  r = await call("GET", "/api/favourites", A()); assert.deepEqual(r.data.places.map((p) => [p.name, p.lat]), [["Efteling", 51.6503]]); assert.equal(r.data.v, "v3");
+  // add: one already there (same spot), two new; the first form is right
+  const places = [{ lat: 51.65031, lon: 5.04691, name: "Efteling again" }, { lat: 38.8, lon: 22.6, name: "EKO Μαλιακός" }, { lat: 40.64, lon: 22.94, name: "Thessaloniki" }];
+  r = await call("POST", "/api/favourites", { ...A(), body: { places } });
+  assert.deepEqual(r.data.saved, ["EKO Μαλιακός", "Thessaloniki"]); assert.deepEqual(r.data.already, ["Efteling again"]); assert.equal(r.data.via, "v3:wrapped"); assert.equal(state.fav.calls.length, 2);
+  // only v1, and a plainer form: found on the first place, then used for the rest without more guessing
+  state.fav = { versions: ["v1"], form: "flat", places: [] };
+  r = await call("POST", "/api/favourites", { ...A(), body: { places } });
+  assert.equal(r.data.saved.length, 3); assert.equal(r.data.via, "v1:flat"); assert.equal(state.fav.calls.length, 4, "one wrong guess, then three saved");
+  // nothing fits: stops within the cap; not allowed: one request
+  state.fav = { versions: ["v3"], form: "none", places: [] };
+  r = await call("POST", "/api/favourites", { ...A(), body: { places } }); assert.equal(r.data.saved.length, 0); assert.equal(state.fav.calls.length, 3); assert.match(r.data.said, /Validation failed/);
+  state.fav = { versions: ["v3"], form: "wrapped", status: 403, places: [] };
+  r = await call("POST", "/api/favourites", { ...A(), body: { places } }); assert.equal(state.fav.calls.length, 1); assert.match(r.data.why, /isn't allowed/);
+  assert.equal((await call("POST", "/api/favourites/remove", { ...A(), body: { id: efteling.id, v: "v3" } })).status, 200);
+  assert.ok(`/v3/maps/places/favourites/${efteling.id}` in state.lastBody);
+  assert.equal((await call("POST", "/api/favourites/remove", { ...A(), body: { id: "x/../y", v: "v3" } })).status, 400);
+  delete state.fav;
+});
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };
   const run = (prev, now, extra = {}) => detect(prev, now, ["storm", "farHome", "docs"], "Rocky", { at: Date.parse("2026-12-12T10:00:00Z"), prefs: pr, ...extra });

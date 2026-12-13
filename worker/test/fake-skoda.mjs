@@ -113,6 +113,18 @@ globalThis.fetch = async (input, init = {}) => {
     const auth = headers.get("authorization") || "";
     if (auth.includes("REVOKED")) return new Response("", { status: 401 });
     assert.match(auth, /^Bearer ey/);
+    // favourite places: reading is as Škoda documents it; adding accepts one form only (state.fav.form)
+    const fm = p.match(/^\/(v\d)\/maps\/places\/favourites$/);
+    if (fm && state.fav) {
+      const F = state.fav;
+      if (!F.versions.includes(fm[1])) return new Response("", { status: 404 });
+      if (method === "GET") return ok({ places: F.places, errors: [] });
+      if (method === "POST") { const b = JSON.parse(body); (F.calls ||= []).push(b);
+        if (F.status) return new Response("", { status: F.status });
+        const d = F.form === "wrapped" ? b.placeDetail : F.form === "place" ? b.place?.placeDetail : F.form === "flat" ? b.gpsCoordinates && b : null;
+        if (!d) return new Response(JSON.stringify({ message: "Validation failed" }), { status: 400 });
+        F.places.push({ type: "LOCATION", id: "id" + F.places.length + "abcdef", placeDetail: d }); return new Response("", { status: 201 }); }
+    }
     // the route to the car: a stand-in that accepts one form only (state.route.accept), to test the guessing
     const rm = p.match(/^\/(v\d)\/maps\/[^/]+\/route$/);
     if (rm && method === "PUT" && state.route) {
@@ -158,6 +170,9 @@ globalThis.fetch = async (input, init = {}) => {
     // Škoda having a bad night: "range" fails only with a date range, "all" fails every time
     if (state.historyFail && p === `/v1/charging/${VIN}/history` && (state.historyFail === "all" || String(url).includes("from=")))
       return new Response("upstream error", { status: 500 });
+    if (p === `/v2/garage/vehicles/${VIN}/users/guests`) return ok({ users: [{ id: "g1aaaaaa-64c0-43d8-9dbd-f82c11ac8df8", firstName: "Joe", lastName: "Guest", nickname: "JG", email: "joe@example.com", profilePictureUrl: "https://x/y", knownToVehicle: true, hasConsent: true }] });
+    if (p === `/v2/garage/vehicles/${VIN}/users/primary`) return ok({ id: "p1aaaaaa-64c0-43d8-9dbd-f82c11ac8df8", firstName: "Dio", lastName: "T", email: "d@example.com", knownToVehicle: true, hasConsent: true });
+    if (p === "/v2/manuals/url") return url.searchParams.get("vin") === VIN ? ok({ url: "https://manual.skoda-auto.com/elroq" }) : new Response("", { status: 400 });
     if (routes[p]) return ok(routes[p]);
     return new Response("not found " + p, { status: 404 });
   }

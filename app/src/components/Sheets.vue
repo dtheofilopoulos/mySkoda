@@ -27,6 +27,7 @@
       <StorySheet v-else-if="shown === 'story'" />
       <WhatsNewSheet v-else-if="shown === 'whatsnew'" />
       <ShortcutsSheet v-else-if="shown === 'shortcuts'" />
+      <AccountSheet v-else-if="shown === 'account'" />
     </ion-content>
   </ion-modal>
 </template>
@@ -61,10 +62,11 @@ const AchievementsSheet = lazy(() => import("./sheets/AchievementsSheet.vue"));
 const StorySheet = lazy(() => import("./sheets/StorySheet.vue"));
 const WhatsNewSheet = lazy(() => import("./sheets/WhatsNewSheet.vue"));
 const ShortcutsSheet = lazy(() => import("./sheets/ShortcutsSheet.vue"));
+const AccountSheet = lazy(() => import("./sheets/AccountSheet.vue"));
 // keep the content while the sheet slides away
 const shown = ref(null);
 watch(() => S.modal, (m) => { if (m) shown.value = m; }, { immediate: true });
-const title = computed(() => ({ shortcuts: "Siri and Shortcuts", settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Badges", story: "Your month", whatsnew: "What's new",
+const title = computed(() => ({ shortcuts: "Siri and Shortcuts", account: "Škoda account", settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Badges", story: "Your month", whatsnew: "What's new",
   profile: S.plans?.profiles?.profiles?.find((p) => p.id === S.modalArg)?.name || "Charging location" }[shown.value] || ""));
 </script>
 <style scoped>

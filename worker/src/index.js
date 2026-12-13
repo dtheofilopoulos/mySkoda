@@ -219,7 +219,7 @@ class Skoda {
   }
   /** A request whose answer is wanted whatever the status: { status, text }. For the beta route sending, which reads Škoda's refusals. */
   async raw(method, path, body) {
-    const r = await fetch(API + path, { method, headers: { authorization: `Bearer ${await this.token()}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+    const r = await fetch(API + path, { method, headers: { authorization: `Bearer ${await this.token()}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20000) });
     return { status: r.status, text: (await r.text().catch(() => "")).slice(0, 2000) };
   }
   /** Škoda's charging service (same sign-in, its own host). */
@@ -774,6 +774,75 @@ export async function sendRoute(api, vin, b) {
   return { sent: false, why, said, tried: tried.map((t) => `${t.v} ${t.id} → ${t.status}`) };
 }
 
+// --------------------------------------------------------------------------- who can use the car, favourite places, the manual
+const person = (u) => (u && typeof u === "object" ? { id: String(u.id || ""), name: [u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.nickname || "", nickname: u.nickname || null,
+  email: typeof u.email === "string" ? u.email.slice(0, 120) : null, known: u.knownToVehicle ?? null, consent: u.hasConsent ?? null } : null);
+/** The main user of the car and the guests it's shared with (as MyŠkoda's "Users" shows them). */
+async function carAccess(api, vin) {
+  const [primary, guests] = await Promise.all([api.get(`/v2/garage/vehicles/${vin}/users/primary`).catch((e) => { if (e.extra?.signIn) throw e; return null; }), api.get(`/v2/garage/vehicles/${vin}/users/guests`)]);
+  return { primary: person(primary?.user || (primary?.users || [])[0] || primary), guests: (guests?.users || []).map(person).filter((u) => u?.id) };
+}
+const guestId = (id) => { if (!/^[A-Za-z0-9-]{8,64}$/.test(String(id || ""))) throw bad("unknown user"); return id; };
+
+const favPlace = (p) => ({ id: String(p.id || ""), name: p.placeDetail?.name || p.placeDetail?.formattedAddress || "Place", address: p.placeDetail?.formattedAddress || null,
+  lat: p.placeDetail?.gpsCoordinates?.latitude ?? null, lon: p.placeDetail?.gpsCoordinates?.longitude ?? null, type: p.type || null });
+/** The favourite places of the account (they show in the car's navigation): v3, or v1 where v3 isn't there. */
+async function favourites(api) {
+  for (const v of ["v3", "v1"]) {
+    const r = await api.raw("GET", `/${v}/maps/places/favourites`);
+    if (r.status === 401) throw signIn("Your sign-in has expired. Please sign in again.");
+    if (r.status === 404) continue;
+    if (r.status >= 300) throw new HttpError(502, `Škoda answered HTTP ${r.status}`);
+    let j = {}; try { j = JSON.parse(r.text); } catch { /* empty */ }
+    return { v, places: (j.places || []).map(favPlace).filter((p) => p.id) };
+  }
+  throw new HttpError(404, "Škoda's service has no favourite places for this account.");
+}
+// BETA: adding one. Reading them is published (above); what the app sends to add one isn't, so: the same place as it's
+// read back, then two plainer forms. One place is tried in at most FAV_TRIES requests; the form that works does the rest.
+const FAV_TRIES = 5;
+const FAV_FORMS = ["wrapped", "flat", "place"];
+const favBody = (pt, form) => {
+  const d = { gpsCoordinates: { latitude: pt.lat, longitude: pt.lon }, formattedAddress: pt.address || pt.name, name: pt.name };
+  return form === "wrapped" ? { type: "LOCATION", placeDetail: d } : form === "place" ? { place: { type: "LOCATION", placeDetail: d } } : d;
+};
+const nearM = (a, b) => 6371000 * Math.hypot(((b.lon - a.lon) * Math.PI / 180) * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180), ((b.lat - a.lat) * Math.PI) / 180);
+export async function addFavourites(api, b) {
+  const points = (Array.isArray(b?.places) ? b.places : []).slice(0, 10).map((x) => cleanPoint(x, false)).filter(Boolean);
+  if (!points.length) throw bad("Nothing to save.");
+  const have = await favourites(api);
+  let forms = [...FAV_FORMS]; const [pv, pf] = String(b.prefer || "").split(":"); if (forms.includes(pf)) forms = [pf, ...forms.filter((f) => f !== pf)];
+  let versions = [have.v, ...["v3", "v1"].filter((v) => v !== have.v)]; if (versions.includes(pv)) versions = [pv, ...versions.filter((v) => v !== pv)];
+  const out = { saved: [], already: [], tried: [], via: null, said: "", why: "" }; let tries = 0, last = null;
+  for (const pt of points) {
+    if (have.places.some((h) => h.lat != null && nearM(h, pt) < 60)) { out.already.push(pt.name); continue; }
+    let done = false;
+    while (!done && tries < FAV_TRIES + out.saved.length && versions.length && forms.length) {
+      const r = await api.raw("POST", `/${versions[0]}/maps/places/favourites`, favBody(pt, forms[0]));
+      tries++; last = r; out.tried.push(`${versions[0]} ${forms[0]} → ${r.status}`);
+      if (r.status >= 200 && r.status < 300) { out.saved.push(pt.name); out.via = `${versions[0]}:${forms[0]}`; forms = [forms[0]]; versions = [versions[0]]; done = true; }
+      else if (r.status === 401) throw signIn("Your sign-in has expired. Please sign in again.");
+      else if (r.status === 404 || r.status === 405) versions.shift();
+      else if ((r.status === 400 || r.status === 422 || r.status === 415) && !out.saved.length) forms.shift();
+      else { versions = []; }
+    }
+    if (!done) break;
+  }
+  if (out.saved.length + out.already.length < points.length) {
+    out.why = !last ? "" : last.status === 403 ? "the account isn't allowed to" : last.status === 429 ? "Škoda is limiting requests right now" : last.status >= 500 ? "Škoda's servers aren't answering right now" : "the form it was sent in wasn't accepted";
+    try { const j = JSON.parse(last?.text || ""); out.said = [j.message, j.title, j.detail, ...(Array.isArray(j.errors) ? j.errors.map((e) => (typeof e === "string" ? e : [e.field, e.message].filter(Boolean).join(": "))) : [])].filter((x) => typeof x === "string" && x).join(" · ").slice(0, 300); } catch { /* not JSON */ }
+  }
+  return out;
+}
+/** The owner's manual for this car: Škoda answers with a web address. */
+async function manualUrl(api, vin) {
+  let j = null;
+  for (const q of [`?vin=${vin}`, ""]) { try { j = await api.get(`/v2/manuals/url${q}`); if (j) break; } catch (e) { if (e.extra?.signIn) throw e; } }
+  const url = typeof j === "string" ? j : j?.url || j?.manualUrl || Object.values(j || {}).find((x) => typeof x === "string" && /^https:\/\//.test(x));
+  if (!/^https:\/\/[^\s"<>]+$/.test(url || "")) throw new HttpError(404, "Škoda has no manual link for this car right now.");
+  return { url };
+}
+
 // --------------------------------------------------------------------------- Škoda's official public API
 // https://public.api.connect.skoda-auto.cz/docs — an API key made in the MyŠkoda app, personal use,
 // a limited number of requests per hour per car (failed ones count too), so answers are cached here.
@@ -1268,7 +1337,17 @@ export default {
         const months = Math.max(1, Math.min(24, parseInt(url.searchParams.get("months") || "6", 10) || 6));
         result = await history(needOld(), check(m[1]), months);
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/plans$/))) result = pub ? await plansPublic(pub, api, check(m[1])) : await plans(needOld(), check(m[1]));
-      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/route$/)) && req.method === "POST") {
+      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/access$/)) && req.method === "GET") result = await carAccess(needOld(), check(m[1]));
+      else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/access\/remove$/)) && req.method === "POST") {
+        const b = await req.json().catch(() => ({}));
+        await needOld().req("DELETE", `/v2/garage/vehicles/${check(m[1])}/users/guests/${guestId(b.id)}`); result = { ok: true };
+      } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/manual$/)) && req.method === "GET") result = await manualUrl(needOld(), check(m[1]));
+      else if (path === "/api/favourites" && req.method === "GET") result = await favourites(needOld());
+      else if (path === "/api/favourites" && req.method === "POST") result = await addFavourites(needOld(), await req.json().catch(() => ({})));
+      else if (path === "/api/favourites/remove" && req.method === "POST") {
+        const b = await req.json().catch(() => ({})); if (!/^[A-Za-z0-9-]{6,64}$/.test(String(b.id || "")) || !["v1", "v3"].includes(b.v)) throw bad("unknown place");
+        await needOld().req("DELETE", `/${b.v}/maps/places/favourites/${b.id}`); result = { ok: true };
+      }       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/route$/)) && req.method === "POST") {
         result = await sendRoute(needOld(), check(m[1]), await req.json().catch(() => ({})));
       }       else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/actions\/([a-z_]+)$/)) && req.method === "POST") {
         const b = await req.json().catch(() => ({}));

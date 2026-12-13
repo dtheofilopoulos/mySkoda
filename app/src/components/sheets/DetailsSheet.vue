@@ -35,6 +35,7 @@
     <ion-list class="inset" lines="full">
       <ion-item button detail @click="S.modal = 'docs'"><ion-icon slot="start" :icon="documentTextOutline" /><ion-label class="ion-text-wrap">Car documents<span class="sub">{{ docsSub }}</span></ion-label></ion-item>
       <ion-item button detail @click="S.modal = 'maint'"><ion-icon slot="start" :icon="buildOutline" /><ion-label class="ion-text-wrap">Maintenance<span class="sub">{{ maintSub }}</span></ion-label></ion-item>
+      <ion-item button detail @click="S.modal = 'account'"><ion-icon slot="start" :icon="peopleOutline" /><ion-label class="ion-text-wrap">Škoda account<span class="sub">Who can use the car, favourite places in its navigation, the owner's manual</span></ion-label></ion-item>
     </ion-list>
 
     <div class="h">Vehicle</div>
@@ -93,7 +94,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { barcodeOutline, batteryChargingOutline, buildOutline, bulbOutline, calendarOutline, callOutline, carSportOutline, checkmarkCircleOutline, checkmarkOutline, cloudDownloadOutline, constructOutline, documentTextOutline, enterOutline, fileTrayOutline, hardwareChipOutline, lockClosedOutline, lockOpenOutline, medalOutline, navigateOutline, playCircleOutline, ribbonOutline, speedometerOutline, storefrontOutline, sunnyOutline, tabletLandscapeOutline, thermometerOutline, warningOutline, waterOutline } from "ionicons/icons";
+import { peopleOutline, barcodeOutline, batteryChargingOutline, buildOutline, bulbOutline, calendarOutline, callOutline, carSportOutline, checkmarkCircleOutline, checkmarkOutline, cloudDownloadOutline, constructOutline, documentTextOutline, enterOutline, fileTrayOutline, hardwareChipOutline, lockClosedOutline, lockOpenOutline, medalOutline, navigateOutline, playCircleOutline, ribbonOutline, speedometerOutline, storefrontOutline, sunnyOutline, tabletLandscapeOutline, thermometerOutline, warningOutline, waterOutline } from "ionicons/icons";
 import { S, settings, ago, X, api } from "../../lib/store.js";
 import { serviceIcs, shareFile } from "../../lib/extra.js";
 import { docs, maint, dueOf, daysTo } from "../../lib/garage.js";

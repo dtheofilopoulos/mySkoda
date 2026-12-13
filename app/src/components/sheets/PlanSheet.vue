@@ -80,13 +80,19 @@
           <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
         <ion-button class="btn soft" expand="block" :disabled="carSend.busy" @click="sendToCar"><ion-icon slot="start" :icon="carOutline" />{{ carSend.busy ? "Sending to the car…" : "Send to the car's navigation" }}<span class="beta">Beta</span></ion-button>
+        <ion-button class="btn soft" expand="block" :disabled="favSend.busy" @click="saveFavs"><ion-icon slot="start" :icon="starOutline" />{{ favSend.busy ? "Saving…" : via.length ? "Save the stops as favourites in the car" : "Save as a favourite in the car" }}<span class="beta">Beta</span></ion-button>
         <div v-if="carSend.done" class="carsend" :class="carSend.ok ? 'ok' : 'no'" role="status">
           <b>{{ carSend.title }}</b>
           <span>{{ carSend.text }}</span>
           <ion-button v-if="!carSend.ok && carSend.detail" size="small" class="btn soft" @click="copySend"><ion-icon slot="start" :icon="clipboardOutline" />Copy what Škoda answered</ion-button>
         </div>
+        <div v-if="favSend.done" class="carsend" :class="favSend.ok ? 'ok' : 'no'" role="status">
+          <b>{{ favSend.title }}</b>
+          <span>{{ favSend.text }}</span>
+          <ion-button v-if="favSend.detail" size="small" class="btn soft" @click="copyFav"><ion-icon slot="start" :icon="clipboardOutline" />Copy what Škoda answered</ion-button>
+        </div>
         <ion-button class="btn soft" expand="block" @click="tripPdf"><ion-icon slot="start" :icon="documentTextOutline" />Trip plan as PDF</ion-button>
-        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen. Sending to the car's own navigation is a beta: Škoda never published how its app does it, so mySkoda tries the likely ways (a few requests, once), and even when Škoda accepts, the car has to be online to show it.</p>
+        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen. The two beta buttons reach the car's own navigation (a route, or favourite places to pick there): Škoda never published how its app does it, so mySkoda tries the likely ways (a few requests, once), and even when Škoda accepts, the car has to be online to show it.</p>
       </template>
 
       <!-- 4. on the road: weather and tolls -->
@@ -214,7 +220,7 @@ import RouteMap from "../RouteMap.vue";
 import { routeEnergy, elevationFor } from "../../lib/routeEnergy.js";
 import { computed, ref, watch, markRaw, reactive } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { documentTextOutline, trendingUpOutline, peopleOutline, briefcaseOutline, cubeOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { documentTextOutline, starOutline, trendingUpOutline, peopleOutline, briefcaseOutline, cubeOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price, api, VERSION } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -462,6 +468,26 @@ async function sendToCar() {
     if (!e?.handled) Object.assign(carSend, { done: true, ok: false, title: "Couldn't send it", text: e?.message || "Try again in a moment.", detail: "" });
   } finally { carSend.busy = false; }
 }
+// BETA: the destination and the stops as favourite places of the Škoda account, which the car's navigation lists
+const favSend = reactive({ busy: false, done: false, ok: false, title: "", text: "", detail: "" });
+async function saveFavs() {
+  if (!dest.value || favSend.busy) return;
+  if (!settings.refresh) { Object.assign(favSend, { done: true, ok: false, title: "Needs your Škoda ID sign-in", text: "Favourites belong to your Škoda account: sign in under Settings › Škoda ID extras.", detail: "" }); return; }
+  favSend.busy = true; favSend.done = false;
+  try {
+    const places = [...(plan.value?.needStop ? via.value.map((v) => ({ lat: v.lat, lon: v.lon, name: v.name })) : []), { lat: dest.value.lat, lon: dest.value.lon, name: (q.value || name.value || "Destination").split(",")[0].trim(), address: q.value || null }];
+    const r = await api.req("/api/favourites", { method: "POST", body: JSON.stringify({ places, prefer: settings.favVia || "" }) });
+    const n = r.saved.length, had = r.already.length, all = n + had === places.length;
+    if (r.via) { settings.favVia = r.via; save(); } else if (settings.favVia && !all) { settings.favVia = ""; save(); }
+    Object.assign(favSend, { done: true, ok: all, title: all ? (n ? `${n} place${n > 1 ? "s" : ""} saved to your Škoda favourites` : "Already in your favourites") : n ? `${n} of ${places.length} saved` : "Škoda didn't take them",
+      text: all ? `${had && n ? `${had} more ${had > 1 ? "were" : "was"} there already. ` : ""}Pick them in the car's navigation under favourites; the car has to be online to fetch them. Tidy them up in Car details › Škoda account.`
+        : `${r.why ? r.why.replace(/^./, (c) => c.toUpperCase()) + ". " : ""}${n ? "" : "Nothing was changed. "}Use Apple Maps or Google Maps above for now.`,
+      detail: all ? "" : [`mySkoda ${VERSION} · favourites (beta)`, ...(r.tried || []), r.said ? `Škoda: ${r.said}` : ""].filter(Boolean).join("\n") });
+  } catch (e) {
+    if (!e?.handled) Object.assign(favSend, { done: true, ok: false, title: "Couldn't save them", text: e?.message || "Try again in a moment.", detail: "" });
+  } finally { favSend.busy = false; }
+}
+async function copyFav() { try { await navigator.clipboard.writeText(favSend.detail); toast("Copied", "ok"); } catch { toast(favSend.detail, "ok"); } }
 async function copySend() { try { await navigator.clipboard.writeText(carSend.detail); toast("Copied", "ok"); } catch { toast(carSend.detail, "ok"); } }
 // the whole plan as a report, in the same look as the others (car, figures, the stops, the tolls)
 function tripPdf() {

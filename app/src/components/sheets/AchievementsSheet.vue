@@ -22,10 +22,11 @@
 
       <!-- goals -->
       <div class="h">Your goals this month</div>
+      <p v-if="goals.length" class="muted small" style="margin:0 var(--s1) var(--s2)">Reach one and it moves up by itself: about 15 % more distance, or 0.5 kWh/100 km less.</p>
       <div v-for="(g, i) in goals" :key="i" class="card goal">
         <div class="row"><b>{{ g.type === "km" ? `Drive ${g.target} km` : `Average under ${g.target} kWh/100 km` }}</b><button class="x" @click="dropGoal(i)" aria-label="Remove goal">×</button></div>
         <div class="track"><i :style="{ width: Math.round(gp(g).p * 100) + '%' }" :class="{ ok: gp(g).ok || gp(g).p >= 1 }"></i></div>
-        <span class="muted small">{{ gp(g).text }}</span>
+        <span class="muted small">{{ gp(g).text }}{{ g.type === "cons" ? " · counts when the month ends" : "" }}{{ g.wins ? ` · reached ${g.wins === 1 ? "once" : g.wins + " times"}, moved up each time` : "" }}</span>
       </div>
       <div class="chips"><button v-if="!goals.some((g) => g.type === 'cons')" class="chip off" @click="addGoal('cons')">+ Efficiency goal</button><button v-if="!goals.some((g) => g.type === 'km')" class="chip off" @click="addGoal('km')">+ Distance goal</button></div>
 
@@ -92,6 +93,7 @@ const gp = (g) => goalProgress(g, A.o || {});
 function addGoal(type) {
   const cons = A.o?.range?.cons, km = (A.o?.forecast?.km || 800);
   const g = type === "km" ? { type, target: Math.round((km * 1.1) / 50) * 50 } : { type, target: Math.round(((cons || 17) - 0.8) * 10) / 10 };
+  const now = new Date(); g.since = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   settings.goals = [...goals.value, g]; save();
 }
 function dropGoal(i) { settings.goals = goals.value.filter((_, j) => j !== i); save(); }

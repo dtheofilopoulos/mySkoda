@@ -10,6 +10,7 @@ import { offRoute, isPit, planChain, isServiceArea, chargeMins, planCharges } fr
 import { bestDeparture, climateKw } from "../../app/src/lib/routeWeather.js";
 import { weatherFactor as wfApp } from "../../app/src/lib/routeWeather.js";
 import { trafficDelay, orthodoxEaster } from "../../app/src/lib/traffic.js";
+import { raiseGoalList, nextGoal } from "../../app/src/lib/goals.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
 import { detect, dueJobs, encryptPayload, runChecks, stormAhead, Notifier, _resetVapid, routeWeatherNow, weatherFactor, tripNeed, limitFor } from "../src/push.js";
@@ -878,6 +879,27 @@ await t("who can use the car, the manual, favourite places (adding is a beta)", 
   assert.ok(`/v3/maps/places/favourites/${efteling.id}` in state.lastBody);
   assert.equal((await call("POST", "/api/favourites/remove", { ...A(), body: { id: "x/../y", v: "v3" } })).status, 400);
   delete state.fav;
+});
+await t("goals move up once reached", async () => {
+  const now = new Date("2026-12-13T12:00:00"), day = (date, km, electric = 16) => ({ date, km, electric });
+  const days = [day("2026-11-03", 300, 15.5), day("2026-11-20", 400, 15.5), day("2026-12-02", 500), day("2026-12-10", 420)];
+  assert.equal(nextGoal({ type: "km", target: 800 }), 950); assert.equal(nextGoal({ type: "km", target: 100 }), 150, "at least 50 km more");
+  assert.equal(nextGoal({ type: "cons", target: 16.2 }), 15.7); assert.equal(nextGoal({ type: "cons", target: 11.2 }), 11);
+  // 920 km so far: 800 is reached, then it sits at 950, just ahead
+  let r = raiseGoalList([{ type: "km", target: 800 }], days, now);
+  assert.deepEqual(r.goals[0], { type: "km", target: 950, wins: 1, last: "2026-12" }); assert.match(r.reached[0].text, /800 km this month ✓ · next: 950 km/);
+  // far past it: up step by step until it's ahead again
+  r = raiseGoalList([{ type: "km", target: 400 }], days, now); assert.equal(r.goals[0].target, 1000); assert.equal(r.goals[0].wins, 5); assert.ok(r.goals[0].target > 920);
+  // not reached: nothing changes, nothing to celebrate
+  r = raiseGoalList([{ type: "km", target: 1000 }], days, now); assert.deepEqual(r.goals[0], { type: "km", target: 1000 }); assert.equal(r.reached.length, 0);
+  // efficiency: judged on last month as a whole, once (November: 15.5 under 16)
+  r = raiseGoalList([{ type: "cons", target: 16, since: "2026-11" }], days, now);
+  assert.equal(r.goals[0].target, 15.5); assert.equal(r.goals[0].judged, "2026-11"); assert.match(r.reached[0].text, /Under 16 kWh\/100 km in November \(15\.5\)/);
+  assert.equal(raiseGoalList(r.goals, days, now).reached.length, 0, "not twice for the same month");
+  // a goal set this month isn't judged on last month
+  assert.equal(raiseGoalList([{ type: "cons", target: 16, since: "2026-12" }], days, now).reached.length, 0);
+  // missed: judged, stays the same
+  r = raiseGoalList([{ type: "cons", target: 15 }], days, now); assert.equal(r.goals[0].target, 15); assert.equal(r.goals[0].judged, "2026-11"); assert.equal(r.reached.length, 0);
 });
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };

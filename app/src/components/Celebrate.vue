@@ -7,12 +7,13 @@
         <span class="muted">Level {{ A.celebrate.level }} · {{ A.celebrate.title }}</span>
       </template>
       <template v-else>
-        <b class="t">{{ A.celebrate.levelUp ? `Level ${A.celebrate.levelUp}!` : A.celebrate.medals.length ? "New badge" + (A.celebrate.medals.length > 1 ? "s" : "") : A.celebrate.won ? "Challenge won" : "New personal best" }}</b>
+        <b class="t">{{ A.celebrate.levelUp ? `Level ${A.celebrate.levelUp}!` : A.celebrate.medals.length ? "New badge" + (A.celebrate.medals.length > 1 ? "s" : "") : A.celebrate.won ? "Challenge won" : A.celebrate.goals?.length ? "Goal reached" : "New personal best" }}</b>
         <span v-if="A.celebrate.levelUp" class="muted">{{ A.celebrate.title }}</span>
       </template>
       <div class="row">
         <div v-for="f in A.celebrate.medals.slice(0, 6)" :key="f.id" class="it"><Medal :icon="f.icon" :tier="f.tier" :size="64" /><small>{{ f.title }}</small></div>
       </div>
+      <p v-for="g in A.celebrate.goals || []" :key="g.text" class="small">{{ g.text }}</p>
       <p v-if="A.celebrate.won" class="small">This week's challenge: {{ A.celebrate.won.title }} ✓</p>
       <p v-for="b in A.celebrate.bests || []" :key="b.label" class="small">{{ b.label }}: <b>{{ b.text }}</b> <span class="muted">(was {{ b.was }})</span></p>
       <ion-button class="btn" expand="block" @click="see">See your badges</ion-button>

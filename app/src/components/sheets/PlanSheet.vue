@@ -157,7 +157,7 @@
             </template>
           </template>
         </ion-list>
-        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ tolls.year }} prices{{ passText }}{{ tolls.pending?.length ? ` (${tolls.pending.join(" and ")} ${tolls.pending.length > 1 ? "haven't" : "hasn't"} announced ${tolls.year} yet: this year's price there)` : "" }}. Your e-pass is set once in Settings › Motorway tolls.</template></p>
+        <p class="muted small" style="margin:0 var(--s1)">Weather from Open-Meteo, {{ dated && leave ? "for when you leave" : "if you leave now" }}, at the time you'd pass each place.<template v-if="tolls"> Tolls for a car at the operators' {{ tolls.year }} prices{{ passText }}{{ tolls.pending?.length ? ` (${tolls.pending.join(" and ")} ${tolls.pending.length > 1 ? "haven't" : "hasn't"} announced ${tolls.year} yet: this year's price there)` : "" }}. Your e-pass is set once in <button class="lnk" @click="S.modal = 'settings'">Settings › Motorway tolls</button>.</template></p>
       </template>
     </template>
     <p v-else class="muted small center" style="margin:var(--s3) 0 0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
@@ -215,7 +215,7 @@
         <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Only chargers on your side of the road and right at it, like motorway service areas: no crossing over, no leaving the route</span></ion-label>
         <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
     </ion-list>
-    <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in Settings to see what the trip costs in charging.</p>
+    <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in <button class="lnk" @click="S.modal = 'settings'">Settings</button> to see what the trip costs in charging.</p>
   </div>
 </template>
 <script setup>
@@ -617,6 +617,7 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .leghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: var(--s3) var(--s1) var(--s2); font-size: 15px; }
 .leghead span { color: var(--muted); font-size: 13px; }
 .warnline { color: var(--warn); }
+.lnk { all: unset; color: var(--accent, var(--ion-color-primary)); cursor: pointer; }
 .avoid-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .okline { color: var(--ok); }
 .sub-item { --padding-start: 56px; font-size: 15px; }

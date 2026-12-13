@@ -3,6 +3,7 @@
 import { S, settings, safeJson, chargeSessions } from "./store.js";
 import { docs, maint } from "./garage.js";
 import { markOf } from "./extra.js";
+import { raiseGoalList, monthKey } from "./goals.js";
 
 export const TIERS = ["bronze", "silver", "gold", "platinum"];
 export const TIER_LABEL = { bronze: "Bronze", silver: "Silver", gold: "Gold", platinum: "Platinum" };
@@ -243,8 +244,15 @@ export function tripScore(t, o) {
 }
 
 // ---------------------------------------------------------------- your goals (this month)
+/** Goals that are reached move up to the next one (goals.js); returns what was reached, for the celebration. */
+export function raiseGoals(o, now = new Date()) {
+  const list = settings.goals || []; if (!list.length || !o?.days) return [];
+  const r = raiseGoalList(list, o.days, now);
+  if (JSON.stringify(r.goals) !== JSON.stringify(list)) settings.goals = r.goals;
+  return r.reached;
+}
 export function goalProgress(g, o) {
-  const now = new Date(), k = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const now = new Date(), k = monthKey(now);
   const ds = (o.days || []).filter((d) => d.date.startsWith(k)), w = kmw(ds);
   if (g.type === "km") return { v: w.km, p: Math.min(1, w.km / g.target), ok: w.km >= g.target, text: w.km >= g.target ? `Done · ${Math.round(w.km)} km so far` : `${Math.round(w.km)} of ${g.target} km` };
   if (g.type === "cons") return { v: w.cons, p: w.cons ? Math.max(0, Math.min(1, (g.target + 3 - w.cons) / 3)) : 0, text: w.cons ? `${w.cons.toFixed(1)} now, aiming under ${g.target}` : "No trips yet this month", ok: w.cons != null && w.cons <= g.target };

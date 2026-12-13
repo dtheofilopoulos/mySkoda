@@ -16,6 +16,7 @@ import { applyTheme, setRouter, S, openModal } from "./lib/store.js";
 import { enableSwipe } from "./lib/swipe.js";
 import { longpress } from "./lib/longpress.js";
 import { runShortcut } from "./lib/shortcuts.js";
+import { trackBack } from "./lib/back.js";
 
 applyTheme();
 // hairline under a page's header while its content is scrolled
@@ -28,6 +29,8 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 setRouter(router);
 enableSwipe();
+// a back button after a jump from one section to another (lib/back.js)
+trackBack(router);
 // #/do/climate-start?k=… : a Siri or Shortcuts link runs its action, then you're on the dashboard
 router.beforeEach((to) => {
   // the catch-all route has already turned it into /home: look at where it came from

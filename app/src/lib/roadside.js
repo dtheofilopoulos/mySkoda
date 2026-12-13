@@ -58,3 +58,53 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = [], finis
   }
   return { legs, gap: null };
 }
+
+// ---------------------------------------------------------------- charging stops: how far to charge at each
+// The Elroq 85's fast-charging curve (kW by charge level), from published measurements (10–80 % ≈ 34 min, 10–100 % ≈ 59 min);
+// other batteries are scaled by size. A charger slower than the curve caps it.
+const CURVE = [[0, 110], [10, 150], [20, 160], [30, 150], [40, 128], [50, 108], [60, 86], [70, 70], [80, 58], [90, 42], [95, 34], [100, 26]];
+const kwAt = (p) => { for (let i = 1; i < CURVE.length; i++) if (p <= CURVE[i][0]) { const [a, ka] = CURVE[i - 1], [b, kb] = CURVE[i]; return ka + ((kb - ka) * (p - a)) / (b - a); } return 26; };
+/** Minutes to fast-charge from one % to another (5 % lost on the way in, as chargers measure it). */
+export function chargeMins(fromPct, toPct, capKwh = 77, maxKw = null) {
+  let m = 0;
+  for (let p = Math.max(0, fromPct); p < Math.min(100, toPct); p += 0.5) {
+    const kw = Math.min(kwAt(p + 0.25) * (capKwh / 77), maxKw ? maxKw * 0.95 : Infinity);
+    m += ((capKwh * 0.005) / (kw * 0.95)) * 60;
+  }
+  return m * 1.04;
+}
+/**
+ * How far to charge at each stop: only what gets you to the next stop with your minimum (or to the destination with
+ * your spare), plus a little margin, so stops are short. Then, stop by stop, charging past 80 % instead of making the
+ * next stop is tried: kept only when it's faster overall (the last 20 % is slow, a stop costs time to get in and out).
+ * legs: from planChain ([{ stop }]); o: { lineKm, startPct, cap, cons (kWh/100 km), stopMin, reserve, overhead (min) }.
+ * Returns the legs kept, each with arrive, target, mins, and dropped: how many stops charging higher saved.
+ */
+export function planCharges(legs, o) {
+  const pct = (km) => (km * o.cons) / o.cap; // % of the battery a stretch takes
+  const margin = 3, overhead = o.overhead ?? 8;
+  let stops = legs.map((l) => ({ ...l }));
+  const build = (list) => {
+    let at = o.startPct, pos = 0;
+    return list.map((l, i) => {
+      const arrive = at - pct(l.stop.routeKm - pos);
+      const nextKm = (list[i + 1]?.stop.routeKm ?? o.lineKm) - l.stop.routeKm, floor = list[i + 1] ? o.stopMin : o.reserve;
+      const target = Math.min(100, Math.ceil(Math.max(arrive + 5, floor + pct(nextKm) + margin)));
+      const mins = chargeMins(arrive, target, o.cap, l.stop.maxKw);
+      at = target; pos = l.stop.routeKm;
+      return { ...l, arrive: Math.round(arrive), target, mins, km: l.stop.routeKm - (i ? list[i - 1].stop.routeKm : 0) };
+    });
+  };
+  const total = (list) => list.reduce((a, l) => a + l.mins + overhead, 0);
+  const ok = (list) => { let at = o.startPct, pos = 0; for (let i = 0; i < list.length; i++) { const arr = at - pct(list[i].stop.routeKm - pos); if (arr < o.stopMin - 0.5) return false; at = list[i].target; pos = list[i].stop.routeKm; } return at - pct(o.lineKm - pos) >= o.reserve - 0.5; };
+  let best = build(stops), dropped = 0;
+  // try leaving out a stop (charging more at the one before): keep it when it's both possible and faster
+  for (let changed = o.merge !== false; changed && best.length > 1;) {
+    changed = false;
+    for (let i = 1; i < best.length; i++) {
+      const trial = build(best.filter((_, j) => j !== i).map((l) => ({ stop: l.stop, options: l.options, fromKm: l.fromKm, notYours: l.notYours })));
+      if (trial.every((l) => l.target <= 100) && ok(trial) && total(trial) < total(best) - 1) { best = trial; dropped++; changed = true; break; }
+    }
+  }
+  return { legs: best, dropped, totalMins: total(best) };
+}

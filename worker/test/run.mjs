@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readSheet, pricesFrom, fuelPrices } from "../src/fuel.js";
 import { classify, tollBooths, norm, inGreece } from "../../app/src/lib/tollPrices.js";
-import { offRoute, isPit, planChain, isServiceArea } from "../../app/src/lib/roadside.js";
+import { offRoute, isPit, planChain, isServiceArea, chargeMins, planCharges } from "../../app/src/lib/roadside.js";
 import { bestDeparture } from "../../app/src/lib/routeWeather.js";
 import { VIN, jwt, now, state } from "./fake-skoda.mjs";
 import crypto from "node:crypto";
@@ -620,6 +620,29 @@ await t("a better time to leave: around a storm on the way, never in the past", 
     assert.ok(b.gain.hazards.length > 0, "says what it avoids");
     assert.equal(await bestDeparture(pts, start + 14 * 36e5), null, "nothing to suggest on a calm day");
   } finally { globalThis.fetch = real; Date.now = now; }
+});
+await t("how far to charge at each stop: what the next stretch needs, past 80 % only when it saves time", async () => {
+  assert.ok(Math.abs(chargeMins(10, 80) - 34.5) < 2.5, "10–80 % about 34 min (published)");
+  assert.ok(Math.abs(chargeMins(10, 100) - 58.5) < 3, "10–100 % about 59 min");
+  assert.ok(chargeMins(80, 100) > chargeMins(10, 30) * 3, "the last 20 % is the slow part");
+  assert.ok(chargeMins(10, 80, 77, 50) > 60, "a 50 kW charger caps it");
+  const st = (id, km) => ({ stop: { id, routeKm: km, maxKw: 150 } });
+  const o = { lineKm: 800, startPct: 100, cap: 77, cons: 18, stopMin: 20, reserve: 15 };
+  const r = planCharges([st("a", 300), st("b", 450), st("c", 560)], o);
+  const pctOf = (km) => (km * 18) / 77;
+  let at = 100, pos = 0;
+  for (const [i, l] of r.legs.entries()) {
+    assert.ok(at - pctOf(l.stop.routeKm - pos) >= 19.5, `stop ${i + 1}: arrive with the minimum`);
+    assert.ok(l.target <= 100 && l.target > l.arrive); at = l.target; pos = l.stop.routeKm;
+  }
+  assert.ok(at - pctOf(800 - pos) >= 14.5, "reach the destination with the spare");
+  assert.ok(r.legs.some((l) => l.target < 80), "only what's needed, often under 80 %");
+  // two stops close together: charging a little more at the first beats stopping again soon after
+  const m = planCharges([st("a", 300), st("b", 320)], { ...o, lineKm: 560 });
+  assert.equal(m.legs.length, 1, "the second stop is dropped"); assert.equal(m.dropped, 1);
+  assert.equal(planCharges([st("a", 300), st("b", 320)], { ...o, lineKm: 560, merge: false }).legs.length, 2, "not when you picked the stops yourself");
+  // but not when it means a long, slow charge past 80 %: two quick stops are faster
+  assert.equal(planCharges([st("a", 280), st("b", 330)], { ...o, lineKm: 620 }).legs.length, 2, "the last 20 % costs more than a stop");
 });
 await t("a saved trip: whether the charging stop is needed, 15 minutes before", async () => {
   const trip = { id: "t1", name: "Thessaloniki", when: "2026-12-13T07:30:00Z", needPct: 92, stop: { name: "EKO Μαλιακός", km: 210 } };

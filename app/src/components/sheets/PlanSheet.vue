@@ -50,7 +50,8 @@
         <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
         <template v-else-if="legs.length">
           <template v-for="(l, i) in legs" :key="i">
-            <div class="leghead"><b>Stop {{ i + 1 }}</b> · after {{ num(l.stop.routeKm) }} km<span>arrive with ≈{{ l.arrive }} %, ≈{{ l.mins }} min to 80 %</span>
+            <div class="leghead"><b>Stop {{ i + 1 }}</b> · after {{ num(l.stop.routeKm) }} km<span>arrive with ≈{{ l.arrive }} %, charge to {{ l.target }} % (≈{{ l.mins }} min)</span>
+              <span v-if="l.target > 80" class="okline">Past 80 % here: the stretch after needs it</span>
               <span v-if="l.notYours && (settings.networks || []).length" class="warnline">None of your networks in reach on this stretch</span></div>
             <ion-list class="inset" lines="full">
               <ion-item v-for="c in l.options" :key="c.id" button :detail="false" @click="pickStop(i, c)">
@@ -66,6 +67,7 @@
         </template>
         <p v-if="!stopsLoading && chain.gap" class="muted small warnline" style="margin:0 var(--s1)">No fast charger {{ settings.pitStops !== false ? "on your side of the road " : "" }}between km {{ num(chain.gap.fromKm) }} and {{ num(chain.gap.toKm) }}.{{ settings.pitStops !== false ? " Turn off Pit stops only below to include ones a short detour away." : " Check a charging app for that stretch." }}</p>
         <p v-else-if="!stopsLoading && !legs.length" class="muted small" style="margin:0 var(--s1)">{{ stopsErr || "No fast chargers found along the road. Check a charging app before you go." }}</p>
+        <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop charges only what the next stretch needs, plus a little: the Elroq charges fastest below 80 %, so short stops are quicker. {{ charged.dropped ? `Charging past 80 % once saves ${charged.dropped === 1 ? "a stop" : charged.dropped + " stops"}.` : "" }} Times follow the Elroq's fast-charging curve and each charger's power.</p>
         <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Tip: about half an hour before each stop, set it as the destination in the car's own navigation. The Elroq then warms the battery on the way and fast-charges quicker, most of all in the cold.</p>
         <p v-if="legs.length" class="muted small" style="margin:0 var(--s1)">Each stop is one of your networks (Settings › Charging and costs) whenever one is in reach, as far as the battery goes while still arriving with at least your minimum (below) so you stop as few times as possible; service areas and faster chargers come first. Tap another charger to stop there instead. {{ legs[0].stop.registry ? "From Greece's charger registry; free points are for now, not when you arrive." : "From OpenStreetMap; free points aren't shown." }}</p>
       </template>
@@ -180,7 +182,7 @@ import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
-import { planChain } from "../../lib/roadside.js";
+import { planChain, planCharges } from "../../lib/roadside.js";
 import { remember, chargerHint, busyAt } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow, bestDeparture } from "../../lib/routeWeather.js";
 import { num, distanceM, minutes } from "../../lib/format.js";
@@ -335,14 +337,15 @@ const candsTimed = computed(() => {
 const chain = computed(() => (plan.value?.needStop && candsTimed.value.length ? planChain(candsTimed.value, dec(km.value), kmOn(startPct.value, stopMin.value), kmOn(80, stopMin.value), picks.value, { first: plan.value.rangeNow, leg: legReach.value }) : { legs: [], gap: null }));
 const startPct = computed(() => { const pl = plan.value; return pl ? Math.max(pl.soc, Math.min(100, pl.target)) : 0; });
 const pctFor = (kmDriven) => (kmDriven * plan.value.cons.v) / plan.value.cap.kwh; // % of the battery a stretch uses
-const legs = computed(() => chain.value.legs.map((l, i) => {
-  const arrive = Math.max(0, Math.round((i ? 80 : startPct.value) - pctFor(l.km)));
-  const kwh = Math.max(0, ((80 - arrive) / 100) * plan.value.cap.kwh), kw = Math.min(l.stop.maxKw || 50, 150) * 0.7;
-  return { ...l, arrive, mins: Math.max(5, Math.round(((kwh / kw) * 60) / 5) * 5) };
-}));
+// how far to charge at each stop: what the next leg needs (shorter stops), past 80 % only when that saves a stop
+const charged = computed(() => {
+  const pl = plan.value; if (!pl || !chain.value.legs.length) return { legs: [], dropped: 0 };
+  return planCharges(chain.value.legs, { lineKm: dec(km.value), startPct: startPct.value, cap: pl.cap.kwh, cons: pl.cons.v, stopMin: stopMin.value, reserve: pl.reservePct, merge: !picks.value.length });
+});
+const legs = computed(() => charged.value.legs.map((l) => ({ ...l, mins: Math.max(3, Math.round(l.mins)) })));
 const lastLeg = computed(() => {
-  const ls = legs.value, from = ls.length ? ls[ls.length - 1].stop.routeKm : 0, k = Math.max(0, dec(km.value) - from);
-  return { km: k, arrive: Math.max(0, Math.round((ls.length ? 80 : startPct.value) - pctFor(k))) };
+  const ls = legs.value, last = ls[ls.length - 1], from = last ? last.stop.routeKm : 0, k = Math.max(0, dec(km.value) - from);
+  return { km: k, arrive: Math.max(0, Math.round((last ? last.target : startPct.value) - pctFor(k))) };
 });
 const via = computed(() => legs.value.map((l) => l.stop));
 function leaveAtBetter() { dated.value = true; leave.value = local(new Date(better.value.at)); better.value = null; }
@@ -376,9 +379,10 @@ const cost = computed(() => {
   const pl = plan.value; if (!pl) return { total: null, sub: "" };
   const hp = homePrice(), dc = price("DC");
   // what you'd charge back at home for this trip, and the part bought at a fast charger on the way
-  const fromFull = ((100 - pl.reservePct) / 100) * pl.cap.kwh;
-  const dcKwh = pl.needStop || pl.tooFar ? Math.max(0, pl.needKwh - fromFull) : 0;
-  const energy = hp ? (pl.needKwh - dcKwh) * hp + dcKwh * (dc ?? hp) : null;
+  // what's bought at the stops (each from arrival to its target, with 5 % lost at the charger), the rest at home
+  const dcKwh = legs.value.length ? legs.value.reduce((a, l) => a + ((l.target - l.arrive) / 100) * pl.cap.kwh, 0) * 1.05
+    : pl.needStop || pl.tooFar ? Math.max(0, pl.needKwh - ((100 - pl.reservePct) / 100) * pl.cap.kwh) : 0;
+  const energy = hp ? Math.max(0, pl.needKwh - dcKwh) * hp + dcKwh * (dc ?? hp) : null;
   const tl = tolls.value?.n ? (round.value ? 2 : 1) * tolls.value.total : 0;
   const total = energy != null ? energy + tl : tl || null;
   const parts = [energy != null ? `${money(energy)} charging` : null, tl ? `${money(tl)} tolls` : null].filter(Boolean);
@@ -418,6 +422,7 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .leghead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: var(--s3) var(--s1) var(--s2); font-size: 15px; }
 .leghead span { color: var(--muted); font-size: 13px; }
 .warnline { color: var(--warn); }
+.okline { color: var(--ok); }
 .sub-item { --padding-start: 56px; font-size: 15px; }
 .dt { max-width: 62vw; min-width: 0; background: var(--surface2); color: var(--text); border: 0; border-radius: 10px; height: 36px; padding: 0 var(--s2); font: inherit; }
 .spare { width: 160px; } .spare.four { width: 210px; }

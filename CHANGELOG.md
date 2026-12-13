@@ -28,6 +28,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Spoken tips**: those recommendations read out through the car (CarPlay or Bluetooth) while mySkoda is open, with a mute button on the card and a switch in Settings › Using the app.
 - **Your trip on family links**: saving a dated trip puts it on your read-only links, so family sees where you're going, the charging stops (crossed off as you pass them), how far is left and when you should get there.
 - **A minimum charge at every stop**: Plan a trip › How it plans › "At each stop, at least" (15–30 %, 20 % to start, never below your spare). Every charging stop is picked so you pull in with at least that much; only the last leg to your destination goes down to the spare. The on-the-way card warns against the same minimum.
+- **Charge only what you need at each stop**: instead of always 80 %, each stop now charges just enough for the next stretch (your minimum at the next stop, your spare at the destination, plus a little), so stops are shorter; past 80 % only where the next stretch needs it. Where charging a bit more lets you skip a stop and that's faster overall, the stop is dropped. Stop times follow the Elroq's real fast-charging curve (about 34 min for 10–80 %, 59 min for 10–100 %) and each charger's power, and the arrival time and cost count them.
 - The trip planner asks for the road once, for the distance, weather, tolls and charging stops together.
 
 ## [2.1.0] – 2026-12-12

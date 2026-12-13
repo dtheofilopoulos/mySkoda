@@ -83,10 +83,11 @@
         </div>
         <div class="stats">
           <div class="stat"><div class="k">Distance</div><div class="v">{{ num(plan.dist) }} km</div><div class="s">{{ round ? "there and back" : "one way" }}</div></div>
-          <div class="stat"><div class="k">Drive</div><div class="v">{{ routeMin ? minutes(Math.round(routeMin)) : "—" }}</div><div class="s">{{ arrive ? `arrive about ${arrive}` : round ? "each way" : "by road" }}</div></div>
+          <div class="stat"><div class="k">{{ plan.needStop ? "Door to door" : "Drive" }}</div><div class="v">{{ routeMin ? minutes(Math.round(tripMin())) : "—" }}</div><div class="s">{{ arrive ? `arrive about ${arrive}` : round ? "each way" : "by road" }}</div></div>
           <div class="stat"><div class="k">Battery</div><div class="v" :class="plan.tooFar ? 'tbad' : plan.enough ? 'tok' : 'twarn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div><div class="s">needed · now {{ num(plan.soc) }} %</div></div>
           <div class="stat"><div class="k">Cost</div><div class="v">{{ cost.total != null ? "≈" + money(cost.total) : "—" }}</div><div class="s">{{ cost.sub }}</div></div>
         </div>
+        <div v-if="routeMin && (plan.needStop || traffic.mins >= 5)" class="muted small foot tt">{{ minutes(Math.round(routeMin)) }} driving{{ traffic.mins >= 5 ? ` + ${minutes(traffic.mins)} usual traffic` : "" }}{{ plan.needStop ? ` + ${minutes(Math.round(chargeMin()))} at ${legs.length || "the"} charging stop${legs.length === 1 ? "" : "s"}` : "" }}{{ round ? ", each way" : "" }}</div>
         <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ (wx?.factor || 1) > 1.03 ? ", with the weather" : (wx?.factor || 1) < 0.97 ? ", with the milder weather" : "" }}{{ routeWhy && Math.abs(routeWhy.pct) >= 2 ? `, ${routeWhy.pct > 0 ? "+" : "−"}${Math.abs(routeWhy.pct)} % for this road${extraKg || settings.tripRoof ? " and load" : ""}` : "" }} · {{ settings.reservePct }} % kept to spare</div>
       </div>
       <RouteMap v-if="dest && roadShown" :line="roadShown" :stops="via" :tolls="tolls?.list || []" :dest="dest" />
@@ -142,7 +143,7 @@
           <span>{{ favSend.text }}</span>
           <ion-button v-if="favSend.detail" size="small" class="btn soft" @click="copyFav"><ion-icon slot="start" :icon="clipboardOutline" />Copy what Škoda answered</ion-button>
         </div>
-        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `With ${via.length > 1 ? `all ${via.length} stops` : "the stop"}` : "To your destination" }}; with CarPlay it shows on the car's screen. The beta buttons send it to the car's own navigation, or its favourites, in the way Škoda's app most likely does.</p>
+        <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `With ${via.length > 2 ? `all ${via.length} stops` : via.length === 2 ? "both stops" : "the stop"}` : "To your destination" }}; with CarPlay it shows on the car's screen.{{ via.length ? ` Their arrival time doesn't know you'll charge: count on about ${arrive}, ${minutes(Math.round(chargeMin()))} of charging stops included.` : "" }} The beta buttons send it to the car's own navigation, or its favourites, in the way Škoda's app most likely does.</p>
       </template>
 
       <!-- 5. on the road: weather and tolls -->
@@ -548,9 +549,10 @@ function tripPdf() {
   const climate = wx.value?.climate;
   openReport({
     title: "Trip plan", period: `${where} · ${dated.value ? "leaving " + day : "leaving now"}`, file: `Trip plan ${where}.html`,
-    stats: [["Distance", `${num(pl.dist)} km${round.value ? " return" : ""}`], ["Drive", routeMin.value ? minutes(Math.round(routeMin.value)) : "–"], ["Arrive", arrive.value || "–"],
+    stats: [["Distance", `${num(pl.dist)} km${round.value ? " return" : ""}`], [legs.value.length ? "Door to door" : "Drive", routeMin.value ? minutes(Math.round(tripMin())) : "–"], ["Arrive", arrive.value || "–"],
       ["Charging stops", String(legs.value.length)], ["Battery needed", pl.tooFar ? "100 %+" : `${pl.needPct} %`], ["Cost", cost.value.total != null ? money(cost.value.total) : "–"]],
     notes: [`${verdict.value.title}. ${verdict.value.sub}`,
+      routeMin.value && legs.value.length ? `Door to door: ${minutes(Math.round(routeMin.value))} driving${traffic.value?.mins >= 5 ? `, ${minutes(traffic.value.mins)} usual traffic` : ""} and ${minutes(Math.round(chargeMin()))} at the charging stops (charging plus about ${STOP_EXTRA} minutes each to get in and out). Apple Maps' and Google Maps' arrival time leaves the charging out.` : null,
       wx.value ? `Weather: ${wxLines.value.map((h) => h.text).join("; ") || "no bad weather on the way"}${wxTemps.value ? ", " + wxTemps.value : ""}.` : null,
       climate?.off ? "Climate off for this trip: no heating or air conditioning counted." : climate ? `Climate at ${climate.cabin} °C: about ${num(climate.kwh, 1)} kWh (≈${num(climate.kw, 1)} kW), already counted.` : null,
       traffic.value?.mins >= 5 ? `Usual traffic around ${traffic.value.where.join(" and ")} at that time: about ${traffic.value.mins} min, counted in the arrival.` : null,
@@ -578,7 +580,11 @@ const navApps = computed(() => { const a = [{ id: "apple", name: "Apple Maps" },
 const homePrice = () => (dec(settings.nightPrice) > 0 ? dec(settings.nightPrice) : price("AC"));
 const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new Date());
 // driving plus each charging stop (and 5 minutes to get in and out)
-const tripMin = () => (routeMin.value || 0) + (traffic.value?.mins || 0) + (legs.value.reduce((a, l) => a + l.mins + 5, 0) || (plan.value?.needStop ? 30 : 0));
+// the whole trip, door to door: driving, the usual traffic, and each charging stop (charging, plus about 8 minutes
+// to leave the road, park, plug in and get back on, as the stops were chosen with)
+const STOP_EXTRA = 8;
+const chargeMin = () => legs.value.reduce((a, l) => a + l.mins + STOP_EXTRA, 0) || (plan.value?.needStop ? 30 : 0);
+const tripMin = () => (routeMin.value || 0) + (traffic.value?.mins || 0) + chargeMin();
 const arrive = computed(() => {
   if (!routeMin.value) return "";
   const t = new Date(leaveAt().getTime() + tripMin() * 60e3);
@@ -641,7 +647,7 @@ function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge
 .stat .v { font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .s { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 .tok { color: var(--ok); } .twarn { color: var(--warn); } .tbad { color: var(--bad); }
-.foot { margin-top: var(--s3); text-align: center; }
+.foot { margin-top: var(--s3); text-align: center; } .foot.tt { margin-top: var(--s2); }
 .nav2 ion-button { flex: 1 1 0; }
 .beta { margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: var(--warn); color: #1a1200; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .carsend { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 0 0 var(--s3); padding: var(--s3); border-radius: var(--r2, 14px); background: var(--surface2); font-size: 14px; line-height: 1.4; }

@@ -543,8 +543,10 @@ await t("toll stations: names from OpenStreetMap get the right 2026 price", asyn
   assert.notEqual(classify({ name: "Διόδια Μενιδίου" }, 38.1, 23.7).price, 3.55, "the Menidi near Athens is not the Ionia Odos one");
   assert.equal(classify({}, 38.03, 23.8).kind, "attiki", "an unnamed booth on an Athens ramp");
   assert.equal(classify({ name: "Somewhere" }, 40, 22).kind, "unknown");
+  assert.equal(classify({ name: "Πλευρικά Ελευθερούπολης 0,70€" }, 40.9, 24.2).price, 0.70, "a price in the OpenStreetMap name");
+  assert.equal(classify({ name: "Πλευρικά Μέστης 1€" }, 40.9, 25.6).price, 1);
   let calls = 0;
-  const op = async (url, o) => { calls++; if (calls === 1) return new Response("busy", { status: 429 }); assert.match(url, /private\.coffee/); assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }] })); };
+  const op = async (url, o) => { calls++; if (calls === 1) return new Response("busy", { status: 429 }); assert.match(url, /private\.coffee/); assert.match(decodeURIComponent(o.body), /toll_booth/); return new Response(JSON.stringify({ elements: [{ type: "node", lat: 38.21, lon: 23.81, tags: { barrier: "toll_booth", name: "Διόδια Αφιδνών" } }, { type: "way", center: { lat: 39.4, lon: 22.6 }, tags: { name: "Διόδια Μοσχοχωρίου" } }, { type: "node", lat: 40.9, lon: 26.9, tags: { name: "Keşan Gişeleri" } }, { type: "node", lat: 41.2, lon: 22.5, tags: { name: "Наплатна станица Гевгелија" } }] })); };
   const a = await tollBooths(op);
   assert.equal(calls, 2, "the next server when the first is busy"); assert.equal(a.booths.length, 2); assert.equal(a.booths[1].price, 4.70);
   await assert.rejects(tollBooths(async () => new Response("", { status: 504 })), /overpass-api\.de: HTTP 504[\s\S]*kumi/);

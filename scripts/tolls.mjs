@@ -13,7 +13,7 @@ for (let i = 1; ; i++) {
   }
 }
 const booths = j.booths
-  .map(({ lat, lon, name, kind, key, op, price, green, drivEV }) => ({ lat, lon, name, kind, key, op, price, ...(green != null ? { green } : {}), ...(drivEV ? { drivEV } : {}) }))
+  .map(({ lat, lon, name, kind, key, op, price, green, drivEV, fromName }) => ({ lat, lon, name, kind, key, op, price, ...(green != null ? { green } : {}), ...(drivEV ? { drivEV } : {}), ...(fromName ? { fromName } : {}) }))
   .sort((a, b) => a.lat - b.lat || a.lon - b.lon);
 if (booths.length < 50) throw new Error(`Only ${booths.length} toll stations: not replacing the list`);
 const out = JSON.stringify({ asOf: j.asOf, operators: j.operators, booths });

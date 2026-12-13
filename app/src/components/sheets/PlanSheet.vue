@@ -92,7 +92,7 @@
             </ion-item>
             <template v-if="tollsOpen">
               <ion-item v-for="b in tolls.list" :key="b.key + b.km" class="sub-item">
-                <ion-label class="ion-text-wrap">{{ b.name || T.table?.operators?.[b.op]?.name || "Toll station" }}<span class="sub">After {{ num(b.km) }} km{{ b.name && T.table?.operators?.[b.op] ? " · " + T.table.operators[b.op].name : "" }}{{ b.pay != null && b.pay !== b.price ? ` · ${money(b.price)} without your pass` : "" }}</span></ion-label>
+                <ion-label class="ion-text-wrap">{{ b.name || T.table?.operators?.[b.op]?.name || "Toll station" }}<span class="sub">After {{ num(b.km) }} km{{ b.name && T.table?.operators?.[b.op] ? " · " + T.table.operators[b.op].name : "" }}{{ b.pay != null && b.pay !== b.price ? ` · ${money(b.price)} without your pass` : "" }}{{ b.fromName ? " · price as written on the map" : "" }}</span></ion-label>
                 <span slot="end" class="chip" :class="b.pay == null ? 'off' : ''">{{ b.pay == null ? "No price" : money(b.pay) }}</span>
               </ion-item>
             </template>
@@ -152,7 +152,7 @@ import { N, syncNotify, checkNotify } from "../../lib/notify.js";
 import { planTrip, consumption, nextDeparture, routeLine, stopsOnRoute, mapsUrl, mapsName } from "../../lib/extra.js";
 import { remember, chargerHint } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow } from "../../lib/routeWeather.js";
-import { num, distanceM, minutes, socTone } from "../../lib/format.js";
+import { num, distanceM, minutes } from "../../lib/format.js";
 import { T, loadTolls, tollsFor } from "../../lib/tolls.js";
 
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");

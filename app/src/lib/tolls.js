@@ -24,7 +24,7 @@ export async function loadTolls() {
     try {
       if (T.table && Date.now() - (T.table.at || 0) < 7 * 864e5) return T.table;
       const j = await tollBooths();
-      T.table = { asOf: j.asOf, operators: j.operators, at: Date.now(), booths: j.booths.map(({ lat, lon, name, kind, key, op, price, green, drivEV }) => ({ lat, lon, name, kind, key, op, price, green, drivEV })) };
+      T.table = { asOf: j.asOf, operators: j.operators, at: Date.now(), booths: j.booths.map(({ lat, lon, name, kind, key, op, price, green, drivEV, fromName }) => ({ lat, lon, name, kind, key, op, price, green, drivEV, fromName })) };
       try { localStorage.setItem(KEY, JSON.stringify(T.table)); } catch { /* full: keep it for this session */ }
     } catch (e) { if (!T.table) throw e; }
     return T.table;

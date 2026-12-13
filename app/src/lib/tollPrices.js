@@ -89,6 +89,10 @@ export function classify(tags, lat, lon) {
     const price = side ? (p.s ?? p.f) : (p.f ?? p.s);
     return { kind: side && p.s != null ? "side" : "main", key: p.op + ":" + p.stems[0] + (side ? ":s" : ""), op: p.op, price, drivEV: !!OPERATORS[p.op]?.drivEV };
   }
+  // a price written in the station's OpenStreetMap name ("Πλευρικά Μέστης 1€"): mappers' figure, used when the list has none
+  const raw = [tags.name, tags["name:el"]].filter(Boolean).join(" ");
+  const m = raw.match(/(\d+[.,]\d{1,2}|\d+)\s*€/);
+  if (m) { const v = Number(m[1].replace(",", ".")); if (v > 0 && v < 20) return { kind: side ? "side" : "main", key: "osm:" + n.replace(/[\d€ ]+$/, "").slice(0, 40), op: null, price: v, fromName: true }; }
   // a booth with no usable name on the ramps around Athens: Attiki Odos is the only toll road there
   if (lat >= 37.93 && lat <= 38.12 && lon >= 23.62 && lon <= 23.98) return { kind: "attiki", key: "attiki", op: "attiki", price: ATTIKI };
   return { kind: "unknown", key: "?" + n.slice(0, 40), op: null, price: null };
@@ -112,6 +116,8 @@ export async function tollBooths(fetcher = fetch) {
       for (const e of j.elements || []) {
         const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
         if (lat == null || lon == null) continue;
+        // the box around Greece also takes in bits of Turkey, Bulgaria and North Macedonia: not ours to price
+        if (/gişe|[\u0400-\u04FF]/i.test(`${e.tags?.name || ""} ${e.tags?.["name:en"] || ""}`) || e.tags?.["addr:country"] && e.tags["addr:country"] !== "GR") continue;
         const c = classify(e.tags || {}, lat, lon);
         booths.push({ lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5, name: e.tags?.["name:el"] || e.tags?.name || e.tags?.["name:en"] || "", ...c });
       }

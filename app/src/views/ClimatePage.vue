@@ -15,36 +15,24 @@
             </div>
             <ion-button v-if="fc.advice && timerToSet" size="small" class="btn soft" @click="climateOnTimer">On the timer</ion-button>
           </div>
-          <div class="card center">
-            <h3>Cabin <small>{{ c.updated ? ago(c.updated) : "" }}</small></h3>
-            <span class="state" :class="{ on }"><ion-icon :icon="snowOutline" />{{ on ? nice(c.state) : "Off" }}{{ on && c.readyAt ? " · ready " + hhmmOf(c.readyAt) : "" }}</span>
-            <div class="dial">
-              <button class="round" @click="bump(-0.5)" aria-label="Cooler"><ion-icon :icon="removeOutline" /></button>
-              <div class="temp">{{ degNum(temp) }}<sup>°C</sup></div>
-              <button class="round" @click="bump(0.5)" aria-label="Warmer"><ion-icon :icon="addOutline" /></button>
-            </div>
-            <div class="chips c" style="margin-bottom:var(--s4)">
-              <span v-if="c.outsideC != null" class="chip off">Outside {{ deg(c.outsideC) }}</span>
-              <span v-if="c.targetC != null && c.targetC !== temp" class="chip off">Car set to {{ deg(c.targetC) }}</span>
-            </div>
-            <div class="btnrow">
-              <template v-if="on">
-                <ion-button class="btn" color="danger" @click="act('ac_stop', {}, 'Stop climate')" :disabled="!!busy('climate')">Stop climate</ion-button>
-                <ion-button v-if="X()" class="btn soft" @click="act('target_temperature', { temperature: temp }, `Temperature ${deg(temp)}`)">Set {{ deg(temp) }}</ion-button>
-              </template>
-              <ion-button v-else class="btn" expand="block" @click="act('ac_start', { temperature: temp }, `Climate ${deg(temp)}`)" :disabled="!!busy('climate')">
-                {{ busy("climate") ? "Sending…" : `Start climate at ${deg(temp)}` }}
-              </ion-button>
-            </div>
+          <!-- the cabin: a ring to set the temperature, the window heating in its gap, then one big button -->
+          <div class="card cab">
+            <ClimateDial :value="temp" :outside="c.outsideC" :on="on" :state-text="`${nice(c.state)}${c.readyAt ? ' · ready ' + hhmmOf(c.readyAt) : ''}`"
+              :win="X() || hasWin ? !!winOn : null" :win-can="X()" @change="(v) => (S.temp = v)"
+              @window="(v) => act(v ? 'window_heating_start' : 'window_heating_stop', {}, v ? 'Window heating on' : 'Window heating off')" />
+            <div class="chips c" v-if="c.targetC != null && c.targetC !== temp && !on"><span class="chip off">The car is set to {{ deg(c.targetC) }}</span></div>
+            <template v-if="on">
+              <ion-button class="btn big" color="danger" expand="block" @click="act('ac_stop', {}, 'Stop climate')" :disabled="!!busy('climate')">{{ busy("climate") ? "Sending…" : "Stop" }}</ion-button>
+              <ion-button v-if="X() && c.targetC !== temp" class="btn soft" expand="block" @click="act('target_temperature', { temperature: temp }, `Temperature ${deg(temp)}`)">Set {{ deg(temp) }} now</ion-button>
+            </template>
+            <ion-button v-else class="btn big go" expand="block" @click="act('ac_start', { temperature: temp }, `Climate ${deg(temp)}`)" :disabled="!!busy('climate')">
+              {{ busy("climate") ? "Sending…" : "Start" }}
+            </ion-button>
+            <p class="muted small cap" v-if="c.updated">{{ on ? "Running" : "Off" }} · the car reported {{ ago(c.updated) }}</p>
           </div>
 
           <div class="h">Heating and air</div>
           <ion-list class="inset" lines="full">
-            <ion-item v-if="X() || hasWin">
-              <ion-icon slot="start" :icon="thermometerOutline" /><ion-label>Window heating</ion-label>
-              <Toggle v-if="X()" slot="end" :on="winOn" group="window_heating" label="Window heating" @change="(v) => act(v ? 'window_heating_start' : 'window_heating_stop', {}, v ? 'Window heating on' : 'Window heating off')" />
-              <span v-else slot="end" class="chip" :class="{ off: !winOn }">{{ winOn ? "On" : "Off" }}</span>
-            </ion-item>
             <ion-item v-if="has('ACTIVE_VENTILATION') && caps().length">
               <ion-icon slot="start" :icon="cloudOutline" />
               <ion-label>Ventilation<span class="sub">{{ [vent.state ? nice(vent.state) : null, vent.durationMin ? `runs ${vent.durationMin} min` : null].filter(Boolean).join(" · ") || "Fresh air while parked" }}</span></ion-label>
@@ -124,13 +112,14 @@
 <script setup>
 import { computed, ref, watch } from "vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { snowOutline, removeOutline, addOutline, thermometerOutline, cloudOutline, flameOutline, lockOpenOutline, batteryHalfOutline, leafOutline, timeOutline, rainyOutline, sunnyOutline } from "ionicons/icons";
+import { snowOutline, cloudOutline, flameOutline, lockOpenOutline, batteryHalfOutline, leafOutline, timeOutline, rainyOutline, sunnyOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import Toggle from "../components/Toggle.vue";
+import ClimateDial from "../components/ClimateDial.vue";
 import { S, act, busy, has, caps, X, ago } from "../lib/store.js";
 import { weather, forecastAt, nextDeparture } from "../lib/extra.js";
-import { num, nice, hhmmOf, daysText, DAYS, dayShort, deg, degNum } from "../lib/format.js";
+import { num, nice, hhmmOf, daysText, DAYS, dayShort, deg } from "../lib/format.js";
 
 const c = computed(() => S.data?.climate);
 // editing a climate timer (Škoda ID extras)
@@ -145,7 +134,6 @@ const fc = computed(() => forecastAt(hourly.value, nd.value.at));
 const timerToSet = computed(() => X() && nd.value.timer && !nd.value.timer.climatisation);
 function climateOnTimer() { const t = nd.value.timer; act("departure_timer", { id: t.id, climatisation: true, enabled: true }, `Climate on the ${t.time} timer`); }
 const temp = computed(() => S.temp ?? c.value?.targetC ?? 21);
-const bump = (dv) => { S.temp = Math.min(30, Math.max(16, temp.value + dv)); };
 const on = computed(() => !!(c.value?.state && !["OFF", "INVALID"].includes(c.value.state)));
 const winOn = computed(() => c.value?.windowHeatingFront === "ON" || c.value?.windowHeatingRear === "ON");
 const hasWin = computed(() => c.value?.windowHeatingFront && c.value.windowHeatingFront !== "UNSUPPORTED");
@@ -161,8 +149,10 @@ function seat(side, v) {
 }
 </script>
 <style scoped>
-.state ion-icon { font-size: 15px; }
-.round ion-icon { font-size: 22px; }
+.cab { display: grid; gap: var(--s3); padding-bottom: var(--s3); }
+.cab .big { --border-radius: 999px; height: 56px; font-size: 18px; font-weight: 700; margin: 0 var(--s4); }
+.cab .go { --background: var(--ok); --color: #04210f; }
+.cab .cap { text-align: center; margin: 0; }
 .wxcard { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
 .wxcard > ion-icon { box-sizing: content-box; font-size: 20px; padding: 8px; border-radius: 10px; background: var(--acc-bg); color: var(--accent); flex: none; }
 .wxcard.warm > ion-icon { color: var(--cold); background: color-mix(in srgb, var(--cold) 16%, transparent); } .wxcard.cool > ion-icon { color: var(--warn); background: var(--warn-bg); }

@@ -7,7 +7,13 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ### Fixed
 - **Starting after an update could stop at a blank screen**: the phone could keep an earlier copy of the page, which named app files a newer release had already removed. Now the page comes from the web first (the copy on the phone only offline, or after 4 seconds without an answer), the app files of the last 14 days of releases stay published, and a part that won't load starts the app again, fresh. If the app's code doesn't load at all, it clears mySkoda's own cached files and starts once more; if even that fails, it says so with a Try again button instead of a blank screen.
 
+### Added
+- **Škoda Club** (Car details, or Find): your points, your badges, the challenges and rewards, and the daily check-in with this week's days, one tap to check in (beta: Škoda never published what its app sends for it).
+
 ### Changed
+- **Climate as a ring**: the cabin temperature on a ring from cold blue to warm red with the setting marked, − and + either side or drag round it, the outside temperature under it, the window heating in its gap, and one big Start (or Stop) button.
+- **Location map first**: the map edge to edge, showing the walk from you to the car when you're near it; "Where to?" and quick chips (Plan a trip, Chargers, How far, Parking note) on top of it; the car at the bottom with its address and how far away, Honk and Flash, walking directions and share.
+- **The car, bigger**: on a phone held upright the car on the dashboard is shown large, its front in view and the rest running off the edge.
 - **A cleaner bar at the top**: About on the left; Find and Settings on the right, all three at one size, and the car's name centred between them. The refresh button is gone: pull down on any page to refresh.
 
 ## [2.2.0] – 2026-12-14

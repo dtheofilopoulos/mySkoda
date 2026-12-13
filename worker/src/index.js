@@ -1320,12 +1320,26 @@ export default {
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/equipment$/))) {
         const eq = await needOld().get(`/v1/vehicle-information/${check(m[1])}/equipment`);
         result = (eq?.equipment || []).map((e) => ({ name: e.name ?? "", description: e.description ?? "", video: /^https:\/\//.test(e.videoUrl || "") ? e.videoUrl : null }));
-      } else if (path === "/api/loyalty") {
+      } else if (path === "/api/loyalty" || (path === "/api/loyalty/check-in" && req.method === "POST")) {
         const user = await needOld().get("/v1/users");
         const id = encodeURIComponent(user?.id || "");
-        const [mem, badges] = await Promise.all([api.get(`/v2/loyalty-program/members/${id}`), api.get(`/v2/loyalty-program/members/${id}/badges`).catch(() => null)]);
+        // the day's check-in (beta: what MyŠkoda sends is unpublished; an empty request is the likeliest)
+        let checkedIn = null;
+        if (path.endsWith("/check-in")) {
+          const r = await api.raw("POST", `/v2/loyalty-program/members/${id}/daily-check-in`, {});
+          if (r.status === 401) throw signIn("Your sign-in has expired. Please sign in again.");
+          checkedIn = r.status >= 200 && r.status < 300 ? true : r.status === 409 ? "already" : false;
+        }
+        const [mem, badges, chal, rew] = await Promise.all([api.get(`/v2/loyalty-program/members/${id}`), api.get(`/v2/loyalty-program/members/${id}/badges`).catch(() => null),
+          api.get(`/v2/loyalty-program/members/${id}/challenges`).catch(() => null), api.get(`/v2/loyalty-program/members/${id}/rewards`).catch(() => null)]);
         const all = (badges?.categoryBadges || []).flatMap((c) => (c.badges || []).map((x) => ({ name: x.name, description: x.description, collected: !!x.collected, image: /^https:\/\//.test(x.image || "") ? x.image : null, category: c.name })));
-        result = { points: mem?.pointBalance ?? null, streak: mem?.dailyCheckInChallenge?.streakLength ?? null, badges: all };
+        // challenges and rewards: their shape isn't published, so only what reads as a name, a line and points
+        const items = (j) => (Array.isArray(j) ? j : Object.values(j || {}).find(Array.isArray) || []).filter((x) => x && typeof x === "object").slice(0, 30)
+          .map((x) => ({ name: String(x.name || x.title || "").slice(0, 80), text: String(x.description || x.subtitle || "").slice(0, 200), points: Number(x.points ?? x.rewardPoints ?? x.price ?? NaN) || null,
+            done: !!(x.completed || x.isCompleted || x.state === "COMPLETED"), enrolled: !!(x.enrolled || x.isEnrolled) })).filter((x) => x.name);
+        const d = mem?.dailyCheckInChallenge || {};
+        result = { name: [user?.firstName, user?.lastName].filter(Boolean).join(" ").slice(0, 60) || null, points: mem?.pointBalance ?? null, streak: d.streakLength ?? null, checkedToday: d.checkedInToday ?? d.isCheckedInToday ?? d.checkedIn ?? null, checkedIn,
+          badges: all, challenges: items(chal), rewards: items(rew) };
       } else if ((m = path.match(/^\/api\/vehicles\/([^/]+)\/software$/))) {
         const sw = await needOld().get(`/v1/vehicle-information/${check(m[1])}/software-version/update-status`);
         result = { status: sw?.status ?? null, version: sw?.currentSoftwareVersion ?? null, notes: /^https:\/\//.test(sw?.releaseNotesUrl || "") ? sw.releaseNotesUrl : null, updated: sw?.carCapturedTimestamp ?? null };

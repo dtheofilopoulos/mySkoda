@@ -72,6 +72,7 @@
         <ion-item><ion-icon slot="start" :icon="ribbonOutline" /><ion-label>Points</ion-label><span slot="end" class="val">{{ num(loyalty.points) }}</span></ion-item>
         <ion-item v-if="loyalty.badges.length"><ion-icon slot="start" :icon="medalOutline" /><ion-label class="ion-text-wrap">Badges<span class="sub">{{ loyalty.badges.filter((b) => b.collected).map((b) => b.name).join(", ") || "None collected yet" }}</span></ion-label>
           <span slot="end" class="val">{{ loyalty.badges.filter((b) => b.collected).length }} of {{ loyalty.badges.length }}</span></ion-item>
+        <ion-item button detail @click="S.modal = 'club'"><ion-icon slot="start" :icon="trophyOutline" /><ion-label>Open the Škoda Club<span class="sub">Badges, challenges, the daily check-in</span></ion-label></ion-item>
       </ion-list>
       <p class="muted small" style="margin:0 var(--s1)">Collect and spend points in the MyŠkoda app.</p>
     </template>
@@ -94,7 +95,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { IonList, IonItem, IonLabel, IonIcon, IonButton } from "@ionic/vue";
-import { peopleOutline, barcodeOutline, batteryChargingOutline, buildOutline, bulbOutline, calendarOutline, callOutline, carSportOutline, checkmarkCircleOutline, checkmarkOutline, cloudDownloadOutline, constructOutline, documentTextOutline, enterOutline, fileTrayOutline, hardwareChipOutline, lockClosedOutline, lockOpenOutline, medalOutline, navigateOutline, playCircleOutline, ribbonOutline, speedometerOutline, storefrontOutline, sunnyOutline, tabletLandscapeOutline, thermometerOutline, warningOutline, waterOutline } from "ionicons/icons";
+import { trophyOutline, peopleOutline, barcodeOutline, batteryChargingOutline, buildOutline, bulbOutline, calendarOutline, callOutline, carSportOutline, checkmarkCircleOutline, checkmarkOutline, cloudDownloadOutline, constructOutline, documentTextOutline, enterOutline, fileTrayOutline, hardwareChipOutline, lockClosedOutline, lockOpenOutline, medalOutline, navigateOutline, playCircleOutline, ribbonOutline, speedometerOutline, storefrontOutline, sunnyOutline, tabletLandscapeOutline, thermometerOutline, warningOutline, waterOutline } from "ionicons/icons";
 import { S, settings, ago, X, api } from "../../lib/store.js";
 import { serviceIcs, shareFile } from "../../lib/extra.js";
 import { docs, maint, dueOf, daysTo } from "../../lib/garage.js";

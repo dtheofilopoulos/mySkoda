@@ -166,6 +166,11 @@ button.chip { cursor: pointer; }
 .pill.off { background: var(--bad-bg); color: var(--bad); }
 .hero-img { height: 150px; display: grid; place-items: center; margin: var(--s2) 0 0; }
 .hero-img img { max-height: 150px; max-width: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(0,0,0,.28)); }
+/* on a phone, held upright: the car big, its front in view and the rest running off the right edge */
+@media (max-width: 719px) and (orientation: portrait) {
+  .hero-img { height: 200px; margin: var(--s2) calc(-1 * var(--s4)) 0 calc(-1 * var(--s2)); place-items: center start; overflow: visible; }
+  .hero-img img { height: 214px; max-height: none; width: auto; max-width: none; filter: drop-shadow(0 18px 16px rgba(0,0,0,.35)); }
+}
 .hero-img ion-icon { font-size: 96px; color: var(--accent); opacity: .5; }
 .hero-nums { display: flex; align-items: flex-end; justify-content: space-between; margin-top: var(--s2); }
 .pct { font-size: 56px; line-height: 1; font-weight: 700; letter-spacing: -.03em; }

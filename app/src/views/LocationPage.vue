@@ -7,26 +7,40 @@
         <div v-if="!p || p.lat == null" class="card empty"><ion-icon :icon="locationOutline" />
           <div>{{ S.data.connection?.inMotion ? "The car is being driven. Its position shows once it's parked." : "No parked position yet." }}</div>
           <div class="small">{{ S.data.errors?.position }}</div></div>
-        <div v-else class="map-wrap">
-          <iframe v-if="entered" class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
-            :src="`https://maps.google.com/maps?q=${encodeURIComponent(ll)}&z=17&hl=en&output=embed`"></iframe>
-          <div class="map-card">
-            <div class="map-title pv">{{ addrMain }}</div>
-            <div v-if="addrRest" class="map-addr pv">{{ addrRest }}</div>
-            <div class="chips"><span class="chip">Parked{{ p.updated ? " · " + ago(p.updated) : "" }}</span><span v-if="dist" class="chip off">{{ dist }} away</span></div>
-            <div class="map-actions">
+        <!-- the map first, edge to edge: where to go and what's around on top, the car at the bottom -->
+        <div v-else class="lmap">
+          <iframe v-if="entered" class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade" :src="mapSrc"></iframe>
+          <div class="lmap-top">
+            <button class="lsearch" @click="openModal('plan')"><ion-icon :icon="searchOutline" /><span>Where to?</span></button>
+            <div class="lchips">
+              <button class="lchip acc" @click="openModal('plan')"><ion-icon :icon="navigateOutline" />Plan a trip</button>
+              <button class="lchip" @click="jump('ch')"><ion-icon :icon="flashOutline" />Chargers</button>
+              <button class="lchip" @click="jump('reach')"><ion-icon :icon="radioButtonOnOutline" />How far</button>
+              <button class="lchip" @click="jump('note')"><ion-icon :icon="cameraOutline" />Parking note</button>
+            </div>
+          </div>
+          <div class="lsheet">
+            <i class="grab" />
+            <div class="lhead">
+              <div class="grow">
+                <b class="lname">{{ carName() }}</b>
+                <div class="laddr pv">{{ p.address || ll }}</div>
+                <div class="lmeta">{{ dist ? dist + " away" : "Parked" }}{{ p.updated ? " · " + ago(p.updated) : "" }}</div>
+              </div>
+            </div>
+            <div class="lacts">
               <template v-if="has('HONK_AND_FLASH')">
-                <ion-button class="btn soft" size="small" @click="act('honk_flash', {}, 'Honk & flash')"><ion-icon slot="start" :icon="megaphoneOutline" />Honk</ion-button>
-                <ion-button class="btn soft" size="small" @click="act('flash', {}, 'Flash')"><ion-icon slot="start" :icon="bulbOutline" />Flash</ion-button>
+                <button class="lpill" :disabled="!!busy('honk_flash')" @click="act('honk_flash', {}, 'Honk & flash')"><ion-icon :icon="megaphoneOutline" />Honk</button>
+                <button class="lpill" :disabled="!!busy('flash')" @click="act('flash', {}, 'Flash')"><ion-icon :icon="bulbOutline" />Flash</button>
               </template>
               <span class="grow"></span>
-              <ion-button class="btn soft" size="small" :href="p.lat != null ? mapsUrl(p, null, 'walking') : undefined" target="_blank" :aria-label="`Walk to the car in ${mapsName()}`"><ion-icon slot="start" :icon="navigateOutline" />Walk there</ion-button>
-              <ion-button fill="clear" @click="share" aria-label="Share location"><ion-icon slot="icon-only" :icon="shareOutline" /></ion-button>
+              <a class="lico" :href="mapsUrl(p, null, 'walking')" target="_blank" rel="noopener" :aria-label="`Walk to the car in ${mapsName()}`"><ion-icon :icon="walkOutline" /></a>
+              <button class="lico" @click="share" aria-label="Share where the car is"><ion-icon :icon="shareOutline" /></button>
             </div>
           </div>
         </div>
         <template v-if="p && p.lat != null">
-          <div class="h">Parking note</div>
+          <div class="h" id="sec-note">Parking note</div>
           <div class="card note">
             <template v-if="note && !editing">
               <p v-if="note.old" class="notice">This note is from an earlier spot; the car has moved since.</p>
@@ -65,7 +79,7 @@
             </template>
           </div>
 
-          <div class="h row"><span>Chargers near the car</span>
+          <div class="h row" id="sec-ch"><span>Chargers near the car</span>
             <button v-if="loadedAt" class="link small" :disabled="chLoading" @click="findChargers">{{ chLoading ? "Updating…" : "Updated " + ago(loadedAt) }}</button></div>
           <div class="card ch">
             <div class="filters" role="tablist" aria-label="Show">
@@ -94,7 +108,7 @@
           </div>
           <p class="muted small" style="margin:0 var(--s1)">Tap a charger for directions in {{ mapsName() }}, or the star to save it. {{ fromRegistry ? "From Greece's national registry: free points every 10 minutes, prices as the operators declare them." : "From OpenStreetMap, within 4 km; whether points are free isn't known." }}</p>
 
-          <div class="h">How far you can go</div>
+          <div class="h" id="sec-reach">How far you can go</div>
           <ReachMap v-if="entered" />
         </template>
       </div>
@@ -116,14 +130,22 @@ import { defineAsyncComponent } from "vue";
 const ReachMap = defineAsyncComponent(() => import("../components/ReachMap.vue"));
 import { alarmOutline } from "ionicons/icons";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
-import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, shareOutline } from "ionicons/icons";
+import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, shareOutline, searchOutline, walkOutline, radioButtonOnOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
-import { S, act, has, ago, carName, toast, settings, safeJson, money } from "../lib/store.js";
+import { S, act, has, ago, carName, toast, settings, safeJson, money, openModal, busy } from "../lib/store.js";
 import { num, distanceM } from "../lib/format.js";
 const p = computed(() => S.data?.position);
 const ll = computed(() => `${p.value?.lat},${p.value?.lon}`);
-const dist = ref("");
+const dist = ref(""), me = ref(null);
+// the map: the car, and you too (a walking route from you to it) when you're within a few km of it
+const mapSrc = computed(() => {
+  const m = me.value, car = encodeURIComponent(ll.value);
+  if (m && distanceM(m, p.value) < 3000 && distanceM(m, p.value) > 30) return `https://maps.google.com/maps?saddr=${m.lat},${m.lon}&daddr=${car}&dirflg=w&hl=en&output=embed`;
+  return `https://maps.google.com/maps?q=${car}&z=17&hl=en&output=embed`;
+});
+// a chip on the map: down to that part of the page
+function jump(id) { document.querySelector(`.ion-page:not(.ion-page-hidden) #sec-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }
 // parking note (this phone only)
 const note = computed(() => parkingCurrent());
 const editing = ref(false), draft = ref(""), draftPhoto = ref(""), photoIn = ref(null);
@@ -195,9 +217,10 @@ watch(() => [p.value?.lat, p.value?.lon, entered.value], () => {
 }, { immediate: true });
 // things that only make sense once you're looking at this tab (not when the app builds it ahead of time)
 onIonViewDidEnter(() => { if (S.premount || entered.value) return; entered.value = true; whereAmI(); });
-const whereAmI = () => navigator.geolocation?.getCurrentPosition?.((me) => {
+const whereAmI = () => navigator.geolocation?.getCurrentPosition?.((pos) => {
   if (!p.value?.lat) return;
-  const m = distanceM({ lat: me.coords.latitude, lon: me.coords.longitude }, p.value);
+  me.value = { lat: +pos.coords.latitude.toFixed(5), lon: +pos.coords.longitude.toFixed(5) };
+  const m = distanceM(me.value, p.value);
   dist.value = m < 1000 ? Math.round(m / 10) * 10 + " m" : num(m / 1000, 1) + " km";
 }, () => {}, { timeout: 8000, maximumAge: 60000 });
 async function share() {
@@ -214,10 +237,33 @@ async function share() {
   } catch {}
 }
 // the street as the title, the rest under it (the car's name is already at the top)
-const addrMain = computed(() => (p.value?.address ? p.value.address.split(",")[0].trim() : "Parked here"));
-const addrRest = computed(() => (p.value?.address ? p.value.address.split(",").slice(1).join(",").trim() : ll.value));
 </script>
 <style scoped>
+/* the map, edge to edge, with what's on top of it */
+.wrap > .lmap { position: relative; margin: calc(-1 * var(--s2)) calc(-1 * var(--s4)) 0; width: calc(100% + 2 * var(--s4)); max-width: none; }
+.lmap .gmap { height: min(68vh, 560px); border-radius: 0; }
+.lmap-top { position: absolute; top: var(--s3); left: var(--s3); right: 0; display: grid; gap: 10px; pointer-events: none; }
+.lmap-top > * { pointer-events: auto; }
+.lsearch { display: flex; align-items: center; gap: 10px; margin-right: var(--s3); height: 46px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--muted); font: inherit; font-size: 16px; cursor: pointer; box-shadow: var(--shadow); }
+.lsearch ion-icon { font-size: 20px; color: var(--text); }
+.lchips { display: flex; gap: 8px; overflow-x: auto; padding-right: var(--s3); scrollbar-width: none; } .lchips::-webkit-scrollbar { display: none; }
+.lchip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.lchip ion-icon { font-size: 16px; color: var(--accent); }
+.lchip.acc { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.lsheet { position: relative; margin-top: -28px; padding: 10px var(--s4) var(--s4); border-radius: 26px 26px 0 0; background: var(--surface); box-shadow: 0 -6px 20px rgba(0, 0, 0, .18); display: grid; gap: var(--s3); }
+.grab { justify-self: center; width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 22%, transparent); }
+.lhead { display: flex; gap: var(--s3); }
+.lname { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.laddr { color: var(--muted); font-size: 16px; margin-top: 2px; }
+.lmeta { font-size: 15px; margin-top: 4px; }
+.lacts .grow { flex: 1; }
+.lacts { display: flex; align-items: center; gap: 10px; padding-top: var(--s3); border-top: 1px solid var(--line, color-mix(in srgb, var(--text) 10%, transparent)); }
+.lpill { display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent); background: transparent; color: var(--text); font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.lpill ion-icon { font-size: 19px; } .lpill:disabled { opacity: .5; }
+.lico { display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
+.lico ion-icon { font-size: 24px; }
 .ta { width: 100%; border: 0; border-radius: 12px; background: var(--surface2); color: var(--text); padding: var(--s3); font: inherit; resize: none; }
 .note-text { margin: 0 0 var(--s2); font-size: 16px; line-height: 1.4; }
 .note-photo { display: block; width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin: var(--s2) 0; }

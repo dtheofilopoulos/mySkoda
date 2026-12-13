@@ -82,7 +82,7 @@ router.isReady().catch(() => {}).then(async () => {
   router.afterEach((to) => { if (to.query?.open && !S.premount) openFromLink(to.fullPath); });
 });
 // a link or a tapped notification can open a sheet: #/home?open=details
-const SHEET_LINKS = new Set(["find", "account", "limits", "cars", "sync", "shortcuts", "details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
+const SHEET_LINKS = new Set(["find", "club", "account", "limits", "cars", "sync", "shortcuts", "details", "docs", "maint", "settings", "reports", "insights", "medals", "notify", "share", "plan", "whatsnew", "about"]);
 function openFromLink(path) {
   const q = new URLSearchParams(path.split("?")[1] || ""), name = q.get("open");
   if (name && SHEET_LINKS.has(name)) { openModal(name); router.push(path.split("?")[0]); }

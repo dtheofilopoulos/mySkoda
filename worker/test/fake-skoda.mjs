@@ -137,6 +137,13 @@ globalThis.fetch = async (input, init = {}) => {
       if (!R.wrapped && !list[0].gpsCoordinates) return new Response(JSON.stringify({ message: "gpsCoordinates missing for TMBJB9NY0RF000001" }), { status: 400 });
       R.got = b; return new Response("", { status: 202 });
     }
+    // the Škoda Club
+    if (p === "/v1/users") return ok({ id: "u1aaaa", firstName: "Dionysios", lastName: "Theofilopoulos" });
+    if (p === "/v2/loyalty-program/members/u1aaaa") return ok({ pointBalance: 92, dailyCheckInChallenge: { streakLength: state.checkins ?? 1, checkedInToday: !!state.checkedToday } });
+    if (p === "/v2/loyalty-program/members/u1aaaa/badges") return ok({ categoryBadges: [{ name: "Driving", badges: [{ name: "Check-in Champion", collected: false }, { name: "Double Pack", collected: false }, { name: "Connect and explore", collected: true }] }] });
+    if (p === "/v2/loyalty-program/members/u1aaaa/challenges") return ok({ challenges: [{ name: "Daily check-in", description: "Check in every day for 10 extra points a week", points: 10 }] });
+    if (p === "/v2/loyalty-program/members/u1aaaa/rewards") return ok({ rewards: [{ title: "Service voucher", description: "€20 off your next service", price: 500 }] });
+    if (p === "/v2/loyalty-program/members/u1aaaa/daily-check-in" && method === "POST") { if (state.checkedToday) return new Response("", { status: 409 }); state.checkedToday = true; state.checkins = (state.checkins ?? 1) + 1; return new Response(null, { status: 204 }); }
     if (method !== "GET") { state.lastBody[p] = body ? JSON.parse(body) : null; return new Response("", { status: 202 }); }
     const ts = "2026-12-10T10:00:00Z";
     const routes = {

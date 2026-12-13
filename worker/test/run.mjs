@@ -905,6 +905,15 @@ await t("goals move up once reached", async () => {
   // missed: judged, stays the same
   r = raiseGoalList([{ type: "cons", target: 15 }], days, now); assert.equal(r.goals[0].target, 15); assert.equal(r.goals[0].judged, "2026-11"); assert.equal(r.reached.length, 0);
 });
+await t("the Škoda Club: points, badges, challenges, rewards, the daily check-in (beta)", async () => {
+  state.checkins = 1; state.checkedToday = false;
+  let r = await call("GET", "/api/loyalty", A());
+  assert.equal(r.data.points, 92); assert.equal(r.data.streak, 1); assert.equal(r.data.badges.length, 3);
+  assert.deepEqual(r.data.challenges[0], { name: "Daily check-in", text: "Check in every day for 10 extra points a week", points: 10, done: false, enrolled: false });
+  assert.equal(r.data.rewards[0].name, "Service voucher"); assert.equal(r.data.rewards[0].points, 500);
+  r = await call("POST", "/api/loyalty/check-in", A()); assert.equal(r.data.checkedIn, true, JSON.stringify(r)); assert.equal(r.data.streak, 2); assert.equal(r.data.checkedToday, true);
+  r = await call("POST", "/api/loyalty/check-in", A()); assert.equal(r.data.checkedIn, "already");
+});
 await t("storm, far from home, documents", async () => {
   const pr = { tz: "Europe/Athens", home: { lat: 38.0, lon: 23.75 } };
   const run = (prev, now, extra = {}) => detect(prev, now, ["storm", "farHome", "docs"], "Rocky", { at: Date.parse("2026-12-12T10:00:00Z"), prefs: pr, ...extra });

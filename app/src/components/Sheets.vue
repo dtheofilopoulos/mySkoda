@@ -33,6 +33,7 @@
         <ShortcutsSheet v-else-if="shown === 'shortcuts'" />
         <AccountSheet v-else-if="shown === 'account'" />
         <FindSheet v-else-if="shown === 'find'" />
+        <ClubSheet v-else-if="shown === 'club'" />
       </KeepAlive>
     </ion-content>
   </ion-modal>
@@ -70,10 +71,11 @@ const WhatsNewSheet = lazy(() => import("./sheets/WhatsNewSheet.vue"));
 const ShortcutsSheet = lazy(() => import("./sheets/ShortcutsSheet.vue"));
 const AccountSheet = lazy(() => import("./sheets/AccountSheet.vue"));
 const FindSheet = lazy(() => import("./sheets/FindSheet.vue"));
+const ClubSheet = lazy(() => import("./sheets/ClubSheet.vue"));
 // keep the content while the sheet slides away
 const shown = ref(null);
 // sheet to sheet: where you came from, to go back to (cleared when the sheet is closed)
-const NAMES = { settings: "SettingsSheet", about: "AboutSheet", details: "DetailsSheet", timer: "TimerSheet", profile: "ProfileSheet", plan: "PlanSheet", reports: "ReportsSheet", insights: "InsightsSheet", notify: "NotificationsSheet", limits: "LimitsSheet", docs: "DocsSheet", maint: "MaintSheet", share: "ShareSheet", cars: "CarsSheet", sync: "SyncSheet", split: "SplitSheet", medals: "AchievementsSheet", story: "StorySheet", whatsnew: "WhatsNewSheet", shortcuts: "ShortcutsSheet", account: "AccountSheet", find: "FindSheet" };
+const NAMES = { settings: "SettingsSheet", about: "AboutSheet", details: "DetailsSheet", timer: "TimerSheet", profile: "ProfileSheet", plan: "PlanSheet", reports: "ReportsSheet", insights: "InsightsSheet", notify: "NotificationsSheet", limits: "LimitsSheet", docs: "DocsSheet", maint: "MaintSheet", share: "ShareSheet", cars: "CarsSheet", sync: "SyncSheet", split: "SplitSheet", medals: "AchievementsSheet", story: "StorySheet", whatsnew: "WhatsNewSheet", shortcuts: "ShortcutsSheet", account: "AccountSheet", find: "FindSheet", club: "ClubSheet" };
 const stack = ref([]);
 // a new one each time the sheet is closed, so nothing kept alive outlasts it (a sheet opened afresh starts afresh)
 const session = ref(0);
@@ -101,12 +103,12 @@ function back() {
 }
 // the sheets kept alive: the ones you can go back to, and the one showing (so it's kept when you leave it for another)
 const keep = computed(() => [...new Set([...stack.value.map((x) => NAMES[x.m]), NAMES[shown.value]].filter(Boolean))]);
-const TITLES = () => ({ find: "Find", shortcuts: "Siri and Shortcuts", account: "Škoda account", settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Badges", story: "Your month", whatsnew: "What's new",
+const TITLES = () => ({ find: "Find", club: "Škoda Club", shortcuts: "Siri and Shortcuts", account: "Škoda account", settings: "Settings", about: "About", details: "Car details", timer: "Departure timer", plan: "Plan a trip", reports: "Reports", insights: "Insights", notify: "Notifications", limits: "Charge limit by weekday", docs: "Car documents", maint: "Maintenance", share: "Share and connect", cars: "Your cars", sync: "Sync your devices", split: "Split the cost", medals: "Badges", story: "Your month", whatsnew: "What's new",
   profile: S.plans?.profiles?.profiles?.find((p) => p.id === S.modalArg)?.name || "Charging location" });
 const titleOf = (m) => TITLES()[m] || "";
 const title = computed(() => titleOf(shown.value));
 // a short label for the back button
-const short = (m) => ({ details: "Car", settings: "Settings", plan: "Trip", reports: "Reports", insights: "Insights", notify: "Alerts", medals: "Badges", share: "Share", maint: "Upkeep", docs: "Documents", about: "About", cars: "Cars", whatsnew: "New", account: "Account", find: "Find", profile: "Location", timer: "Timer", limits: "Limits" }[m] || "Back");
+const short = (m) => ({ details: "Car", settings: "Settings", plan: "Trip", reports: "Reports", insights: "Insights", notify: "Alerts", medals: "Badges", share: "Share", maint: "Upkeep", docs: "Documents", about: "About", cars: "Cars", whatsnew: "New", account: "Account", find: "Find", club: "Club", profile: "Location", timer: "Timer", limits: "Limits" }[m] || "Back");
 </script>
 <style scoped>
 .x { color: var(--muted); font-size: 28px; }

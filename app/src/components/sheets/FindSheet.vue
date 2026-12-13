@@ -46,6 +46,7 @@ const ALL = () => [
   { g: "Car", t: "Car documents", s: "Insurance, registration, inspection, with reminders", i: documentTextOutline, k: "documents insurance registration kteo inspection expiry photos", go: sheet("docs") },
   { g: "Car", t: "Maintenance log", s: "Tyres, wipers, washes: reminders by date or km", i: buildOutline, k: "maintenance log tyres service reminders", go: sheet("maint") },
   { g: "Car", t: "Škoda account", s: "Who can use the car, favourite places, the owner's manual", i: peopleOutline, k: "account guests users access favourites places manual owner", go: sheet("account"), x: true },
+  { g: "Car", t: "Škoda Club", s: "Your points, badges, the daily check-in", i: trophyOutline, k: "club loyalty points badges check-in rewards challenges myskoda", go: sheet("club"), x: true },
   { g: "Car", t: "Your cars", s: "More than one car", i: carSportOutline, k: "cars switch car vehicles", go: sheet("cars") },
   { g: "Settings", t: "Car name, plate, battery size", s: "Settings › Your car", i: carSportOutline, k: "name plate battery size kwh vin", go: sheet("settings", "car") },
   { g: "Settings", t: "Prices, night rate, networks, heat pump", s: "Settings › Charging and costs", i: cashOutline, k: "price electricity cost night rate tariff networks ppc incharge eko budget heat pump", go: sheet("settings", "costs") },

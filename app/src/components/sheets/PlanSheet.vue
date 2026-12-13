@@ -22,8 +22,54 @@
     </ion-list>
     <p v-if="routeNote && !routeMin" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
 
+    <!-- 2. how it plans: up front, folded to one line of what's set -->
+    <ion-list class="inset" lines="full">
+      <ion-item button :detail="false" @click="optsOpen = !optsOpen" :aria-expanded="optsOpen">
+        <ion-icon slot="start" :icon="optionsOutline" />
+        <ion-label class="ion-text-wrap">Trip options<span class="sub">{{ optsLine }}</span></ion-label>
+        <ion-icon slot="end" :icon="optsOpen ? chevronUpOutline : chevronDownOutline" color="medium" />
+      </ion-item>
+      <template v-if="optsOpen">
+        <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
+          <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
+            <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
+        <ion-item><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="nowrap-l">Min at stop</ion-label>
+          <ion-segment slot="end" class="spare four" :value="String(stopMin)" @ionChange="(e) => { settings.stopMinPct = Number(e.detail.value); save(); }">
+            <ion-segment-button v-for="v in [15, 20, 25, 30]" :key="v" :value="String(v)" :disabled="v < (Number(settings.reservePct) || 15)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
+        <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label class="nowrap-l">Charge to</ion-label>
+          <ion-segment slot="end" class="spare" :value="String(chargeTo)" @ionChange="(e) => { settings.stopChargePct = Number(e.detail.value); save(); }">
+            <ion-segment-button v-for="v in [80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
+        <ion-item><ion-icon slot="start" :icon="thermometerOutline" />
+          <ion-label class="ion-text-wrap">Climate on the way<span class="sub">{{ settings.tripClimate === false ? "Off: no heating or air conditioning counted, so it takes less" : `On, at ${Number(S.temp ?? S.data?.climate?.targetC ?? 21)} °C (from the Climate tab)` }}</span></ion-label>
+          <ion-toggle slot="end" :checked="settings.tripClimate !== false" @ionChange="settings.tripClimate = $event.detail.checked; save()" aria-label="Climate on the way" /></ion-item>
+        <ion-item><ion-icon slot="start" :icon="peopleOutline" /><ion-label class="nowrap-l">People</ion-label>
+          <ion-segment slot="end" class="spare five" :value="String(settings.tripPeople || 1)" @ionChange="(e) => { settings.tripPeople = Number(e.detail.value); save(); }">
+            <ion-segment-button v-for="v in [1, 2, 3, 4, 5]" :key="v" :value="String(v)"><ion-label>{{ v }}</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
+        <ion-item><ion-icon slot="start" :icon="briefcaseOutline" /><ion-label class="nowrap-l">Luggage</ion-label>
+          <ion-segment slot="end" class="spare" :value="String(settings.tripLuggage || 0)" @ionChange="(e) => { settings.tripLuggage = Number(e.detail.value); save(); }">
+            <ion-segment-button v-for="v in [[0, 'Light'], [50, 'Bags'], [120, 'Full']]" :key="v[0]" :value="String(v[0])"><ion-label>{{ v[1] }}</ion-label></ion-segment-button>
+          </ion-segment>
+        </ion-item>
+        <ion-item><ion-icon slot="start" :icon="cubeOutline" />
+          <ion-label class="ion-text-wrap">Roof box or bikes<span class="sub">More air drag: about 12 % more energy at motorway speed, hardly any in town</span></ion-label>
+          <ion-toggle slot="end" :checked="!!settings.tripRoof" @ionChange="settings.tripRoof = $event.detail.checked; save()" aria-label="Roof box or bikes" /></ion-item>
+        <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
+          <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Only chargers on your side of the road and right at it, like motorway service areas: no crossing over, no leaving the route</span></ion-label>
+          <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
+      </template>
+    </ion-list>
+    <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in <button class="lnk" @click="S.modal = 'settings'">Settings</button> to see what the trip costs in charging.</p>
+
     <template v-if="plan">
-      <!-- 2. the answer at a glance: is the car ready, what to do, how long, what it costs -->
+      <!-- 3. the answer at a glance: is the car ready, what to do, how long, what it costs -->
       <div class="field-label">Your trip</div>
       <div class="card trip">
         <div class="verdict" :class="plan.tooFar || plan.needStop ? 'bad' : plan.enough ? 'ok' : 'warn'">
@@ -44,7 +90,7 @@
       <RouteMap v-if="dest && roadShown" :line="roadShown" :stops="via" :tolls="tolls?.list || []" :dest="dest" />
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget"><ion-icon slot="start" :icon="flashOutline" />Set charge limit to {{ plan.target }} %</ion-button>
 
-      <!-- 3. the charging stops, leg after leg, when the battery won't reach -->
+      <!-- 4. the charging stops, leg after leg, when the battery won't reach -->
       <template v-if="dest && plan.needStop">
         <div class="field-label">{{ legs.length > 1 ? `${legs.length} charging stops` : "Charging stop" }}</div>
         <div v-if="stopsLoading" class="skeleton" style="height:90px"></div>
@@ -95,7 +141,7 @@
         <p class="muted small" style="margin:0 var(--s1)">{{ via.length ? `Opens the route with ${via.length > 1 ? `all ${via.length} charging stops` : `the charging stop at ${via[0].name}`} on the way.` : "Opens the route to your destination." }} With CarPlay connected, it shows on the car's screen. The two beta buttons reach the car's own navigation (a route, or favourite places to pick there): Škoda never published how its app does it, so mySkoda tries the likely ways (a few requests, once), and even when Škoda accepts, the car has to be online to show it.</p>
       </template>
 
-      <!-- 4. on the road: weather and tolls -->
+      <!-- 5. on the road: weather and tolls -->
       <template v-if="dest && (wx || wxLoading || wxErr || tolls || tollsLoading || tollsErr)">
         <div class="field-label">On the road</div>
         <ion-list class="inset" lines="full">
@@ -111,7 +157,7 @@
             </ion-item>
             <ion-item v-if="wx.climate?.off">
               <ion-icon slot="start" :icon="thermometerOutline" />
-              <ion-label class="ion-text-wrap">Climate off for this trip<span class="sub">No heating or air conditioning counted{{ wxTemps ? ` with ${wxTemps.replace(" along the way", "")} outside` : "" }}: the plan takes less than your usual consumption, which had it in. Switch it back on under How it plans.</span></ion-label>
+              <ion-label class="ion-text-wrap">Climate off for this trip<span class="sub">No heating or air conditioning counted{{ wxTemps ? ` with ${wxTemps.replace(" along the way", "")} outside` : "" }}: the plan takes less than your usual consumption, which had it in. Switch it back on under Trip options.</span></ion-label>
             </ion-item>
             <ion-item v-else-if="wx.climate && wx.climate.kwh >= 0.5">
               <ion-icon slot="start" :icon="thermometerOutline" />
@@ -166,7 +212,7 @@
     </template>
     <p v-else class="muted small center" style="margin:var(--s3) 0 0">{{ S.data?.charging?.socPct == null ? "The charge level isn't known yet." : !batteryKwh() ? "Add your usable battery size in Settings to plan trips." : "Enter a destination or the distance." }}</p>
 
-    <!-- 5. keep it -->
+    <!-- 6. keep it -->
     <template v-if="dec(km) > 0">
       <div class="field-label">{{ editing ? "Saved trip" : "Save it for later" }}</div>
       <ion-list class="inset" lines="full">
@@ -184,45 +230,6 @@
       <p class="muted small" style="margin:0 var(--s1)">{{ dated ? "It shows in Trips › Planned, and on the dashboard the day before." : "Without a date it's a favourite: check it before any trip in Trips › Planned." }}</p>
     </template>
 
-    <!-- 6. how plans are worked out -->
-    <div class="field-label">How it plans</div>
-    <ion-list class="inset" lines="full">
-      <ion-item><ion-icon slot="start" :icon="shieldCheckmarkOutline" /><ion-label>Keep to spare</ion-label>
-        <ion-segment slot="end" class="spare" :value="String(settings.reservePct)" @ionChange="(e) => { settings.reservePct = Number(e.detail.value); save(); }">
-          <ion-segment-button v-for="v in [10, 15, 20]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
-        </ion-segment>
-      </ion-item>
-      <ion-item><ion-icon slot="start" :icon="batteryHalfOutline" /><ion-label class="nowrap-l">Min at stop</ion-label>
-        <ion-segment slot="end" class="spare four" :value="String(stopMin)" @ionChange="(e) => { settings.stopMinPct = Number(e.detail.value); save(); }">
-          <ion-segment-button v-for="v in [15, 20, 25, 30]" :key="v" :value="String(v)" :disabled="v < (Number(settings.reservePct) || 15)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
-        </ion-segment>
-      </ion-item>
-      <ion-item><ion-icon slot="start" :icon="flashOutline" /><ion-label class="nowrap-l">Charge to</ion-label>
-        <ion-segment slot="end" class="spare" :value="String(chargeTo)" @ionChange="(e) => { settings.stopChargePct = Number(e.detail.value); save(); }">
-          <ion-segment-button v-for="v in [80, 90, 100]" :key="v" :value="String(v)"><ion-label>{{ v }} %</ion-label></ion-segment-button>
-        </ion-segment>
-      </ion-item>
-      <ion-item><ion-icon slot="start" :icon="thermometerOutline" />
-        <ion-label class="ion-text-wrap">Climate on the way<span class="sub">{{ settings.tripClimate === false ? "Off: no heating or air conditioning counted, so it takes less" : `On, at ${Number(S.temp ?? S.data?.climate?.targetC ?? 21)} °C (from the Climate tab)` }}</span></ion-label>
-        <ion-toggle slot="end" :checked="settings.tripClimate !== false" @ionChange="settings.tripClimate = $event.detail.checked; save()" aria-label="Climate on the way" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="peopleOutline" /><ion-label class="nowrap-l">People</ion-label>
-        <ion-segment slot="end" class="spare five" :value="String(settings.tripPeople || 1)" @ionChange="(e) => { settings.tripPeople = Number(e.detail.value); save(); }">
-          <ion-segment-button v-for="v in [1, 2, 3, 4, 5]" :key="v" :value="String(v)"><ion-label>{{ v }}</ion-label></ion-segment-button>
-        </ion-segment>
-      </ion-item>
-      <ion-item><ion-icon slot="start" :icon="briefcaseOutline" /><ion-label class="nowrap-l">Luggage</ion-label>
-        <ion-segment slot="end" class="spare" :value="String(settings.tripLuggage || 0)" @ionChange="(e) => { settings.tripLuggage = Number(e.detail.value); save(); }">
-          <ion-segment-button v-for="v in [[0, 'Light'], [50, 'Bags'], [120, 'Full']]" :key="v[0]" :value="String(v[0])"><ion-label>{{ v[1] }}</ion-label></ion-segment-button>
-        </ion-segment>
-      </ion-item>
-      <ion-item><ion-icon slot="start" :icon="cubeOutline" />
-        <ion-label class="ion-text-wrap">Roof box or bikes<span class="sub">More air drag: about 12 % more energy at motorway speed, hardly any in town</span></ion-label>
-        <ion-toggle slot="end" :checked="!!settings.tripRoof" @ionChange="settings.tripRoof = $event.detail.checked; save()" aria-label="Roof box or bikes" /></ion-item>
-      <ion-item><ion-icon slot="start" :icon="speedometerOutline" />
-        <ion-label class="ion-text-wrap">Pit stops only<span class="sub">Only chargers on your side of the road and right at it, like motorway service areas: no crossing over, no leaving the route</span></ion-label>
-        <ion-toggle slot="end" :checked="settings.pitStops !== false" @ionChange="settings.pitStops = $event.detail.checked; save()" aria-label="Pit stops only" /></ion-item>
-    </ion-list>
-    <p v-if="!homePrice()" class="muted small" style="margin:0 var(--s1)">Add what you pay for electricity in <button class="lnk" @click="S.modal = 'settings'">Settings</button> to see what the trip costs in charging.</p>
   </div>
 </template>
 <script setup>
@@ -232,7 +239,7 @@ import RouteMap from "../RouteMap.vue";
 import { routeEnergy, elevationFor } from "../../lib/routeEnergy.js";
 import { computed, ref, watch, markRaw, reactive } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonToggle, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { documentTextOutline, starOutline, trendingUpOutline, peopleOutline, briefcaseOutline, cubeOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
+import { documentTextOutline, optionsOutline, starOutline, trendingUpOutline, peopleOutline, briefcaseOutline, cubeOutline, carOutline, batteryHalfOutline, swapHorizontalOutline, ellipseOutline, alertCircleOutline, cashOutline, chevronUpOutline, chevronDownOutline, clipboardOutline, locationOutline, repeatOutline, timeOutline, shieldCheckmarkOutline, calendarOutline, bookmarkOutline, flashOutline, navigateOutline, checkmarkCircle, speedometerOutline, sunnyOutline, thermometerOutline, snowOutline, thunderstormOutline, rainyOutline, flagOutline, cloudOutline } from "ionicons/icons";
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price, api, VERSION } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
@@ -409,7 +416,12 @@ watch(() => [dest.value?.lat, dest.value?.lon, plan.value?.needStop, settings.pi
 const legReach = computed(() => { const pl = plan.value; return pl ? ((chargeTo.value - pl.reservePct) / 100) * pl.cap.kwh * 100 / consOut.value : 0; });
 // the charge you want left whenever you pull in at a stop (Settings), never less than your spare
 const stopMin = computed(() => Math.max(Number(settings.stopMinPct) || 20, plan.value?.reservePct || 0));
-// the least you charge to at any stop (Settings › How it plans): 80 % unless you pick more
+// the least you charge to at any stop (Settings › Trip options): 80 % unless you pick more
+// the trip options, folded: what's set, in one line
+const optsOpen = ref(false);
+const optsLine = computed(() => [`${settings.reservePct} % spare`, `stops from ${stopMin.value} % to ${chargeTo.value} %`, settings.tripClimate === false ? "climate off" : "climate on",
+  `${Number(settings.tripPeople) || 1} ${(Number(settings.tripPeople) || 1) > 1 ? "people" : "person"}`, Number(settings.tripLuggage) ? (Number(settings.tripLuggage) > 60 ? "full boot" : "bags") : null,
+  settings.tripRoof ? "roof load" : null, settings.pitStops !== false ? "pit stops only" : null].filter(Boolean).join(" · "));
 const chargeTo = computed(() => Math.max(80, Math.min(100, Number(settings.stopChargePct) || 80)));
 const kmOn = (fromPct, toPct) => { const pl = plan.value; return pl ? Math.max(0, ((fromPct - toPct) / 100) * pl.cap.kwh * 100 / consOut.value) : 0; };
 // when you'd get to each charger (driving at the road's pace, plus a stop for every leg before it), to skip usually-busy ones

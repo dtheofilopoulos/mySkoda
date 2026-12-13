@@ -1,0 +1,36 @@
+name: Toll stations
+
+# Refreshes tolls.json (every toll station in Greece with its price) every Monday,
+# and whenever the prices in app/src/lib/tollPrices.js change.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    branches: [main]
+    paths: [app/src/lib/tollPrices.js, scripts/tolls.mjs]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tolls
+  cancel-in-progress: false
+
+jobs:
+  tolls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build tolls.json
+        run: node scripts/tolls.mjs
+      - name: Commit it if it changed
+        run: |
+          git add app/public/tolls.json docs/tolls.json
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898699+github-actions[bot]@users.noreply.github.com" commit -m "Update toll stations"
+          git pull --rebase origin main
+          git push origin HEAD:main

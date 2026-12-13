@@ -60,7 +60,7 @@
       </template>
       <template v-if="dest && (tolls || tollsLoading || tollsErr)">
         <div class="field-label">Tolls</div>
-        <p v-if="tollsLoading && !tolls" class="muted small" style="margin:0 var(--s1)">Looking for toll stations on the road… The first time takes up to a minute.</p>
+        <p v-if="tollsLoading && !tolls" class="muted small" style="margin:0 var(--s1)">Adding up the tolls on the road…</p>
         <p v-else-if="!tolls" class="muted small" style="margin:0 var(--s1)">{{ tollsErr }}</p>
         <ion-list v-else class="inset" lines="full">
           <ion-item button :detail="false" @click="tollsOpen = !tollsOpen" :aria-expanded="tollsOpen">
@@ -172,9 +172,10 @@ async function pick(r) {
   dest.value = to;
   if (!p?.lat) { routeNote.value = "The car's position isn't known, so type the distance."; return; }
   try {
-    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lon},${p.lat};${to.lon},${to.lat}?overview=false`, { signal: AbortSignal.timeout(20000) })).json();
-    const m = j.routes?.[0]?.distance; if (!m) throw new Error();
-    km.value = String(Math.round(m / 1000)); routeMin.value = j.routes[0].duration / 60; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(j.routes[0].duration / 60))}.`;
+    // the same road the weather, tolls and charging stops use: asked for once
+    const road = await roadFor(p, `${p.lat},${p.lon}>${to.lat},${to.lon}`);
+    if (!(road?.km > 0)) throw new Error();
+    km.value = String(Math.round(road.km)); routeMin.value = road.minutes; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(road.minutes))}.`;
   } catch {
     routeMin.value = null; km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
@@ -220,6 +221,7 @@ const wxWhy = computed(() => {
 });
 // tolls on the road: the stations it goes through, priced with the user's passes (Greece only)
 const tolls = ref(null), tollsLoading = ref(false), tollsOpen = ref(false), tollsErr = ref("");
+loadTolls().catch(() => {}); // start now, while the road is still being worked out
 const inGreece = (l) => l?.pts?.some((p) => p.lat > 34.7 && p.lat < 41.8 && p.lon > 19.3 && p.lon < 28.3);
 watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGreen], async () => {
   const p = S.data?.position;

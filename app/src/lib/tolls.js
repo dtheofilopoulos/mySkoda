@@ -9,18 +9,26 @@ const kept = safeJson(localStorage.getItem(KEY));
 export const T = reactive({ table: Array.isArray(kept?.booths) && kept.booths.length ? kept : null });
 let loading = null;
 
-/** The list of toll stations: asked for once, kept on the phone, refreshed once a week. Throws if there's none. */
+const usable = (j) => Array.isArray(j?.booths) && j.booths.length > 0;
+
+/** The list of toll stations. First the copy that ships with the app (tolls.json, refreshed every week on GitHub),
+ *  which is there at once; only if that's missing, OpenStreetMap from the phone (slow), kept for a week. */
 export async function loadTolls() {
-  if (T.table && Date.now() - (T.table.at || 0) < 7 * 864e5) return T.table;
+  if (T.table?.src === "file") return T.table;
   if (!loading) loading = (async () => {
     try {
+      const r = await fetch("tolls.json", { signal: AbortSignal.timeout(15000) });
+      const j = r.ok ? await r.json() : null;
+      if (usable(j)) { T.table = { ...j, src: "file" }; return T.table; }
+    } catch { /* not there: ask OpenStreetMap */ }
+    try {
+      if (T.table && Date.now() - (T.table.at || 0) < 7 * 864e5) return T.table;
       const j = await tollBooths();
-      // only what matching needs, so it stays small on the phone
       T.table = { asOf: j.asOf, operators: j.operators, at: Date.now(), booths: j.booths.map(({ lat, lon, name, kind, key, op, price, green, drivEV }) => ({ lat, lon, name, kind, key, op, price, green, drivEV })) };
       try { localStorage.setItem(KEY, JSON.stringify(T.table)); } catch { /* full: keep it for this session */ }
-    } catch (e) { if (!T.table) throw e; } finally { loading = null; }
+    } catch (e) { if (!T.table) throw e; }
     return T.table;
-  })();
+  })().finally(() => { loading = null; });
   return loading;
 }
 

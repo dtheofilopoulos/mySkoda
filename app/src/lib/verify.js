@@ -23,9 +23,10 @@ let okUntil = 0;
 
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
-async function canBiometric() {
-  try { return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch { return false; }
-}
+// whether this phone has Face ID or Touch ID for web apps: known before the first tap, so the tap can go straight to it
+let bio = false;
+try { window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().then((x) => { bio = !!x; }).catch(() => {}); } catch { /* none */ }
+export const hasFaceId = () => bio;
 // Face ID or Touch ID, with the passkey this phone keeps for mySkoda (the Face ID lock's, or one made for this)
 function biometric() {
   const id = settings.faceId || settings.cmdKey;
@@ -39,29 +40,35 @@ function biometric() {
     .then((c) => { if (c) { settings.cmdKey = b64u(c.rawId); save(); } return c; });
 }
 
-/** Whether a command may go to the car: true after the check (or when none is needed), false if it was cancelled. */
+/** Face ID, run straight from the tap. If it doesn't go through (cancelled, not recognised, or the phone wanted a
+ *  fresh tap), one more chance from a button. Resolves true when it's you. */
+export async function runFaceId(start, header = "Face ID didn't go through") {
+  try { if (await start()) return true; } catch (e) { if (e?.name !== "NotAllowedError") { toast(e?.message || "Face ID isn't available.", "bad"); return false; } }
+  let again = null;
+  const a = await alertController.create({ header, buttons: [{ text: "Cancel", role: "cancel" },
+    { text: "Try again", role: "confirm", handler: () => { again = start(); again.catch(() => {}); } }] });
+  await a.present();
+  if ((await a.onDidDismiss()).role !== "confirm" || !again) return false;
+  try { return !!(await again); } catch { return false; }
+}
+
+/** Whether a command may go to the car: true after the check (or when none is needed), false if it was cancelled.
+ *  Call it first thing after the tap, with nothing awaited before: the phone only lets Face ID start from a tap. */
 export async function verifyCommand(name, label) {
   if (!guarded(name)) return true;
   const parked = !S.data?.connection?.inMotion, locked = S.data?.status?.locked !== false; // unknown counts as locked
   if (name !== "unlock" && !(parked && locked)) return true;
   if (name !== "unlock" && settings.verifyCmds === false) return true;
   if (name !== "unlock" && Date.now() < okUntil) return true; // unlocking asks every time
-  const bio = await canBiometric();
-  let pending = null;
-  const a = await alertController.create({
-    header: label,
-    message: `${name === "unlock" ? "" : "The car is parked and locked. "}${WHY[name]}${bio ? "" : " Only go on if you meant to."}`,
-    buttons: [{ text: "Cancel", role: "cancel" },
-      // the passkey sheet has to start from the tap itself, or the phone won't show it
-      { text: bio ? "Confirm with Face ID" : "Confirm", role: "confirm", handler: () => { if (bio) { pending = biometric(); pending.catch(() => {}); } } }],
-  });
-  await a.present();
-  const r = await a.onDidDismiss();
-  if (r.role !== "confirm") return false;
-  if (pending) {
-    try { if (!(await pending)) return false; }
-    catch (e) { if (e?.name !== "NotAllowedError") toast(e?.message || "Couldn't check it's you.", "bad"); return false; }
+  let ok;
+  if (bio) ok = await runFaceId(biometric);
+  else {
+    // no Face ID on this device: say what it will do, and ask
+    const a = await alertController.create({ header: label, message: `${name === "unlock" ? "" : "The car is parked and locked. "}${WHY[name]} Only go on if you meant to.`,
+      buttons: [{ text: "Cancel", role: "cancel" }, { text: "Go ahead", role: "confirm" }] });
+    await a.present();
+    ok = (await a.onDidDismiss()).role === "confirm";
   }
-  okUntil = Date.now() + WINDOW;
-  return true;
+  if (ok) okUntil = Date.now() + WINDOW;
+  return ok;
 }

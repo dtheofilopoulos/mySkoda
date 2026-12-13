@@ -4,30 +4,24 @@
     <Sheets />
     <Celebrate />
     <ReportViewer />
-    <div v-if="settings.faceLock && lock.locked" class="lockscreen" @click="unlock">
-      <img :src="iconUrl" alt="" />
-      <b>mySkoda is locked</b>
-      <ion-button class="btn" :disabled="lock.busy">Unlock with Face ID</ion-button>
-    </div>
   </ion-app>
 </template>
 <script setup>
-import { IonApp, IonRouterOutlet, IonButton } from "@ionic/vue";
-import { lock, unlock } from "./lib/device.js";
+import { IonApp, IonRouterOutlet } from "@ionic/vue";
+import "./lib/device.js";
 import Sheets from "./components/Sheets.vue";
 import Celebrate from "./components/Celebrate.vue";
 import ReportViewer from "./components/ReportViewer.vue";
 import { runAchievements } from "./lib/achieveRun.js";
-import { watch, computed } from "vue";
-import { S, settings, checkForUpdate, VERSION, iconFile, applyAppIcon } from "./lib/store.js";
+import { watch } from "vue";
+import { S, settings, save, checkForUpdate, VERSION, applyAppIcon } from "./lib/store.js";
 import { checkTripMode } from "./lib/extra.js";
 import { calSoon } from "./lib/share.js";
 import "./lib/sync.js";
 checkForUpdate(true);
 applyAppIcon();
-const iconUrl = computed(() => new URL(iconFile("icon-192.png"), location.href.split("#")[0]).href);
-// try Face ID as soon as the app opens
-if (settings.faceLock) setTimeout(unlock, 400);
+// the Face ID lock for the whole app is gone (it needed iPhone's passkey sheet each time): switch it off where it was on
+if (settings.faceLock) { settings.faceLock = false; save(); }
 // after each refresh: a full charge for a trip goes back to the usual limit once the departure has passed
 watch(() => S.rev, () => { if (S.data) checkTripMode(); if (settings.calToken) calSoon(); });
 // What's new: once, the first time a new major version opens. Not on a fresh install: someone coming from 1.x

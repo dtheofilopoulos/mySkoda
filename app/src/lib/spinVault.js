@@ -57,8 +57,8 @@ export async function enrollSpin() {
   let sec = x?.results?.first ? new Uint8Array(x.results.first) : null;
   if (!sec) {
     let got = null;
-    const b = await alertController.create({ header: "One more Face ID", message: "To finish, Face ID once more.",
-      buttons: [{ text: "Cancel", role: "cancel" }, { text: "Confirm with Face ID", role: "confirm", handler: () => { got = secret(credId, salt); got.catch(() => {}); } }] });
+    const b = await alertController.create({ header: "One more step", message: "Face ID once more, to finish.",
+      buttons: [{ text: "Cancel", role: "cancel" }, { text: "Continue", role: "confirm", handler: () => { got = secret(credId, salt); got.catch(() => {}); } }] });
     await b.present();
     if ((await b.onDidDismiss()).role !== "confirm" || !got) return false;
     try { sec = await got; } catch (e) { if (e?.name === "NotAllowedError") return false; throw e; }
@@ -69,25 +69,29 @@ export async function enrollSpin() {
 }
 export function forgetSpin() { settings.spinVault = null; save(); }
 
-/** The S-PIN after Face ID, from a tap on the alert; "type" if you'd rather type it; null if cancelled. */
-export async function spinByFaceId(label, why = "") {
+/** The S-PIN after Face ID, run straight from the tap (call it with nothing awaited before); "type" if you'd rather
+ *  type it; null if cancelled. */
+export async function spinByFaceId() {
   const v = settings.spinVault; if (!v?.ct) return "type";
-  let pending = null;
-  const a = await alertController.create({
-    header: label, message: `${why ? why + " " : ""}Face ID gives your S-PIN to this one command.`,
-    buttons: [{ text: "Cancel", role: "cancel" }, { text: "Type the S-PIN", role: "type" },
-      { text: "Confirm with Face ID", role: "confirm", handler: () => { pending = secret(v.id, unb64u(v.salt)); pending.catch(() => {}); } }],
-  });
-  await a.present();
-  const r = await a.onDidDismiss();
-  if (r.role === "type") return "type";
-  if (r.role !== "confirm" || !pending) return null;
+  const ask = () => secret(v.id, unb64u(v.salt));
+  let s = null;
+  try { s = await ask(); } catch (e) { if (e?.name !== "NotAllowedError") return "type"; }
+  if (!s) {
+    // cancelled, not recognised, or the phone wanted a fresh tap: try again, or type it this time
+    let again = null;
+    const a = await alertController.create({ header: "Face ID didn't go through", buttons: [{ text: "Cancel", role: "cancel" }, { text: "Type the S-PIN", role: "type" },
+      { text: "Try again", role: "confirm", handler: () => { again = ask(); again.catch(() => {}); } }] });
+    await a.present();
+    const r = (await a.onDidDismiss()).role;
+    if (r === "type") return "type";
+    if (r !== "confirm" || !again) return null;
+    try { s = await again; } catch { return null; }
+    if (!s) return "type";
+  }
   try {
-    const s = await pending; if (!s) throw new Error("no secret");
     const pin = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(v.iv) }, await aesKey(s, "decrypt"), unb64u(v.ct)));
     return /^\d{4}$/.test(pin) ? pin : "type";
-  } catch (e) {
-    if (e?.name === "NotAllowedError") return null; // Face ID cancelled or not recognised
+  } catch {
     toast("Face ID couldn't open the S-PIN: type it this time. If it keeps happening, set it up again in Settings.", "bad");
     return "type";
   }

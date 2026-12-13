@@ -8,7 +8,7 @@ It works in any browser and can be installed on a phone's home screen.<br>
 Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 <p align="center">
-<img alt="Version" src="https://img.shields.io/badge/version-2.1.1-4d8dff">
+<img alt="Version" src="https://img.shields.io/badge/version-2.2.0-4d8dff">
 <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-34d6a0">
 <img alt="App on GitHub Pages" src="https://img.shields.io/badge/app-GitHub%20Pages-1a2d5c">
 <img alt="Bridge on Cloudflare Workers" src="https://img.shields.io/badge/bridge-Cloudflare%20Workers-1a2d5c">
@@ -48,11 +48,11 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Charge limit by weekday**, run by the bridge even with the app closed
 - **Car documents** (insurance, registration, inspection) with photos and expiry reminders, and a **maintenance log** with reminders by date or km
 - **Sync your devices** (end-to-end encrypted), **read-only links** for family, a **Home Assistant** setup, a **calendar feed**, and **more than one car**
-- **Face ID lock**, **privacy mode** for screenshots, and a **count of unseen notifications on the app icon**
+- **Privacy mode** for screenshots, and a **count of unseen notifications on the app icon**
 - **Back up and restore** your logs, notes and settings as one file (the API key isn't included)
 - **Night rate**: an optional cheaper home price and hours, used for every cost in the app
 - **Find anything**: the magnifier at the top searches every section, sheet and setting by the words you'd use ("epass", "logbook", "guests") and opens it, with a way back
-- **Check it's you**: while the car is parked and locked, commands that use its battery (climate, window heating, horn and lights, waking it) ask for Face ID first; unlocking always asks, then needs your S-PIN
+- **Check it's you**: while the car is parked and locked, commands that use its battery (climate, window heating, horn and lights, waking it) run Face ID first, straight from your tap; unlocking always does. Unlocking, locking and auxiliary heating still need your S-PIN, or, if you choose, **Face ID instead of the S-PIN** (kept only encrypted on your iPhone, opened by Face ID)
 - **Škoda account**: who can use the car (main user and guests, and remove a guest), the favourite places in the car's navigation, and your car's owner's manual
 - **A back button wherever you jumped from**: a sheet opened from another returns to it as you left it; a jump to another section (the battery to Charging, a card to the Planner) returns to where you were
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points

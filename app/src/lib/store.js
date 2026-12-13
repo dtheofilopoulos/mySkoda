@@ -3,8 +3,10 @@ import { reactive } from "vue";
 import { toastController, alertController } from "@ionic/vue";
 import { alertCircle, checkmarkCircle, informationCircle } from "ionicons/icons";
 import { nice, rel, weekKm } from "./format.js";
+import { verifyCommand } from "./verify.js";
+import { spinByFaceId } from "./spinVault.js";
 
-export const VERSION = "2.1.1";
+export const VERSION = "2.2.0";
 export const REPO = "https://github.com/dtheofilopoulos/mySkoda";
 const KEY = "myskoda.settings";
 const onPages = /github\.io$/.test(location.hostname);
@@ -367,19 +369,16 @@ export async function act(name, body = {}, label = "Command") {
   const key = GROUPS[name] || name;
   if (!api || S.pending[key]) { S.rev++; return false; }
   const needsPin = ["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin;
+  // Face ID runs straight from the tap: nothing may be awaited before it, or the phone won't start it
   // Face ID in place of the S-PIN, when it's set up (lib/spinVault.js): that Face ID is the check that it's you too
   let viaFace = false;
   if (needsPin && settings.spinVault?.ct) {
-    const { spinByFaceId } = await import("./spinVault.js");
-    const r = await spinByFaceId(label, name === "unlock" ? "Opens the car." : "");
+    const r = await spinByFaceId();
     if (r === null) { S.rev++; return false; }
     if (r !== "type") { body.spin = r; viaFace = true; }
   }
   // opening the car, or drawing on its battery while it's parked and locked: check it's you first (lib/verify.js)
-  if (!viaFace) {
-    const { verifyCommand } = await import("./verify.js");
-    if (!(await verifyCommand(name, label))) { S.rev++; return false; }
-  }
+  if (!viaFace && !(await verifyCommand(name, label))) { S.rev++; return false; }
   if (needsPin && !body.spin) {
     const spin = await askPin(label);
     if (!spin) { S.rev++; return false; }

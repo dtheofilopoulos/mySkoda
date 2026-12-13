@@ -12,7 +12,7 @@ import { withStore, Notifier, b64u, pushReady, vapidPublic, validSub, subscribe,
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "2.1.1";
+export const VERSION = "2.2.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";

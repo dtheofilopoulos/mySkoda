@@ -22,7 +22,7 @@ function go(to) { if (to.startsWith("/")) { S.modal = null; router.push(to); } e
 const groups = [
   { t: "Just added", items: [
     { e: searchOutline, t: "Find anything", s: "The magnifier at the top searches every section and setting by the words you'd use, like \"epass\" or \"logbook\".", go: "find" },
-    { e: lockClosedOutline, t: "Check it's you", s: "Commands that use the battery of a parked, locked car, and unlocking, ask for Face ID first.", go: "settings" },
+    { e: lockClosedOutline, t: "Check it's you", s: "Commands that use the battery of a parked, locked car, and unlocking, run Face ID first; and Face ID can stand in for the S-PIN.", go: "settings" },
     { e: navigateOutline, t: "Plans that know the road", s: "Hills, the speed of each stretch, people, luggage and a roof box all count in where you stop and what you arrive with.", go: "/trips" },
     { e: cashOutline, t: "Motorway tolls", s: "Trip plans add up the tolls on the way in Greece, station by station, with DrivEV Green and the Rio–Antirrio Green e-pass.", go: "/trips" },
     { e: documentTextOutline, t: "Reports as PDF", s: "Monthly and annual reports, the trip logbook and charging history, with your car on every page.", go: "reports" },
@@ -50,7 +50,7 @@ const groups = [
     { e: syncOutline, t: "Sync, family links, calendar, Home Assistant", s: "End-to-end encrypted sync between your devices, and read-only links.", go: "share" } ] },
   { t: "On your iPhone", items: [
     { e: appsOutline, t: "A new app icon", s: "Keep the car or pick a charging bolt in Settings, then add the app to your Home Screen again.", go: "settings" },
-    { e: lockClosedOutline, t: "Face ID lock and privacy mode", s: "Lock the app, or blur where the car is for screenshots.", go: "settings" },
+    { e: lockClosedOutline, t: "Privacy mode", s: "Blur where the car is, the plate and the VIN for screenshots.", go: "settings" },
     { e: notificationsOutline, t: "Count on the app icon", s: "How many notifications you haven't seen yet.", go: "settings" } ] },
 ];
 </script>

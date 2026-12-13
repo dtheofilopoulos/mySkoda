@@ -110,8 +110,6 @@
         <ion-toggle slot="end" :checked="settings.verifyCmds !== false" @ionChange="(e) => { settings.verifyCmds = e.detail.checked; if (!e.detail.checked) settings.cmdKey = ''; save(); }" aria-label="Check it's you before car commands" /></ion-item>
       <ion-item v-if="vaultOk"><ion-icon slot="start" :icon="keyOutline" /><ion-label class="ion-text-wrap">Face ID instead of the S-PIN<span class="sub">{{ settings.spinVault?.ct ? "On: unlocking, locking and auxiliary heating ask Face ID, not the S-PIN. It's kept on this phone, encrypted with a key only Face ID gives; never in backups or sync" : "Type your S-PIN once; it's kept on this phone encrypted with a key only Face ID gives (a passkey), never in backups or sync. Needs iOS 18 or later" }}</span></ion-label>
         <ion-toggle slot="end" :key="'v' + vRev" :checked="!!settings.spinVault?.ct" @ionChange="(e) => spinToggle(e.detail.checked)" aria-label="Face ID instead of the S-PIN" /></ion-item>
-      <ion-item v-if="faceSupported()"><ion-icon slot="start" :icon="lockClosedOutline" /><ion-label class="ion-text-wrap">Lock with Face ID<span class="sub">When the app opens, and after 5 minutes away. iPhone shows a passkey sheet first: web apps can only reach Face ID that way</span></ion-label>
-        <ion-toggle slot="end" :key="'f' + fRev" :checked="!!settings.faceLock" @ionChange="(e) => faceToggle(e.detail.checked)" aria-label="Lock with Face ID" /></ion-item>
       <ion-item><ion-icon slot="start" :icon="eyeOffOutline" /><ion-label class="ion-text-wrap">Privacy mode<span class="sub">Blur where the car is, the plate and the VIN, for screenshots</span></ion-label>
         <ion-toggle slot="end" v-model="settings.privacy" @ionChange="save" aria-label="Privacy mode" /></ion-item>
     </ion-list>
@@ -136,11 +134,11 @@ import { canSpeak, setSpeak } from "../../lib/speak.js";
 import TollPasses from "../TollPasses.vue";
 import { computed, reactive, ref, onBeforeUnmount, onMounted } from "vue";
 import { IonList, IonItem, IonInput, IonLabel, IonIcon, IonButton, IonToggle, IonSelect, IonSelectOption, IonSegment, IonSegmentButton } from "@ionic/vue";
-import { shieldCheckmarkOutline, volumeHighOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, lockClosedOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
+import { shieldCheckmarkOutline, volumeHighOutline, micOutline, keyOutline, personCircleOutline, cloudDownloadOutline, cloudUploadOutline, notificationsOutline, calendarOutline, notificationsCircleOutline, eyeOffOutline, shareSocialOutline, carSportOutline, syncOutline, mapOutline, appsOutline } from "ionicons/icons";
 import { N, checkNotify } from "../../lib/notify.js";
 import { NETWORKS } from "../../lib/registry.js";
 import { forgetAll } from "../../lib/share.js";
-import { badgeSupported, setBadge, faceSupported, enableLock, disableLock } from "../../lib/device.js";
+import { badgeSupported, setBadge } from "../../lib/device.js";
 import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
 import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow, applyAppIcon } from "../../lib/store.js";
@@ -183,12 +181,7 @@ async function signIn() {
   finally { signing.value = false; }
 }
 checkNotify();
-const fRev = ref(0);
 function toggleNet(id) { const set = new Set(settings.networks || []); set.has(id) ? set.delete(id) : set.add(id); settings.networks = [...set]; save(); }
-async function faceToggle(on) {
-  try { if (on) { await enableLock(); toast("Face ID lock on", "ok"); } else { disableLock(); toast("Face ID lock off", "ok"); } }
-  catch (e) { if (e?.name !== "NotAllowedError") toast(e.message || "Couldn't set up Face ID.", "bad"); settings.faceLock = false; fRev.value++; }
-}
 const fileIn = ref(null);
 const backup = () => shareFile(`mySkoda-backup-${new Date().toISOString().slice(0, 10)}.json`, backupJson(), "application/json");
 const pickFile = () => fileIn.value?.click();

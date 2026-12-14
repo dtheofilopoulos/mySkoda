@@ -84,7 +84,7 @@
         <div class="stats">
           <div class="stat"><div class="k">Distance</div><div class="v">{{ num(plan.dist) }} km</div><div class="s">{{ round ? "there and back" : "one way" }}</div></div>
           <div class="stat"><div class="k">{{ plan.needStop ? "Door to door" : "Drive" }}</div><div class="v">{{ routeMin ? minutes(Math.round(tripMin())) : "—" }}</div><div class="s">{{ arrive ? `arrive about ${arrive}` : round ? "each way" : "by road" }}</div></div>
-          <div class="stat"><div class="k">Battery</div><div class="v" :class="plan.tooFar ? 'tbad' : plan.enough ? 'tok' : 'twarn'">{{ plan.tooFar ? "100 %+" : plan.needPct + " %" }}</div><div class="s">needed · now {{ num(plan.soc) }} %</div></div>
+          <div class="stat"><div class="k">Battery</div><div class="v" :class="arrivePct < (plan.reservePct || 0) ? 'twarn' : 'tok'">{{ usedText }}</div><div class="s">{{ battLine }}</div></div>
           <div class="stat"><div class="k">Cost</div><div class="v">{{ cost.total != null ? "≈" + money(cost.total) : "—" }}</div><div class="s">{{ cost.sub }}</div></div>
         </div>
         <div v-if="routeMin && (plan.needStop || traffic.mins >= 5)" class="muted small foot tt">{{ minutes(Math.round(routeMin)) }} driving{{ traffic.mins >= 5 ? ` + ${minutes(traffic.mins)} usual traffic` : "" }}{{ plan.needStop ? ` + ${minutes(Math.round(chargeMin()))} at ${legs.length || "the"} charging stop${legs.length === 1 ? "" : "s"}` : "" }}{{ round ? ", each way" : "" }}</div>
@@ -550,7 +550,7 @@ function tripPdf() {
   openReport({
     title: "Trip plan", period: `${where} · ${dated.value ? "leaving " + day : "leaving now"}`, file: `Trip plan ${where}.html`,
     stats: [["Distance", `${num(pl.dist)} km${round.value ? " return" : ""}`], [legs.value.length ? "Door to door" : "Drive", routeMin.value ? minutes(Math.round(tripMin())) : "–"], ["Arrive", arrive.value || "–"],
-      ["Charging stops", String(legs.value.length)], ["Battery needed", pl.tooFar ? "100 %+" : `${pl.needPct} %`], ["Cost", cost.value.total != null ? money(cost.value.total) : "–"]],
+      ["Charging stops", String(legs.value.length)], ["Battery used", usedText.value], ["Arrive with", `${arrivePct.value} %`], ["Cost", cost.value.total != null ? money(cost.value.total) : "–"]],
     notes: [`${verdict.value.title}. ${verdict.value.sub}`,
       routeMin.value && legs.value.length ? `Door to door: ${minutes(Math.round(routeMin.value))} driving${traffic.value?.mins >= 5 ? `, ${minutes(traffic.value.mins)} usual traffic` : ""} and ${minutes(Math.round(chargeMin()))} at the charging stops (charging plus about ${STOP_EXTRA} minutes each to get in and out). Apple Maps' and Google Maps' arrival time leaves the charging out.` : null,
       wx.value ? `Weather: ${wxLines.value.map((h) => h.text).join("; ") || "no bad weather on the way"}${wxTemps.value ? ", " + wxTemps.value : ""}.` : null,
@@ -584,6 +584,11 @@ const leaveAt = () => (dated.value && leave.value ? new Date(leave.value) : new 
 // to leave the road, park, plug in and get back on, as the stops were chosen with)
 const STOP_EXTRA = 8;
 const chargeMin = () => legs.value.reduce((a, l) => a + l.mins + STOP_EXTRA, 0) || (plan.value?.needStop ? 30 : 0);
+// the battery the trip itself uses (not with the spare you keep), and what you'd arrive with
+// past one full battery, a percentage reads oddly ("187 %"): the energy instead
+const usedText = computed(() => { const pl = plan.value, p = pl?.drivePct ?? 0; return p > 100 ? `${num(Math.round(pl.needKwh))} kWh` : p < 1 ? "<1 %" : `${p} %`; });
+const arrivePct = computed(() => { const pl = plan.value; if (!pl) return 0; return legs.value.length ? Math.max(0, Math.round(lastLeg.value.arrive)) : Math.max(0, Math.round(pl.soc - pl.drivePct)); });
+const battLine = computed(() => { const pl = plan.value; if (!pl) return ""; return `${pl.drivePct > 100 ? `≈${num(pl.drivePct / 100, 1)} full batteries` : "used"} · ${round.value && !legs.value.length ? "back with" : "arrive with"} ${arrivePct.value} %${legs.value.length ? ` after ${legs.value.length} stop${legs.value.length > 1 ? "s" : ""}` : ` (now ${num(pl.soc)} %)`}`; });
 const tripMin = () => (routeMin.value || 0) + (traffic.value?.mins || 0) + chargeMin();
 const arrive = computed(() => {
   if (!routeMin.value) return "";

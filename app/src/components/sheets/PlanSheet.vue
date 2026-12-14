@@ -126,7 +126,7 @@
       <!-- then off you go, stops and all -->
       <template v-if="dest">
         <div class="btnrow nav2">
-          <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id)" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
+          <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id, noTolls ? 'tolls' : '')" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
         <div class="acts">
           <button class="act" :disabled="carSend.busy" @click="sendToCar"><ion-icon :icon="carOutline" />{{ carSend.busy ? "Sending…" : "To the car" }}<span class="beta">Beta</span></button>
@@ -251,7 +251,7 @@ import { T, loadTolls, tollsFor, myPasses } from "../../lib/tolls.js";
 const q = ref(""), km = ref(""), round = ref(false), results = ref([]), routeNote = ref("");
 const pad = (n) => String(n).padStart(2, "0");
 const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const leave = ref(local(nextDeparture().at)), dated = ref(true), name = ref(""), dest = ref(null), auto = ref(false);
+const leave = ref(local(nextDeparture().at)), dated = ref(false), name = ref(""), dest = ref(null), auto = ref(false);
 // opened from the Planner: fill in the saved trip
 if (!N.checked) checkNotify();
 const editing = S.modal === "plan" && typeof S.modalArg === "string" ? getTrip(S.modalArg) : null;
@@ -279,14 +279,18 @@ async function search() {
 }
 async function pick(r) {
   results.value = []; q.value = r.name || r.display_name.split(",")[0];
-  const p = S.data?.position, to = { lat: Number(r.lat), lon: Number(r.lon) };
-  dest.value = to;
+  const to = { lat: Number(r.lat), lon: Number(r.lon) };
+  dest.value = to; await measure();
+}
+// the distance and drive time of the road to the place (the toll-free one when avoiding tolls)
+async function measure() {
+  const p = S.data?.position, to = dest.value; if (!to) return;
   if (!p?.lat) { routeNote.value = "The car's position isn't known, so type the distance."; return; }
   try {
     // the same road the weather, tolls and charging stops use: asked for once
     const road = await roadFor(p, `${p.lat},${p.lon}>${to.lat},${to.lon}`);
     if (!(road?.km > 0)) throw new Error();
-    km.value = String(Math.round(road.km)); routeMin.value = road.minutes; routeEst.value = false; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(road.minutes))}.`;
+    km.value = String(Math.round(road.km)); routeMin.value = road.minutes; routeEst.value = false; routeNote.value = `By road${noTolls.value ? " without tolls" : ""} from where the car is parked: ${km.value} km, about ${minutes(Math.round(road.minutes))}.`;
   } catch {
     // no route server answered: the distance and the time from the straight line, marked as estimates
     const k = (distanceM(p, to) * 1.25) / 1000; km.value = String(Math.round(k));
@@ -296,12 +300,15 @@ async function pick(r) {
 let lastKey = "", lineFor = "", line = null, linePending = null, pendingFor = "";
 // one road route for the weather, the tolls and the charging stops, fetched once
 const roadShown = ref(null);
+// avoiding tolls (Trip options): every part of the plan uses the toll-free road instead
+const noTolls = computed(() => settings.tripNoTolls === true);
 async function roadFor(p, where) {
-  if (lineFor === where) return line;
-  if (pendingFor !== where) { pendingFor = where; linePending = routeLine(p, dest.value).finally(() => { if (pendingFor === where) pendingFor = ""; }); }
+  const nt = noTolls.value, k = where + (nt ? "|notoll" : "");
+  if (lineFor === k) return line;
+  if (pendingFor !== k) { pendingFor = k; linePending = routeLine(p, dest.value, nt ? "toll" : "").finally(() => { if (pendingFor === k) pendingFor = ""; }); }
   const l = await linePending;
-  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) {
-    line = l; lineFor = where; roadShown.value = markRaw(l);
+  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}` && nt === noTolls.value) {
+    line = l; lineFor = k; roadShown.value = markRaw(l);
     // the road came through after all (a later try for the stops or the map): the real distance and time replace the estimate
     if (routeEst.value && l?.km > 0) { km.value = String(Math.round(l.km)); routeMin.value = l.minutes; routeEst.value = false; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(l.minutes))}.`; }
   }
@@ -344,10 +351,10 @@ let wxData = null;
 const climateOpts = () => ({ cabin: Number(S.temp ?? S.data?.climate?.targetC ?? 21), kmh: speed.value || 90, cons: consumption({ speed: speed.value }).v, heatPump: !!settings.heatPump, off: settings.tripClimate === false });
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
 let wxKey = "";
-watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value, S.temp, settings.tripClimate, settings.heatPump], async () => {
+watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value, S.temp, settings.tripClimate, settings.heatPump, noTolls.value], async () => {
   const p = S.data?.position;
   if (!dest.value || !p?.lat) { wx.value = null; return; }
-  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}|${S.temp}|${settings.tripClimate !== false}|${!!settings.heatPump}`; if (k === wxKey) return; wxKey = k;
+  const k = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}@${Math.round(departMs() / 36e5)}|${S.temp}|${settings.tripClimate !== false}|${!!settings.heatPump}|${noTolls.value}`; if (k === wxKey) return; wxKey = k;
   wxLoading.value = true; wxErr.value = "";
   try {
     const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
@@ -374,7 +381,7 @@ const passText = computed(() => {
 const tolls = ref(null), tollsLoading = ref(false), tollsOpen = ref(false), tollsErr = ref("");
 loadTolls().catch(() => {}); // start now, while the road is still being worked out
 const inGreece = (l) => l?.pts?.some((p) => p.lat > 34.7 && p.lat < 41.8 && p.lon > 19.3 && p.lon < 28.3);
-watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGreen, JSON.stringify(settings.tollPasses || null), dated.value, leave.value], async () => {
+watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGreen, JSON.stringify(settings.tollPasses || null), dated.value, leave.value, noTolls.value], async () => {
   const p = S.data?.position;
   if (!dest.value || !p?.lat) { tolls.value = null; return; }
   const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
@@ -388,9 +395,9 @@ watch(() => [dest.value?.lat, dest.value?.lon, settings.drivEV, settings.rioGree
 }, { immediate: true });
 // the same trip avoiding tolls: how much longer, and what it saves (tolls less the extra energy)
 const noToll = ref(null);
-watch(() => [tolls.value?.total, dest.value?.lat], async () => {
+watch(() => [tolls.value?.total, dest.value?.lat, noTolls.value], async () => {
   noToll.value = null;
-  const t = tolls.value, p = S.data?.position; if (!t?.n || !t.total || !dest.value || !p?.lat || !roadShown.value) return;
+  const t = tolls.value, p = S.data?.position; if (noTolls.value) return; if (!t?.n || !t.total || !dest.value || !p?.lat || !roadShown.value) return;
   const want = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`;
   try {
     const alt = await routeLine(p, dest.value, "toll");
@@ -412,10 +419,10 @@ const tollSub = computed(() => {
 });
 // where to stop for a charge: every fast charger along the road, then the stops leg after leg
 const cands = ref([]), stopsLoading = ref(false), stopsErr = ref(""), picks = ref([]);
-watch(() => [dest.value?.lat, dest.value?.lon, plan.value?.needStop, settings.pitStops], async () => {
+watch(() => [dest.value?.lat, dest.value?.lon, plan.value?.needStop, settings.pitStops, noTolls.value], async () => {
   const p = S.data?.position, pl = plan.value;
   if (!dest.value || !p?.lat || !pl?.needStop) { cands.value = []; return; }
-  const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${settings.pitStops !== false}`; if (key === lastKey) return; lastKey = key;
+  const where = `${p.lat},${p.lon}>${dest.value.lat},${dest.value.lon}`, key = `${where}|${settings.pitStops !== false}|${noTolls.value}`; if (key === lastKey) return; lastKey = key;
   stopsLoading.value = true; stopsErr.value = ""; picks.value = [];
   try { const road = await roadFor(p, where); cands.value = await chargersAlong(road, settings.pitStops !== false); remember(cands.value.filter((c) => c.registry)); }
   catch (e) { cands.value = []; stopsErr.value = e.message || "Couldn't look along the road."; }
@@ -426,15 +433,17 @@ const legReach = computed(() => { const pl = plan.value; return pl ? ((chargeTo.
 // the charge you want left whenever you pull in at a stop (Settings), never less than your spare
 const stopMin = computed(() => Math.max(Number(settings.stopMinPct) || 20, plan.value?.reservePct || 0));
 // the least you charge to at any stop (Settings › Trip options): 80 % unless you pick more
+watch(noTolls, () => { if (dest.value) measure(); });
 // the trip options: what's set, as chips, and the on/off ones
 const optsOpen = ref(false);
 const optChips = computed(() => [`${settings.reservePct} % spare`, `stops ${stopMin.value}→${chargeTo.value} %`, settings.tripClimate === false ? "climate off" : "climate on",
   `${Number(settings.tripPeople) || 1} ${(Number(settings.tripPeople) || 1) > 1 ? "people" : "person"}`, Number(settings.tripLuggage) ? (Number(settings.tripLuggage) > 60 ? "full boot" : "bags") : null,
-  settings.tripRoof ? "roof load" : null, settings.pitStops !== false ? "pit stops only" : "any charger"].filter(Boolean));
+  settings.tripRoof ? "roof load" : null, noTolls.value ? "no tolls" : null, settings.pitStops !== false ? "pit stops only" : "any charger"].filter(Boolean));
 const flip = (k, def) => () => { settings[k] = !(def ? settings[k] !== false : !!settings[k]); save(); };
 const optToggles = computed(() => [
   { k: "climate", label: "Climate", on: settings.tripClimate !== false, flip: flip("tripClimate", true) },
   { k: "roof", label: "Roof box or bikes", on: !!settings.tripRoof, flip: flip("tripRoof", false) },
+  { k: "notoll", label: "Avoid tolls", on: noTolls.value, flip: flip("tripNoTolls", false) },
   { k: "pit", label: "Pit stops only", on: settings.pitStops !== false, flip: flip("pitStops", true) },
 ]);
 // what the trip takes beyond your usual consumption, in one row: the climate, the road (hills, speed, load), the weather

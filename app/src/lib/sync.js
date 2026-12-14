@@ -13,7 +13,7 @@ export function newCode() { const r = crypto.getRandomValues(new Uint8Array(20))
 const norm = (code) => String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 // settings worth syncing (never the key, the sign-in, the lock or this sync itself)
-const SYNC_SETTINGS = ["carName", "plate", "priceAc", "priceDc", "batteryKwh", "currency", "nightPrice", "nightStart", "nightEnd", "petrolPrice", "petrolL100", "fuelType", "fuelAuto", "reservePct", "drivEV", "rioGreen", "tollPasses", "speak", "stopMinPct", "stopChargePct", "tripPeople", "tripLuggage", "tripRoof", "heatPump", "tripClimate", "verifyCmds",
+const SYNC_SETTINGS = ["carName", "plate", "priceAc", "priceDc", "batteryKwh", "currency", "nightPrice", "nightStart", "nightEnd", "petrolPrice", "petrolL100", "fuelType", "fuelAuto", "reservePct", "drivEV", "rioGreen", "tollPasses", "speak", "stopMinPct", "stopChargePct", "tripPeople", "tripLuggage", "tripRoof", "tripNoTolls", "heatPump", "tripClimate", "verifyCmds",
   "nightFrom", "nightTo", "plugPct", "plugAt", "limitRules", "networks", "monthBudget", "officialKm", "theme", "notifyEvents", "mapsApp", "goals"];
 // not synced: this phone's own bookkeeping and caches, rebuilt on each device (several of them change every time the
 // app opens, which would otherwise make every other device take them in, again and again)

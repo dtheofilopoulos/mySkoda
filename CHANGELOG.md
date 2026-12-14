@@ -12,9 +12,11 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Starting after an update could stop at a blank screen**: the phone could keep an earlier copy of the page, which named app files a newer release had already removed. Now the page comes from the web first (the copy on the phone only offline, or after 4 seconds without an answer), the app files of the last 14 days of releases stay published, and a part that won't load starts the app again, fresh. If the app's code doesn't load at all, it clears mySkoda's own cached files and starts once more; if even that fails, it says so with a Try again button instead of a blank screen.
 
 ### Added
+- **Avoid tolls** (Trip options in Plan a trip): the whole plan takes the toll-free road, so the distance, drive time, battery, charging stops, weather and tolls are worked out for it, and Google Maps or Apple Maps opens with tolls avoided. It stays on for the next plan until you turn it off.
 - **Škoda Club** (Car details, or Find): your points, your badges, the challenges and rewards, and the daily check-in with this week's days, one tap to check in (beta: Škoda never published what its app sends for it).
 
 ### Changed
+- **Plan a trip leaves now by default**: a new plan starts on Now; tap Later to pick when you leave. Saved trips keep their own date.
 - **"Where to?" one tap shorter**: on the Planner (a clear search field in the card) and on the Location map you type the place right there; pick it from the suggestions and the plan for it opens straight away, with the route, battery, stops and cost already worked out. "Plan by distance instead" is still there for a trip without a place.
 - **Climate as a ring**: the cabin temperature on a ring from cold blue to warm red with the setting marked, − and + either side or drag round it, the outside temperature under it, the window heating in its gap, and one big Start (or Stop) button.
 - **Location map first**: the map edge to edge, showing the walk from you to the car when you're near it; "Where to?" and quick chips (Plan a trip, Chargers, How far, Parking note) on top of it; the car at the bottom with its address and how far away, Honk and Flash, walking directions and share.

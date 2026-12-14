@@ -14,6 +14,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Škoda Club** (Car details, or Find): your points, your badges, the challenges and rewards, and the daily check-in with this week's days, one tap to check in (beta: Škoda never published what its app sends for it).
 
 ### Changed
+- **"Where to?" one tap shorter**: on the Planner and on the Location map you type the place right there; pick it from the suggestions and the plan for it opens straight away, with the route, battery, stops and cost already worked out. "Plan by distance instead" is still there for a trip without a place.
 - **Climate as a ring**: the cabin temperature on a ring from cold blue to warm red with the setting marked, − and + either side or drag round it, the outside temperature under it, the window heating in its gap, and one big Start (or Stop) button.
 - **Location map first**: the map edge to edge, showing the walk from you to the car when you're near it; "Where to?" and quick chips (Plan a trip, Chargers, How far, Parking note) on top of it; the car at the bottom with its address and how far away, Honk and Flash, walking directions and share.
 - **The car, bigger**: on a phone held upright the car on the dashboard is shown large, its front in view and the rest running off the edge.

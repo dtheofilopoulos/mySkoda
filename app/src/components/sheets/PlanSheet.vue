@@ -254,7 +254,9 @@ const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 const leave = ref(local(nextDeparture().at)), dated = ref(true), name = ref(""), dest = ref(null), auto = ref(false);
 // opened from the Planner: fill in the saved trip
 if (!N.checked) checkNotify();
-const editing = S.modal === "plan" && S.modalArg ? getTrip(S.modalArg) : null;
+const editing = S.modal === "plan" && typeof S.modalArg === "string" ? getTrip(S.modalArg) : null;
+// opened with a place already picked (the Planner's own "Where to?"): straight to the plan for it
+const picked = S.modal === "plan" && S.modalArg && typeof S.modalArg === "object" && S.modalArg.pick ? S.modalArg.pick : null;
 if (editing) {
   q.value = editing.place || ""; km.value = String(editing.km); round.value = editing.round; name.value = editing.name;
   dated.value = !!editing.when; if (editing.when) leave.value = local(new Date(editing.when)); auto.value = !!editing.auto;
@@ -289,6 +291,7 @@ async function pick(r) {
     routeMin.value = null; km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
   }
 }
+if (picked) pick(picked);
 let lastKey = "", lineFor = "", line = null, linePending = null, pendingFor = "";
 // one road route for the weather, the tolls and the charging stops, fetched once
 const roadShown = ref(null);

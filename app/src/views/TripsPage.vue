@@ -11,11 +11,7 @@
         </ion-segment>
 
         <template v-if="tab === 'planned' || !X()">
-          <button class="card where" @click="openModal('plan')">
-            <span class="w-ic"><ion-icon :icon="navigateOutline" /></span>
-            <span class="grow"><b>Where to?</b><span class="muted small">How much charge you need, where to stop, when to plug in</span></span>
-            <ion-icon :icon="chevronForward" class="muted" />
-          </button>
+          <WhereTo />
           <template v-if="planned.upcoming.length">
             <div class="h">Coming up</div>
             <ion-list class="inset" lines="full">
@@ -101,6 +97,7 @@
 import { useRoute } from "vue-router";
 import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
+import WhereTo from "../components/WhereTo.vue";
 import { onIonViewWillEnter } from "@ionic/vue";
 import { IonPage, IonContent, IonList, IonItem, IonLabel, IonIcon, IonButton, IonSegment, IonSegmentButton } from "@ionic/vue";
 import { chevronBack, chevronForward, warningOutline, documentTextOutline, calendarOutline, bookmarkOutline, navigateOutline } from "ionicons/icons";
@@ -203,10 +200,6 @@ const tripCost = (x) => (x.km && x.electric > 3 && kwhPrice.value ? (x.km * x.el
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 .nav { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; background: var(--surface2); color: var(--accent); font-size: 18px; }
 .chip { border: 0; }
-.where { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; border: 0; color: inherit; font: inherit; cursor: pointer; padding: var(--s4); }
-.where .w-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--grad); color: #fff; font-size: 22px; flex: none; }
-.where .grow { flex: 1; display: grid; gap: 2px; }
-.where b { font-size: 18px; }
 .trip-acts { display: flex; gap: var(--s2); margin-top: var(--s2); flex-wrap: wrap; }
 .trip-km { align-self: flex-start; margin-top: 12px; white-space: nowrap; }
 .trip-when { white-space: nowrap; }

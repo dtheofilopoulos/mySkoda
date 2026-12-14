@@ -11,7 +11,7 @@
         <div v-else class="lmap">
           <iframe v-if="entered" class="gmap pv" title="Where the car is parked" loading="lazy" referrerpolicy="no-referrer-when-downgrade" :src="mapSrc"></iframe>
           <div class="lmap-top">
-            <button class="lsearch" @click="openModal('plan')"><ion-icon :icon="searchOutline" /><span>Where to?</span></button>
+            <div class="lsearch-w"><WhereTo pill /></div>
             <div class="lchips">
               <button class="lchip acc" @click="openModal('plan')"><ion-icon :icon="navigateOutline" />Plan a trip</button>
               <button class="lchip" @click="jump('ch')"><ion-icon :icon="flashOutline" />Chargers</button>
@@ -116,6 +116,7 @@
   </ion-page>
 </template>
 <script setup>
+import WhereTo from "../components/WhereTo.vue";
 import Illus from "../components/Illus.vue";
 import { computed, ref, watch } from "vue";
 import { onIonViewDidEnter } from "@ionic/vue";
@@ -130,7 +131,7 @@ import { defineAsyncComponent } from "vue";
 const ReachMap = defineAsyncComponent(() => import("../components/ReachMap.vue"));
 import { alarmOutline } from "ionicons/icons";
 import { IonPage, IonContent, IonIcon, IonButton } from "@ionic/vue";
-import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, shareOutline, searchOutline, walkOutline, radioButtonOnOutline } from "ionicons/icons";
+import { locationOutline, megaphoneOutline, bulbOutline, navigateOutline, shareOutline, walkOutline, radioButtonOnOutline } from "ionicons/icons";
 import AppHeader from "../components/AppHeader.vue";
 import Refresher from "../components/Refresher.vue";
 import { S, act, has, ago, carName, toast, settings, safeJson, money, openModal, busy } from "../lib/store.js";
@@ -244,9 +245,7 @@ async function share() {
 .lmap .gmap { height: min(68vh, 560px); border-radius: 0; }
 .lmap-top { position: absolute; top: var(--s3); left: var(--s3); right: 0; display: grid; gap: 10px; pointer-events: none; }
 .lmap-top > * { pointer-events: auto; }
-.lsearch { display: flex; align-items: center; gap: 10px; margin-right: var(--s3); height: 46px; padding: 0 16px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent); border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--muted); font: inherit; font-size: 16px; cursor: pointer; box-shadow: var(--shadow); }
-.lsearch ion-icon { font-size: 20px; color: var(--text); }
+.lsearch-w { margin-right: var(--s3); display: grid; gap: 6px; }
 .lchips { display: flex; gap: 8px; overflow-x: auto; padding-right: var(--s3); scrollbar-width: none; } .lchips::-webkit-scrollbar { display: none; }
 .lchip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
   background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }

@@ -5,6 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Drive time missing in Plan a trip**: when the free route server was busy, the plan showed "—" for the drive and guessed the distance. It now asks a second free route server (OpenStreetMap Germany's), and only if neither answers estimates the distance and the drive time, says so, and swaps in the real road once it comes through. A trip typed as a distance gets an estimated drive time too.
 - **Battery in Plan a trip**: it showed what you need with the spare you keep added in ("24 %" for 9 km across Athens). It now shows what the trip itself uses ("3 %") and what you'd arrive with ("arrive with 56 %"); past a full battery, the energy in kWh and how many batteries' worth. The spare still decides whether you can just go.
 - **The app restarted by itself** with device sync on: each device's own caches (fuel prices, charger memory, toll list and others) were synced too, and a background sync that brought anything new restarted the app, so two devices (or the Home Screen app and Safari) kept restarting each other. Caches no longer sync, and a background sync never restarts the app: what it brings takes effect the next time the app opens.
 - **No update restart while you're using the app**: a newer build is taken in only as the app opens, or when you come back to it after 5 minutes or more away.
@@ -14,7 +15,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Škoda Club** (Car details, or Find): your points, your badges, the challenges and rewards, and the daily check-in with this week's days, one tap to check in (beta: Škoda never published what its app sends for it).
 
 ### Changed
-- **"Where to?" one tap shorter**: on the Planner and on the Location map you type the place right there; pick it from the suggestions and the plan for it opens straight away, with the route, battery, stops and cost already worked out. "Plan by distance instead" is still there for a trip without a place.
+- **"Where to?" one tap shorter**: on the Planner (a clear search field in the card) and on the Location map you type the place right there; pick it from the suggestions and the plan for it opens straight away, with the route, battery, stops and cost already worked out. "Plan by distance instead" is still there for a trip without a place.
 - **Climate as a ring**: the cabin temperature on a ring from cold blue to warm red with the setting marked, − and + either side or drag round it, the outside temperature under it, the window heating in its gap, and one big Start (or Stop) button.
 - **Location map first**: the map edge to edge, showing the walk from you to the car when you're near it; "Where to?" and quick chips (Plan a trip, Chargers, How far, Parking note) on top of it; the car at the bottom with its address and how far away, Honk and Flash, walking directions and share.
 - **The car, bigger**: on a phone held upright the car on the dashboard is shown large, its front in view and the rest running off the edge.

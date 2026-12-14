@@ -28,7 +28,7 @@
         <input slot="end" class="dt" type="datetime-local" v-model="leave" />
       </ion-item>
     </ion-list>
-    <p v-if="routeNote && !routeMin" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
+    <p v-if="routeNote && (!routeMin || routeEst)" class="muted small" style="margin:0 var(--s1)">{{ routeNote }}</p>
 
     <!-- 2. how it plans: what's set, as chips; tap to change -->
     <div class="opts card" :class="{ open: optsOpen }">
@@ -83,7 +83,7 @@
         </div>
         <div class="stats">
           <div class="stat"><div class="k">Distance</div><div class="v">{{ num(plan.dist) }} km</div><div class="s">{{ round ? "there and back" : "one way" }}</div></div>
-          <div class="stat"><div class="k">{{ plan.needStop ? "Door to door" : "Drive" }}</div><div class="v">{{ routeMin ? minutes(Math.round(tripMin())) : "—" }}</div><div class="s">{{ arrive ? `arrive about ${arrive}` : round ? "each way" : "by road" }}</div></div>
+          <div class="stat"><div class="k">{{ plan.needStop ? "Door to door" : "Drive" }}</div><div class="v">{{ routeMin ? minutes(Math.round(tripMin())) : "—" }}</div><div class="s">{{ arrive ? `arrive about ${arrive}` : round ? "each way" : routeEst ? "estimated" : "by road" }}</div></div>
           <div class="stat"><div class="k">Battery</div><div class="v" :class="arrivePct < (plan.reservePct || 0) ? 'twarn' : 'tok'">{{ usedText }}</div><div class="s">{{ battLine }}</div></div>
           <div class="stat"><div class="k">Cost</div><div class="v">{{ cost.total != null ? "≈" + money(cost.total) : "—" }}</div><div class="s">{{ cost.sub }}</div></div>
         </div>
@@ -286,12 +286,13 @@ async function pick(r) {
     // the same road the weather, tolls and charging stops use: asked for once
     const road = await roadFor(p, `${p.lat},${p.lon}>${to.lat},${to.lon}`);
     if (!(road?.km > 0)) throw new Error();
-    km.value = String(Math.round(road.km)); routeMin.value = road.minutes; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(road.minutes))}.`;
+    km.value = String(Math.round(road.km)); routeMin.value = road.minutes; routeEst.value = false; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(road.minutes))}.`;
   } catch {
-    routeMin.value = null; km.value = String(Math.round((distanceM(p, to) * 1.25) / 1000)); routeNote.value = "Road distance unavailable; estimated from the straight line.";
+    // no route server answered: the distance and the time from the straight line, marked as estimates
+    const k = (distanceM(p, to) * 1.25) / 1000; km.value = String(Math.round(k));
+    routeMin.value = roughMin(k); routeEst.value = true; routeNote.value = "The route servers didn't answer, so the distance and time are estimates from the straight line.";
   }
 }
-if (picked) pick(picked);
 let lastKey = "", lineFor = "", line = null, linePending = null, pendingFor = "";
 // one road route for the weather, the tolls and the charging stops, fetched once
 const roadShown = ref(null);
@@ -299,11 +300,19 @@ async function roadFor(p, where) {
   if (lineFor === where) return line;
   if (pendingFor !== where) { pendingFor = where; linePending = routeLine(p, dest.value).finally(() => { if (pendingFor === where) pendingFor = ""; }); }
   const l = await linePending;
-  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) { line = l; lineFor = where; roadShown.value = markRaw(l); }
+  if (where === `${S.data?.position?.lat},${S.data?.position?.lon}>${dest.value?.lat},${dest.value?.lon}`) {
+    line = l; lineFor = where; roadShown.value = markRaw(l);
+    // the road came through after all (a later try for the stops or the map): the real distance and time replace the estimate
+    if (routeEst.value && l?.km > 0) { km.value = String(Math.round(l.km)); routeMin.value = l.minutes; routeEst.value = false; routeNote.value = `By road from where the car is parked: ${km.value} km, about ${minutes(Math.round(l.minutes))}.`; }
+  }
   return l;
 }
 // the road's average speed (from the route), so the plan uses what the car uses at that speed
-const routeMin = ref(editing?.mins ?? null);
+// a rough drive time when no route server answers: town, mixed, then motorway average speeds
+const roughMin = (k) => Math.round((k / (k < 30 ? 38 : k < 120 ? 62 : 88)) * 60);
+const routeMin = ref(editing?.mins ?? null), routeEst = ref(!!editing?.est);
+// only a distance typed in (no place): a rough time for it, so the drive and arrival still show
+watch(km, (v) => { if (dest.value || (routeMin.value && !routeEst.value)) return; const k = dec(v); routeMin.value = k > 0 ? roughMin(k) : null; routeEst.value = k > 0; }, { immediate: true });
 const speed = computed(() => (routeMin.value > 0 && dec(km.value) > 0 ? dec(km.value) / (routeMin.value / 60) : null));
 // what this road takes beyond its length: the hills, the speed of each stretch, what's in the car, a roof box
 const profile = ref(null);
@@ -628,7 +637,7 @@ const cost = computed(() => {
 });
 function saveIt() {
   const t = saveTrip({ id: editing?.id, name: name.value.trim() || q.value.trim() || `${km.value} km trip`, place: q.value.trim() || null, lat: dest.value?.lat, lon: dest.value?.lon,
-    km: dec(km.value), mins: routeMin.value ? Math.round(routeMin.value) : null, round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
+    km: dec(km.value), mins: routeMin.value ? Math.round(routeMin.value) : null, est: routeEst.value || undefined, round: round.value, when: dated.value && leave.value ? new Date(leave.value).toISOString() : null,
     auto: dated.value && auto.value && N.on,
     // the points along the road, so the morning-of note can check the weather again
     wx: line && dest.value ? samplePoints(line).map((p) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), min: p.min, km: p.km, dir: Math.round(p.dir), name: nameNow(p) })) : null, wxf: wx.value?.factor ? Math.round(wx.value.factor * (energy.value?.f || 1) * 1000) / 1000 : null, rf: energy.value ? Math.round(energy.value.f * 1000) / 1000 : null,
@@ -641,6 +650,7 @@ function saveIt() {
 }
 function remove() { const keep = JSON.parse(JSON.stringify(getTrip(editing.id) || editing)); deleteTrip(editing.id); syncNotify(); tripToLinks(null); S.modal = null; undoToast(`${keep.name} deleted`, () => { restoreTrip(keep); syncNotify(); }); }
 function setTarget() { act("charge_limit", { limit: plan.value.target }, `Charge limit ${plan.value.target} %`); }
+if (picked) pick(picked);
 </script>
 <style scoped>
 .trip { padding: var(--s3); }

@@ -206,7 +206,14 @@ export async function chargersNear(lat, lon, radius = 4000) {
 /** The road from the car to a place (OSRM), as points with the km from the start. */
 export async function routeLine(from, to, exclude = "") {
   // with the speed of every stretch (OSRM's "annotations"), so a plan knows the motorway from the mountain road
-  const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&annotations=speed${exclude ? "&exclude=" + exclude : ""}`, { signal: AbortSignal.timeout(20000) })).json();
+  // OSRM's demo server first, then the OpenStreetMap Germany one (the same router, free too) when it's busy or down
+  const path = `/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&annotations=speed${exclude ? "&exclude=" + exclude : ""}`;
+  let j = null, err = null;
+  for (const base of ["https://router.project-osrm.org", "https://routing.openstreetmap.de/routed-car"]) {
+    try { const r = await fetch(base + path, { signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`Route server ${r.status}`); j = await r.json(); if (j.routes?.[0]) break; }
+    catch (e) { err = e; j = null; }
+  }
+  if (!j) throw err || new Error("No road route found.");
   const r = j.routes?.[0]; if (!r) throw new Error("No road route found.");
   const coords = r.geometry?.coordinates || [], sp = r.legs?.length === 1 ? r.legs[0].annotation?.speed : null;
   const speeds = Array.isArray(sp) && sp.length === coords.length - 1 ? sp : null;

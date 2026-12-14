@@ -1,3 +1,5 @@
+// the start-up rescue in index.html: the app's code is running
+window.__started = true;
 import { createApp } from "vue";
 import { IonicVue } from "@ionic/vue";
 import App from "./App.vue";
@@ -68,7 +70,7 @@ app.directive("longpress", longpress);
 function reloadFresh() {
   const k = "myskoda.reloaded." + (document.querySelector('script[type="module"]')?.src || "");
   try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch { return; }
-  window.__booted = false; window.__rescue?.();
+  window.__booted = false; window.__rescue?.(true);
 }
 window.addEventListener("vite:preloadError", (e) => { e.preventDefault?.(); reloadFresh(); });
 router.onError((err) => { if (/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(err?.message || err))) reloadFresh(); });

@@ -433,18 +433,24 @@ export async function checkForUpdate(force = false) {
     const v = await (await fetch("version.json?t=" + Date.now(), { cache: "no-store" })).json();
     S.update = v.version && v.version !== VERSION ? v : null;
   } catch { /* offline: try later */ }
-  if (!S.update) newerBuild();
+  if (!S.update && (fresh() || pendingBuild)) newerBuild();
   return S.update;
 }
 // A newer build of the same version (fixes and small changes go out without a new number): move to it quietly,
 // once per build, when nothing is open, rather than only on the second time the app is opened.
+const openedAt = Date.now();
+let backAt = 0, hiddenAt = 0, pendingBuild = false;
+document.addEventListener("visibilitychange", () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 5 * 60e3) backAt = Date.now(); });
+const fresh = () => Date.now() - openedAt < 20e3 || Date.now() - backAt < 20e3;
 async function newerBuild() {
   try {
     const b = (await (await fetch("build.json?t=" + Date.now(), { cache: "no-store" })).json())?.build;
     // eslint-disable-next-line no-undef
     const mine = typeof __BUILD__ !== "undefined" ? __BUILD__ : null;
     if (!b || !mine || b <= mine || sessionStorage.getItem("myskoda.build") === b) return;
-    if (S.modal || document.hidden || S.premount) { setTimeout(newerBuild, S.premount ? 3000 : 60e3); return; } // not while the tabs are being built
+    // never while you're using the app: only as it opens, or as you come back to it after 5 minutes or more away
+    if (!fresh()) { pendingBuild = true; return; }
+    if (S.modal || document.hidden || S.premount) { if (S.premount) setTimeout(newerBuild, 3000); else pendingBuild = true; return; }
     sessionStorage.setItem("myskoda.build", b);
     applyUpdate();
   } catch { /* offline, or a build from before build.json: next time */ }
@@ -463,7 +469,7 @@ export async function applyUpdate() {
   location.reload();
 }
 setInterval(() => { if (!document.hidden) checkForUpdate(); }, 30 * 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForUpdate(Date.now() - backAt < 2000); }); // back after a while: look now
 
 // ------------------------------------------------------------------ theme: follows the phone until you choose, then sticks
 export function applyTheme() {

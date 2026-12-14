@@ -15,7 +15,9 @@ const norm = (code) => String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""
 // settings worth syncing (never the key, the sign-in, the lock or this sync itself)
 const SYNC_SETTINGS = ["carName", "plate", "priceAc", "priceDc", "batteryKwh", "currency", "nightPrice", "nightStart", "nightEnd", "petrolPrice", "petrolL100", "fuelType", "fuelAuto", "reservePct", "drivEV", "rioGreen", "tollPasses", "speak", "stopMinPct", "stopChargePct", "tripPeople", "tripLuggage", "tripRoof", "heatPump", "tripClimate", "verifyCmds",
   "nightFrom", "nightTo", "plugPct", "plugAt", "limitRules", "networks", "monthBudget", "officialKm", "theme", "notifyEvents", "mapsApp", "goals"];
-const skip = (k) => /^myskoda\.(settings|last\.|syncmeta|syncat)/.test(k);
+// not synced: this phone's own bookkeeping and caches, rebuilt on each device (several of them change every time the
+// app opens, which would otherwise make every other device take them in, again and again)
+const skip = (k) => /^myskoda\.(settings|last\.|syncmeta|syncat|achat\.|chg\.|countries|fuel|tolls\.|said|seenversion|setupLater|chmem|tripmonth\.|score\.|build|building|reloaded|rescued)/.test(k);
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33) ^ s.charCodeAt(i); return (h >>> 0).toString(36) + s.length; };
 
 async function keyFrom(code) {
@@ -73,8 +75,8 @@ export async function syncNow({ quiet = true } = {}) {
     localStorage.setItem("myskoda.syncmeta", JSON.stringify(meta));
     if (newer) await push(out);
     sync.at = Date.now(); localStorage.setItem("myskoda.syncat", String(sync.at));
-    if (changed && !quiet) toast("Synced: reloading with the newest data", "ok");
-    if (changed) setTimeout(() => location.reload(), quiet ? 0 : 900);
+    // in the background: settings take effect at once, the rest the next time the app opens; it never restarts by itself
+    if (changed && !quiet) { toast("Synced: reloading with the newest data", "ok"); setTimeout(() => location.reload(), 900); }
     else if (!quiet) toast("Synced", "ok");
   } catch (e) { sync.error = e.message || "Sync failed"; if (!quiet) toast(sync.error, "bad"); }
   finally { sync.busy = false; }

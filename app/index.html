@@ -50,8 +50,9 @@
     // Never stuck on start, either: if the app's code doesn't load (an old copy on the phone pointing at files a
     // newer version replaced, say), clear mySkoda's own cached files and start once more, fresh from the web. Only
     // once in a row; if that doesn't do it either, say so with a button, rather than a blank screen.
-    window.__rescue = function () {
+    window.__rescue = function (force) {
       if (window.__booted) return;
+      if (!force && window.__started) return; // the app's code is running, just slowly: leave it be
       if (navigator.onLine === false) return; // offline: keep what's on the phone, it may yet work
       var k = "myskoda.rescued", again = false; try { again = sessionStorage.getItem(k) === "1"; sessionStorage.setItem(k, "1"); } catch (x) {}
       var clear = function () { return Promise.all([
@@ -66,8 +67,8 @@
       document.getElementById("retry").onclick = function () { try { sessionStorage.removeItem(k); } catch (x) {} window.__stuck = false; clear().then(function () { location.reload(); }); };
     };
     // the app's own code failing to load
-    window.addEventListener("error", function (e) { var t = e.target; if (t && (t.tagName === "SCRIPT" || (t.tagName === "LINK" && t.rel === "modulepreload"))) window.__rescue(); }, true);
-    setTimeout(function () { window.__rescue(); }, 15000);
+    window.addEventListener("error", function (e) { var t = e.target; if (t && (t.tagName === "SCRIPT" || (t.tagName === "LINK" && t.rel === "modulepreload"))) window.__rescue(true); }, true);
+    setTimeout(function () { window.__rescue(); }, 20000);
   </script>
 </div>
 <div id="app"></div>

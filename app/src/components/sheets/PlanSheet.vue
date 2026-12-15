@@ -519,7 +519,8 @@ async function sendToCar() {
     const r = await api.sendRoute(settings.vin, { dest: { lat: dest.value.lat, lon: dest.value.lon, name: (q.value || name.value || "Destination").split(",")[0].trim(), address: q.value || null }, stops, prefer: settings.routeVia || "" });
     if (r.sent) {
       settings.routeVia = r.via; save();
-      Object.assign(carSend, { done: true, ok: true, title: "Škoda accepted the route", text: `${r.stops ? `With ${r.stops} charging stop${r.stops > 1 ? "s" : ""}. ` : ""}Look in the car's navigation, under destinations sent to the car; it can take a few minutes and the car must be online. If nothing shows up, use the maps buttons above: this part is a beta.`, detail: "" });
+      if (r.destOnly) Object.assign(carSend, { done: true, ok: true, title: "Škoda took the destination", text: `The car's service didn't take the charging stops, so it went on its own. Add ${stops.length > 1 ? "the stops" : "the stop"} in the car's navigation: ${stops.map((x) => x.name).join(", ")}. It can take a few minutes to show up and the car must be online. This part is a beta.`, detail: "" });
+      else Object.assign(carSend, { done: true, ok: true, title: r.stops ? "Škoda accepted the route" : "Škoda accepted the destination", text: `${r.stops ? `With ${r.stops} charging stop${r.stops > 1 ? "s" : ""}. ` : ""}Look in the car's navigation, under destinations sent to the car; it can take a few minutes and the car must be online. If nothing shows up, use the maps buttons above: this part is a beta.`, detail: "" });
     } else {
       if (settings.routeVia) { settings.routeVia = ""; save(); }
       Object.assign(carSend, { done: true, ok: false, title: "The car's service didn't take it", text: `${r.why ? r.why.replace(/^./, (c) => c.toUpperCase()) + ". " : ""}Nothing was changed in the car. Use Apple Maps or Google Maps above for now.`,

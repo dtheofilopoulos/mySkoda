@@ -155,7 +155,7 @@ The app sends the public API key in `X-Api-Key`. For the extras it also sends th
 | GET | `/api/vehicles/{vin}/manual` | The owner's manual address (extras) |
 | GET, POST | `/api/favourites` | Favourite places; POST `{places:[{lat, lon, name}], prefer}` adds them (beta, extras) |
 | POST | `/api/favourites/remove` | `{id, v}` (extras) |
-| POST | `/api/vehicles/{vin}/route` | Beta: `{dest, stops, prefer}` to the car's navigation. Škoda never published this request, so the bridge tries the likely forms (at most 8 requests) and answers `{sent, via}` or `{sent: false, why, said, tried}` (extras) |
+| POST | `/api/vehicles/{vin}/route` | Beta: `{dest, stops, prefer}` to the car's navigation. A destination alone goes the way the MyŠkoda app sends one (`POST /api/v3/maps/navigation/destination`, its own request shape). A route with stops was never published, so the bridge tries the likely forms of `PUT /api/v{3,2,1}/maps/{vin}/route` and, if none is taken, sends the destination on its own (at most 8 requests). Answers `{sent, via, stops, destOnly}` or `{sent: false, why, said, tried}`. |
 | GET | `/api/notify` | Whether this bridge offers notifications, and its public VAPID key |
 | POST | `/api/notify/subscribe` | `{subscription, vin, events, name}` with `X-Api-Key` |
 | POST | `/api/notify/status`, `/api/notify/test`, `/api/notify/unsubscribe` | `{endpoint}` |

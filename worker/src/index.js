@@ -705,33 +705,38 @@ async function action(api, vin, name, b) {
 
 
 // --------------------------------------------------------------------------- BETA: a trip to the car's own navigation
-// MyŠkoda sends a route to the car with PUT /api/v{1,2,3}/maps/{vin}/route. What it puts in the request was never
-// published, so this is a short list of educated guesses, built from the shapes Škoda does publish: a place in its
-// favourites is { type: "LOCATION", placeDetail: { gpsCoordinates: { latitude, longitude }, formattedAddress, name } },
-// and its older web portal took a list of { name, location: { latitude, longitude } }. Each guess is tried once, the
-// likeliest first; a refusal that names a field moves the guesses with that field to the front; anything other than
-// "that's not the right shape" (sign-in, not allowed, too many requests, their servers) stops it at once. At most
-// ROUTE_TRIES requests for one tap, and the app remembers the one that worked.
+// Two ways in, as the MyŠkoda app itself has them:
+//  · one place: POST /api/v3/maps/navigation/destination with the app's SendDestinationRequestDto,
+//    { id, type, vin, name, coordinates: { latitude, longitude } } (id, type and vin required, type "LOCATION" for a point).
+//    That shape is read from the decoded app (8.15), not guessed, so it's the first thing tried when there are no stops,
+//    and the fallback when a route with stops isn't taken.
+//  · a route with stops: PUT /api/v{3,2,1}/maps/{vin}/route. Its body was never published, so it's a short list of educated
+//    guesses: the waypoints as places in the destination's own shape first (a plain "waypoints" list once got a 500
+//    rather than a 400 from Škoda, i.e. the name was right and the places weren't). A refusal that names a field moves the
+//    guesses with it to the front; sign-in, not allowed and too many requests stop it at once.
+// At most ROUTE_TRIES requests for one tap, and the app remembers the way that worked.
 const ROUTE_TRIES = 8;
-const ROUTE_KEYS = ["destinations", "waypoints", "places", "stops"];
+const ROUTE_KEYS = ["waypoints", "destinations", "places", "stops"];
+const gpsOf = (pt) => ({ latitude: pt.lat, longitude: pt.lon });
 const routePlace = (pt, form) => {
-  const gps = { latitude: pt.lat, longitude: pt.lon }, name = pt.name, addr = pt.address || pt.name;
+  const gps = gpsOf(pt), name = pt.name, addr = pt.address || pt.name;
+  if (form === "dto") return { id: crypto.randomUUID(), type: "LOCATION", name, coordinates: gps };
   if (form === "wrapped") return { type: pt.charger ? "CHARGING_STATION" : "LOCATION", placeDetail: { gpsCoordinates: gps, formattedAddress: addr, name } };
   if (form === "location") return { name, location: gps };
   return { gpsCoordinates: gps, formattedAddress: addr, name };
 };
-/** The guesses, likeliest first: [{ id, v, key, form }]. */
+/** The guesses for a route with stops, likeliest first: [{ id, key, form }]. */
 export function routeGuesses() {
-  const out = [];
-  for (const [key, form] of [["destinations", "wrapped"], ["destinations", "flat"], ["waypoints", "wrapped"], ["waypoints", "flat"], ["places", "wrapped"], ["stops", "location"], ["destinations", "location"]])
-    out.push({ id: `${key}.${form}`, key, form });
-  return out;
+  return [["waypoints", "dto"], ["waypoints", "flat"], ["destinations", "dto"], ["waypoints", "location"], ["waypoints", "wrapped"], ["places", "wrapped"], ["stops", "location"], ["destinations", "wrapped"]]
+    .map(([key, form]) => ({ id: `${key}.${form}`, key, form }));
 }
 export const routeBody = (g, points) => ({ [g.key]: points.map((pt) => routePlace(pt, g.form)) });
+/** The one-place body: the app's own (dto), then the flat one another project sends. */
+export const destBody = (form, vin, pt) => form === "dto" ? { id: crypto.randomUUID(), type: "LOCATION", vin, name: pt.name, coordinates: gpsOf(pt) } : { vin, name: pt.name, latitude: pt.lat, longitude: pt.lon };
 /** Which guesses a refusal points to: the field names Škoda's own message mentions. */
 export function routeHints(text) {
   const t = String(text || "");
-  return { keys: ROUTE_KEYS.filter((k) => new RegExp(`\\b${k}\\b`, "i").test(t)), wrapped: /placeDetail/i.test(t), location: /\blocation\b/i.test(t) && !/gpsCoordinates/i.test(t) };
+  return { keys: ROUTE_KEYS.filter((k) => new RegExp(`\\b${k}\\b`, "i").test(t)), wrapped: /placeDetail/i.test(t), location: /\blocation\b/i.test(t) && !/gpsCoordinates|coordinates/i.test(t), dto: /\b(id|coordinates|type)\b/.test(t) && !/gpsCoordinates|placeDetail/.test(t) };
 }
 function cleanPoint(x, charger) {
   const lat = Number(x?.lat), lon = Number(x?.lon);
@@ -739,38 +744,55 @@ function cleanPoint(x, charger) {
   const name = String(x.name || "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 80) || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
   return { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6, name, address: String(x.address || "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 160) || null, charger: !!charger };
 }
+const stopNow = (st) => st === 401 || st === 403 || st === 429 || st >= 501; // sign-in, not allowed, too many, their servers down
 export async function sendRoute(api, vin, b) {
   const dest = cleanPoint(b?.dest, false);
   if (!dest) throw bad("Pick a destination first.");
-  const points = [...(Array.isArray(b.stops) ? b.stops : []).slice(0, 9).map((x) => cleanPoint(x, true)).filter(Boolean), dest];
-  let guesses = routeGuesses();
-  // what worked last time on this phone goes first
-  const [pv, pid] = String(b.prefer || "").split(":");
-  const first = guesses.find((g) => g.id === pid); if (first) guesses = [first, ...guesses.filter((g) => g !== first)];
-  let versions = ["v3", "v2", "v1"]; if (versions.includes(pv)) versions = [pv, ...versions.filter((v) => v !== pv)];
+  const stops = (Array.isArray(b.stops) ? b.stops : []).slice(0, 9).map((x) => cleanPoint(x, true)).filter(Boolean);
+  const points = [...stops, dest];
   const tried = []; let last = null;
-  while (tried.length < ROUTE_TRIES && versions.length && guesses.length) {
-    const v = versions[0], g = guesses[0];
-    const r = await api.raw("PUT", `/${v}/maps/${vin}/route`, routeBody(g, points));
-    tried.push({ v, id: g.id, status: r.status }); last = r;
-    if (r.status >= 200 && r.status < 300) return { sent: true, via: `${v}:${g.id}`, status: r.status, tried: tried.length, stops: points.length - 1 };
-    if (r.status === 401) throw signIn("Your sign-in has expired. Please sign in again.");
-    if (r.status === 404 || r.status === 405) { versions.shift(); continue; } // not at this version
-    if (r.status === 400 || r.status === 422 || r.status === 415) { // not this shape: the next guess, led by what the refusal names
+  const [pv, pid] = String(b.prefer || "").split(":");
+  const done = (r, via, destOnly = false) => ({ sent: true, via, status: r.status, tried: tried.length, stops: destOnly ? 0 : stops.length, destOnly: destOnly && stops.length > 0 });
+  const signInCheck = (r) => { if (r.status === 401) throw signIn("Your sign-in has expired. Please sign in again."); };
+
+  // 1 · with stops: the route, led by what worked last time
+  if (stops.length) {
+    let guesses = routeGuesses();
+    const first = guesses.find((g) => g.id === pid); if (first) guesses = [first, ...guesses.filter((g) => g !== first)];
+    let versions = ["v3", "v2", "v1"]; if (versions.includes(pv)) versions = [pv, ...versions.filter((v) => v !== pv)];
+    // last time only the destination went through: one look at the route, then straight to the destination
+    const most = pv === "dest" ? 1 : ROUTE_TRIES - 2;
+    while (tried.length < most && versions.length && guesses.length) {
+      const v = versions[0], g = guesses[0];
+      const r = await api.raw("PUT", `/${v}/maps/${vin}/route`, routeBody(g, points));
+      tried.push({ v, id: g.id, status: r.status }); last = r; signInCheck(r);
+      if (r.status >= 200 && r.status < 300) return done(r, `${v}:${g.id}`);
+      if (r.status === 404 || r.status === 405) { versions.shift(); continue; } // not at this version
+      if (stopNow(r.status)) break;
+      // 400/415/422, and a 500 (Škoda's servers trip over a body they half-understand): the next guess, led by the refusal
       guesses.shift();
       const h = routeHints(r.text);
-      const score = (x) => (h.keys.includes(x.key) ? 4 : 0) + (h.wrapped && x.form === "wrapped" ? 2 : 0) + (h.location && x.form === "location" ? 2 : 0);
+      const score = (x) => (h.keys.includes(x.key) ? 4 : 0) + (h.wrapped && x.form === "wrapped" ? 2 : 0) + (h.location && x.form === "location" ? 2 : 0) + (h.dto && x.form === "dto" ? 2 : 0);
       guesses = guesses.map((x, i) => ({ x, i })).sort((a, c) => score(c.x) - score(a.x) || a.i - c.i).map((o) => o.x);
-      continue;
     }
-    break; // not allowed, too many requests, their servers: no point guessing on
+  }
+  // 2 · the destination on its own, in the app's own shape (and, failing that, the flat one); the stops are then added in the car
+  if (!last || !stopNow(last.status)) {
+    const forms = pv === "dest" && pid === "flat" ? ["flat", "dto"] : ["dto", "flat"];
+    for (const f of forms) {
+      if (tried.length >= ROUTE_TRIES) break;
+      const r = await api.raw("POST", "/v3/maps/navigation/destination", destBody(f, vin, dest));
+      tried.push({ v: "v3", id: `destination.${f}`, status: r.status }); last = r; signInCheck(r);
+      if (r.status >= 200 && r.status < 300) return done(r, `dest:${f}`, true);
+      if (stopNow(r.status) || r.status === 404) break;
+    }
   }
   const why = !last ? "nothing was sent" : last.status === 403 ? "the car or the account isn't allowed to (the navigation service may not be active for it)"
-    : last.status === 429 ? "Škoda is limiting requests right now" : last.status >= 500 ? "Škoda's servers aren't answering right now"
-    : !versions.length ? "Škoda's service has no such address any more" : "none of the forms it was tried in was accepted";
+    : last.status === 429 ? "Škoda is limiting requests right now" : last.status >= 501 ? "Škoda's servers aren't answering right now"
+    : last.status === 404 ? "Škoda's service has no such address any more" : "none of the forms it was tried in was accepted";
   // Škoda's own words, so the form can be put right: plain text only, no ids
   let said = ""; try { const j = JSON.parse(last?.text || ""); said = [j.message, j.title, j.detail, j.error, ...(Array.isArray(j.errors) ? j.errors.map((e) => (typeof e === "string" ? e : [e.field, e.message || e.defaultMessage].filter(Boolean).join(": "))) : [])].filter((x) => typeof x === "string" && x).join(" · "); } catch { said = /^\s*</.test(last?.text || "") ? "" : String(last?.text || ""); }
-  said = said.replace(/[A-HJ-NPR-Z0-9]{17}/g, "(VIN)").replace(/[\u0000-\u001f]/g, " ").slice(0, 300);
+  said = said.replace(/[A-HJ-NPR-Z0-9]{17}/g, "(VIN)").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "(id)").replace(/[\u0000-\u001f]/g, " ").slice(0, 300);
   return { sent: false, why, said, tried: tried.map((t) => `${t.v} ${t.id} → ${t.status}`) };
 }
 

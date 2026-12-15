@@ -133,9 +133,17 @@ globalThis.fetch = async (input, init = {}) => {
       if (!R.versions.includes(rm[1])) return new Response("", { status: 404 });
       const list = b[R.key];
       if (!Array.isArray(list)) return new Response(JSON.stringify({ message: `Validation failed: ${R.key} must not be null` }), { status: 400 });
-      if (R.wrapped && !list[0].placeDetail) return new Response(JSON.stringify({ errors: [{ field: `${R.key}[0].placeDetail`, message: "must not be null" }] }), { status: 400 });
-      if (!R.wrapped && !list[0].gpsCoordinates) return new Response(JSON.stringify({ message: "gpsCoordinates missing for TMBJB9NY0RF000001" }), { status: 400 });
+      const okShape = R.form === "dto" ? list[0].id && list[0].type && list[0].coordinates : R.form === "wrapped" ? list[0].placeDetail : list[0].gpsCoordinates;
+      if (!okShape) return R.form === "dto" ? new Response("", { status: 500 }) : new Response(JSON.stringify({ errors: [{ field: `${R.key}[0].${R.form === "wrapped" ? "placeDetail" : "gpsCoordinates"}`, message: "must not be null" }] }), { status: 400 });
       R.got = b; return new Response("", { status: 202 });
+    }
+    // one destination, as the app sends it: state.dest.form says which body it takes
+    if (p === "/v3/maps/navigation/destination" && method === "POST" && state.dest) {
+      const b = JSON.parse(body), D = state.dest; (D.calls ||= []).push(b);
+      if (D.status) return new Response(JSON.stringify({ message: "no" }), { status: D.status });
+      const okShape = D.form === "dto" ? b.id && b.type === "LOCATION" && b.vin && b.coordinates?.latitude != null : D.form === "flat" && b.latitude != null && !b.coordinates;
+      if (!okShape) return new Response(JSON.stringify({ message: "Validation failed" }), { status: 400 });
+      D.got = b; return new Response("", { status: 202 });
     }
     // the Škoda Club
     if (p === "/v1/users") return ok({ id: "u1aaaa", firstName: "Dionysios", lastName: "Theofilopoulos" });

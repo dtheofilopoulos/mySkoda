@@ -818,40 +818,57 @@ await t("tolls: next year's prices from 1 January, lanes of one plaza, which sta
   assert.deepEqual(boothsOnRoute(road, [mk(5, "side", "S"), mk(40, "main", "M")]).map((b) => b.name), ["S", "M"], "the first one is where you get on");
 });
 await t("BETA: a trip to the car's navigation, by careful guesses", async () => {
-  const { routeGuesses, routeBody, routeHints } = await import("../src/index.js");
+  const { routeGuesses, routeBody, routeHints, destBody } = await import("../src/index.js");
   const body = { dest: { lat: 40.6401, lon: 22.9444, name: "Thessaloniki", address: "Thessaloniki, Greece" }, stops: [{ lat: 38.8, lon: 22.6, name: "EKO Μαλιακός" }] };
-  assert.deepEqual(routeBody(routeGuesses()[0], [{ lat: 1, lon: 2, name: "A", address: null, charger: false }]), { destinations: [{ type: "LOCATION", placeDetail: { gpsCoordinates: { latitude: 1, longitude: 2 }, formattedAddress: "A", name: "A" } }] });
-  assert.deepEqual(routeHints("waypoints[0].placeDetail must not be null"), { keys: ["waypoints"], wrapped: true, location: false });
-  // the first guess is right
-  state.route = { versions: ["v3"], key: "destinations", wrapped: true };
-  let r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
-  assert.equal(r.data.sent, true); assert.equal(r.data.via, "v3:destinations.wrapped"); assert.equal(r.data.tried, 1); assert.equal(r.data.stops, 1);
-  assert.equal(state.route.got.destinations.length, 2, "the stop, then the destination"); assert.equal(state.route.got.destinations[0].type, "CHARGING_STATION");
-  assert.deepEqual(state.route.got.destinations[1].placeDetail.gpsCoordinates, { latitude: 40.6401, longitude: 22.9444 });
-  // only v2 has it, and wants flat waypoints: Škoda's refusal names the field, so that guess comes next
-  state.route = { versions: ["v2"], key: "waypoints", wrapped: false };
+  const one = { dest: body.dest };
+  const w = routeBody(routeGuesses()[0], [{ lat: 1, lon: 2, name: "A", address: null, charger: false }]);
+  assert.match(w.waypoints[0].id, /^[0-9a-f-]{36}$/); assert.deepEqual({ ...w.waypoints[0], id: 0 }, { id: 0, type: "LOCATION", name: "A", coordinates: { latitude: 1, longitude: 2 } }, "the app's own place shape first");
+  const d = destBody("dto", VIN, { lat: 1, lon: 2, name: "A" }); assert.deepEqual({ ...d, id: 0 }, { id: 0, type: "LOCATION", vin: VIN, name: "A", coordinates: { latitude: 1, longitude: 2 } });
+  assert.deepEqual(routeHints("waypoints[0].placeDetail must not be null"), { keys: ["waypoints"], wrapped: true, location: false, dto: false });
+  // just a destination: the app's own request, once
+  state.dest = { form: "dto" }; state.route = { versions: ["v3"], key: "waypoints", form: "dto" };
+  let r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: one });
+  assert.equal(r.data.sent, true); assert.equal(r.data.via, "dest:dto"); assert.equal(r.data.tried, 1); assert.equal(state.route.calls, undefined, "no route guessing without stops");
+  assert.deepEqual(state.dest.got.coordinates, { latitude: 40.6401, longitude: 22.9444 });
+  // with a stop, and the route takes the app's place shape: one request, stop then destination
+  state.route = { versions: ["v3"], key: "waypoints", form: "dto" };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
+  assert.equal(r.data.sent, true); assert.equal(r.data.via, "v3:waypoints.dto"); assert.equal(r.data.tried, 1); assert.equal(r.data.stops, 1); assert.ok(!r.data.destOnly);
+  assert.equal(state.route.got.waypoints.length, 2); assert.deepEqual(state.route.got.waypoints[1].coordinates, { latitude: 40.6401, longitude: 22.9444 });
+  // the route wants flat waypoints: a 500 on the right name doesn't stop the guessing
+  state.route = { versions: ["v2"], key: "waypoints", form: "flat" };
   r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
   assert.equal(r.data.sent, true); assert.equal(r.data.via, "v2:waypoints.flat");
-  assert.deepEqual(state.route.calls.map((c) => c.v + ":" + Object.keys(c.body)[0]), ["v3:destinations", "v2:destinations", "v2:waypoints", "v2:waypoints"], "led by the refusal, not the whole list");
+  assert.deepEqual(state.route.calls.map((c) => c.v + ":" + Object.keys(c.body)[0]), ["v3:waypoints", "v2:waypoints", "v2:waypoints"]);
   // what worked is tried first the next time: one request
-  state.route = { versions: ["v2"], key: "waypoints", wrapped: false };
+  state.route = { versions: ["v2"], key: "waypoints", form: "flat" };
   r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { ...body, prefer: "v2:waypoints.flat" } });
   assert.equal(r.data.tried, 1);
-  // nothing fits: it stops at the cap and says what Škoda said, without the VIN
-  state.route = { versions: ["v3", "v2", "v1"], key: "somethingElse", wrapped: false };
+  // what happened on the Elroq: no route form fits (Škoda answers 400s and a 500), so the destination goes on its own
+  state.route = { versions: ["v3", "v2", "v1"], key: "somethingElse", form: "flat" }; state.dest = { form: "dto" };
   r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
-  assert.equal(r.data.sent, false); assert.ok(state.route.calls.length <= 8, "never more than 8 requests: " + state.route.calls.length);
-  assert.match(r.data.said, /somethingElse must not be null/); assert.ok(!JSON.stringify(r.data).includes(VIN));
-  // not allowed, or rate-limited: one request and no more
-  for (const st of [403, 429, 500]) { state.route = { status: st }; r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body }); assert.equal(r.data.sent, false); assert.equal(state.route.calls.length, 1, `stops at once on ${st}`); }
-  // gone everywhere
-  state.route = { versions: [], key: "x" }; r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
-  assert.equal(state.route.calls.length, 3); assert.match(r.data.why, /no such address/);
+  assert.equal(r.data.sent, true); assert.equal(r.data.via, "dest:dto"); assert.equal(r.data.destOnly, true); assert.equal(r.data.stops, 0);
+  assert.ok(r.data.tried <= 8, "never more than 8 requests: " + r.data.tried);
+  // and the next time, one look at the route before the destination, not the whole list again
+  state.route = { versions: ["v3", "v2", "v1"], key: "somethingElse", form: "flat" }; state.dest = { form: "dto" };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { ...body, prefer: "dest:dto" } });
+  assert.equal(r.data.via, "dest:dto"); assert.equal(r.data.tried, 2);
+  // the flat destination when the app's shape isn't taken; remembered as such
+  state.route = { versions: ["v3"], key: "somethingElse", form: "flat" }; state.dest = { form: "flat" };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: one });
+  assert.equal(r.data.via, "dest:flat"); assert.equal(r.data.tried, 2);
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { ...one, prefer: "dest:flat" } }); assert.equal(r.data.tried, 1);
+  // nothing fits anywhere: it says what Škoda said, without the VIN or ids
+  state.route = { versions: ["v3", "v2", "v1"], key: "somethingElse", form: "flat" }; state.dest = { form: "neither" };
+  r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body });
+  assert.equal(r.data.sent, false); assert.ok(r.data.tried.length <= 8, "never more than 8 requests"); assert.ok(!JSON.stringify(r.data).includes(VIN));
+  // not allowed, rate-limited, their servers down: one request and no more
+  for (const st of [403, 429, 503]) { state.route = { status: st }; state.dest = { form: "dto" }; r = await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body }); assert.equal(r.data.sent, false); assert.equal(state.route.calls.length + (state.dest.calls?.length || 0), 1, `stops at once on ${st}`); }
   // needs the Škoda ID sign-in; junk is refused before anything is sent
-  state.route = { versions: ["v3"], key: "destinations", wrapped: true };
+  state.route = { versions: ["v3"], key: "waypoints", form: "dto" }; state.dest = { form: "dto" };
   assert.equal((await call("POST", `/api/vehicles/${VIN}/route`, { key: "KEY1", body })).status, 403);
   assert.equal((await call("POST", `/api/vehicles/${VIN}/route`, { ...A(), body: { dest: { lat: 999, lon: 0 } } })).status, 400);
-  assert.equal(state.route.calls, undefined, "nothing reached Škoda"); delete state.route;
+  assert.equal(state.route.calls, undefined, "nothing reached Škoda"); delete state.route; delete state.dest;
 });
 await t("who can use the car, the manual, favourite places (adding is a beta)", async () => {
   let r = await call("GET", `/api/vehicles/${VIN}/access`, A());

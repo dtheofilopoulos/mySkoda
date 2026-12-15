@@ -76,9 +76,10 @@ async function checkIn() {
 .me { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--acc-bg); color: var(--accent); font-weight: 700; font-size: 18px; }
 .pts { display: grid; gap: 2px; padding: var(--s2) 0; } .pts b { font-size: 56px; font-weight: 800; letter-spacing: -.02em; line-height: 1; } .pts div { font-size: 22px; font-weight: 700; }
 .week { display: grid; gap: var(--s3); }
-.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; container-type: inline-size; }
 .d { display: grid; gap: 4px; justify-items: center; } .d small { color: var(--muted); font-size: 11px; }
-.d span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--surface2); color: var(--muted); font-weight: 700; font-size: 13px; }
+.d small { white-space: nowrap; font-size: min(11px, 3.4cqw); }
+.d span { display: grid; place-items: center; width: min(38px, 12.5cqw); height: min(38px, 12.5cqw); border-radius: 50%; background: var(--surface2); color: var(--muted); font-weight: 700; font-size: 13px; }
 .d.done span { background: var(--ok); color: #04210f; } .d.today:not(.done) span { box-shadow: 0 0 0 2px var(--accent); color: var(--text); }
 .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
 .bd { display: grid; justify-items: center; gap: 6px; text-align: center; }

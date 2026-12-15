@@ -5,6 +5,14 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Every screen size**, checked page by page and sheet by sheet from an iPhone SE to an iPad and a desktop:
+  - the climate dial scales as a whole, so the −/+ stay clear of the ring and the window button sits in its gap, and it grows on bigger screens;
+  - the back label in the top bar no longer runs into the car's name (on narrow phones it's just the arrow);
+  - the "Where to?" search field stays inside its card;
+  - the Škoda Club check-in days fit on narrow phones;
+  - a value beside a label wraps instead of cutting the label ("Consumption" was "Consumpti/on");
+  - sheet titles show in full on narrow phones;
+  - the car on the Car tab is sized from the screen width.
 - **Send to the car (beta)**: Škoda refused every route form we tried. A destination now goes to the car the way the MyŠkoda app itself sends one, read from the app rather than guessed. A route with charging stops still tries the likely forms, starting with the app's own place shape; if none is taken, the destination goes on its own and the app names the stops to add in the car. After that, only one route form is tried before the destination.
 - **Drive time missing in Plan a trip**: when the free route server was busy, the plan showed "—" for the drive and guessed the distance. It now asks a second free route server (OpenStreetMap Germany's), and only if neither answers estimates the distance and the drive time, says so, and swaps in the real road once it comes through. A trip typed as a distance gets an estimated drive time too.
 - **Battery in Plan a trip**: it showed what you need with the spare you keep added in ("24 %" for 9 km across Athens). It now shows what the trip itself uses ("3 %") and what you'd arrive with ("arrive with 56 %"); past a full battery, the energy in kWh and how many batteries' worth. The spare still decides whether you can just go.

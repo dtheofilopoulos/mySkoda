@@ -47,6 +47,7 @@ function find(now = false) {
 function pick(r) { res.value = []; q.value = ""; openModal("plan", { pick: r }); }
 </script>
 <style scoped>
+.where, .field, .float { box-sizing: border-box; min-width: 0; }
 .where { display: grid; gap: var(--s3); width: 100%; padding: var(--s4); }
 .w-top { display: flex; align-items: center; gap: var(--s3); }
 .w-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(135deg, var(--accent), #0ea5e9); color: #fff; font-size: 26px; flex: none; }

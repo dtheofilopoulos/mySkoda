@@ -5,6 +5,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Climate dial on the iPhone**: Safari mis-sized the dial's insides. "Temperature", "Outside" and "Windows" vanished, and 21.5° ran under the +. The dial now measures its own width and sizes everything from that, and a half degree is set a little smaller so it fits between − and +. The Club check-in days no longer rely on the same Safari feature.
 - **Every screen size**, checked page by page and sheet by sheet from an iPhone SE to an iPad and a desktop:
   - the climate dial scales as a whole, so the −/+ stay clear of the ring and the window button sits in its gap, and it grows on bigger screens;
   - the back label in the top bar no longer runs into the car's name (on narrow phones it's just the arrow);

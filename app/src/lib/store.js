@@ -445,7 +445,6 @@ const fresh = () => Date.now() - openedAt < 20e3 || Date.now() - backAt < 20e3;
 async function newerBuild() {
   try {
     const b = (await (await fetch("build.json?t=" + Date.now(), { cache: "no-store" })).json())?.build;
-    // eslint-disable-next-line no-undef
     const mine = typeof __BUILD__ !== "undefined" ? __BUILD__ : null;
     if (!b || !mine || b <= mine || sessionStorage.getItem("myskoda.build") === b) return;
     // never while you're using the app: only as it opens, or as you come back to it after 5 minutes or more away

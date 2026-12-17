@@ -43,7 +43,7 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = [], finis
   // out the hills and speeds; otherwise simply its km along the road
   const K = (c) => c.ek ?? c.routeKm;
   const legs = []; let pos = 0, reach = firstReach, end = fin.first;
-  for (let i = 0; i < 12 && pos + end < lineKm; i++) {
+  for (let i = 0; i < 40 && pos + end < lineKm; i++) {
     const lo = pos + Math.min(reach * 0.3, 60), hi = pos + reach;
     const all = cands.filter((c) => K(c) > lo && K(c) <= hi);
     if (!all.length) return { legs, gap: { fromKm: pos, toKm: Math.min(lineKm, hi) } };
@@ -60,6 +60,8 @@ export function planChain(cands, lineKm, firstReach, legReach, picks = [], finis
     if (K(stop) <= pos) break;
     pos = K(stop); reach = legReach; end = fin.leg;
   }
+  // never a plan that runs out before the end: past 40 stops (or a stop that gets nowhere) the rest counts as a gap
+  if (pos + end < lineKm) return { legs, gap: { fromKm: pos, toKm: lineKm } };
   return { legs, gap: null };
 }
 

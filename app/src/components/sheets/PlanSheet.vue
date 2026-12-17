@@ -128,6 +128,8 @@
         <div class="btnrow nav2">
           <ion-button v-for="a in navApps" :key="a.id" class="btn" :class="{ soft: a.id !== navApps[0].id }" :href="mapsUrl(dest, via, 'driving', a.id, noTolls ? 'tolls' : '')" target="_blank"><ion-icon slot="start" :icon="navigateOutline" />{{ a.name }}</ion-button>
         </div>
+        <!-- Google Maps takes nine stops on the way; a longer trip's later stops are added on the road -->
+        <p v-if="plan?.needStop && via.length > 9 && navApps.some((a) => a.id === 'google')" class="muted small" style="margin:0 var(--s1) var(--s2)">Google Maps takes nine stops: it gets the first nine. Add the rest ({{ via.slice(9).map((v) => v.name).join(", ") }}) as you go.</p>
         <div class="acts">
           <button class="act" :disabled="carSend.busy" @click="sendToCar"><ion-icon :icon="carOutline" />{{ carSend.busy ? "Sending…" : "To the car" }}<span class="beta">Beta</span></button>
           <button class="act" :disabled="favSend.busy" @click="saveFavs"><ion-icon :icon="starOutline" />{{ favSend.busy ? "Saving…" : "Car favourites" }}<span class="beta">Beta</span></button>

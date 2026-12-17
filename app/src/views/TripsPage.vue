@@ -60,7 +60,7 @@
             <div class="bars">
               <div v-for="dd in t.days" :key="dd.date" class="b" :title="`${dd.date}: ${num(dd.km)} km${dd.trips ? `, ${dd.trips} trips` : ''}`">
                 <i :style="{ height: (100 * (dd.km || 0)) / maxD + '%' }"></i>
-                <span>{{ period === "week" || t.days.length <= 10 || new Date(dd.date).getDate() % 5 === 1 ? fmtDay(dd.date) : " " }}</span>
+                <span>{{ period === "week" || t.days.length <= 10 || new Date(dd.date).getDate() % 5 === 1 ? fmtDay(dd.date) : "\u00a0" }}</span>
               </div>
             </div>
             <div class="chips c">

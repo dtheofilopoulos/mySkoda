@@ -1250,7 +1250,7 @@ export default {
         await pubVehicle(new PublicApi(key), vin, "normal");
         const token = b64u.encode(crypto.getRandomValues(new Uint8Array(24)));
         await env.NOTIFY.put("share:" + token, JSON.stringify({ apiKey: key, vin, name: String(b.name || "").slice(0, 40), location: b.location !== false,
-          expires: b.days ? new Date(Date.now() + Math.min(365, Number(b.days)) * 864e5).toISOString() : null, created: new Date().toISOString() }));
+          expires: Number(b.days) > 0 ? new Date(Date.now() + Math.min(365, Number(b.days)) * 864e5).toISOString() : null, created: new Date().toISOString() }));
         return json({ token }, 200, cors);
       }
       if ((sm2 = path.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})\/revoke$/)) && req.method === "POST") {

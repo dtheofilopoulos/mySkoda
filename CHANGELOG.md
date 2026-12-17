@@ -5,6 +5,9 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Very long trips in Plan a trip**: past 12 charging stops, the plan stopped adding stops and could show arriving below empty. It now plans up to 40 stops, and if it still can't reach the end it says where it has no charger in reach instead. Found with 20,000 made-up trips checked stop by stop: none now arrives at a stop under your minimum or at the destination under your spare.
+- **Google Maps and more than nine stops**: Google Maps only takes nine, so the plan now names the stops it leaves out for you to add on the way.
+- **Read-only links**: a link made with an odd expiry no longer fails; it just doesn't expire.
 - **Climate dial on the iPhone**: Safari mis-sized the dial's insides. "Temperature", "Outside" and "Windows" vanished, and 21.5° ran under the +. The dial now measures its own width and sizes everything from that, and a half degree is set a little smaller so it fits between − and +. The Club check-in days no longer rely on the same Safari feature.
 - **Every screen size**, checked page by page and sheet by sheet from an iPhone SE to an iPad and a desktop:
   - the climate dial scales as a whole, so the −/+ stay clear of the ring and the window button sits in its gap, and it grows on bigger screens;

@@ -367,7 +367,9 @@ export const busy = (key) => S.pending[key];
 
 export async function act(name, body = {}, label = "Command") {
   const key = GROUPS[name] || name;
-  if (!api || S.pending[key]) { S.rev++; return false; }
+  if (!api) { S.rev++; return false; }
+  // one change at a time per setting: a second tap while the car hasn't confirmed the first is put back, and said so
+  if (S.pending[key]) { S.rev++; toast("Still waiting for the car to confirm the last change. Try again in a moment."); return false; }
   const needsPin = ["lock", "unlock", "aux_heating_start"].includes(name) && !body.spin;
   // Face ID runs straight from the tap: nothing may be awaited before it, or the phone won't start it
   // Face ID in place of the S-PIN, when it's set up (lib/spinVault.js): that Face ID is the check that it's you too

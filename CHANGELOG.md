@@ -5,6 +5,14 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Every button, switch and choice tapped**, on every tab and in every sheet, with and without the Škoda ID sign-in. What that found:
+  - **Sign out completely** now asks first. It also says that it ends the read-only links and the calendar feed, and it now removes the Face ID S-PIN from the phone. Your logs and trips stay.
+  - **Trips you drove**: the pager now names the week or month on show ("This week · Dec 14 – Dec 20", or the dates of an earlier week), even when that week has no trips.
+  - **A second change while the car is still confirming the first** (say 10 A, then 13 A) was dropped without a word. It now says to try again in a moment.
+  - **Sharing**: if sharing or copying fails, the app now says so. Closing the share sheet isn't counted as a failure.
+  - **Sync code**: if copying fails, the app says so, and you can select the code to copy it by hand.
+- **Backups** no longer carry this phone's caches and sync bookkeeping (map tiles, prices, the sync state). They are smaller, and restoring an old one can't confuse sync.
+- **Reports**: the car picture no longer relies on a script the report viewer blocks.
 - **Very long trips in Plan a trip**: past 12 charging stops, the plan stopped adding stops and could show arriving below empty. It now plans up to 40 stops, and if it still can't reach the end it says where it has no charger in reach instead. Found with 20,000 made-up trips checked stop by stop: none now arrives at a stop under your minimum or at the destination under your spare.
 - **Google Maps and more than nine stops**: Google Maps only takes nine, so the plan now names the stops it leaves out for you to add on the way.
 - **Read-only links**: a link made with an odd expiry no longer fails; it just doesn't expire.
@@ -29,6 +37,7 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Škoda Club** (Car details, or Find): your points, your badges, the challenges and rewards, and the daily check-in with this week's days, one tap to check in (beta: Škoda never published what its app sends for it).
 
 ### Changed
+- **The weekly toll update** runs on the current GitHub Actions (Node 24).
 - **Plan a trip leaves now by default**: a new plan starts on Now; tap Later to pick when you leave. Saved trips keep their own date.
 - **"Where to?" one tap shorter**: on the Planner (a clear search field in the card) and on the Location map you type the place right there; pick it from the suggestions and the plan for it opens straight away, with the route, battery, stops and cost already worked out. "Plan by distance instead" is still there for a trip without a place.
 - **Climate as a ring**: the cabin temperature on a ring from cold blue to warm red with the setting marked, − and + either side or drag round it, the outside temperature under it, the window heating in its gap, and one big Start (or Stop) button.

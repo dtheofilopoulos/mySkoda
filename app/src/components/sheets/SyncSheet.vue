@@ -27,11 +27,12 @@ import { syncOutline } from "ionicons/icons";
 import { settings, toast, ago } from "../../lib/store.js";
 import { sync, newCode, startSync, stopSync, syncNow } from "../../lib/sync.js";
 const fresh = newCode(), typed = ref("");
-async function copyCode() { try { await navigator.clipboard.writeText(fresh); toast("Sync code copied", "ok"); } catch {} }
+async function copyCode() { try { await navigator.clipboard.writeText(fresh); toast("Sync code copied", "ok"); } catch { toast("Couldn't copy it. Select the code and copy it by hand.", "bad"); } }
 async function go(code) { try { await startSync(code); } catch (e) { toast(e.message, "bad"); } }
 async function off(everywhere) { await stopSync(everywhere); toast(everywhere ? "Sync off, and the synced data deleted" : "Sync off on this device", "ok"); }
 </script>
 <style scoped>
+.code b { -webkit-user-select: text; user-select: text; }
 .center { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .big { font-size: 36px; color: var(--ok); }
 .code { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }

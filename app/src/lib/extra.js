@@ -338,12 +338,14 @@ export function toggleMark(x) {
 export const markOf = (x) => marks.v[tripId(x)] || "private";
 
 // ------------------------------------------------------------------ backup and restore (this phone's own data)
+// caches and bookkeeping that belong to this phone at this moment, not to a backup (the same ones sync leaves out)
+const VOLATILE = /^myskoda\.(last\.|syncmeta|syncat|achat\.|chg\.|countries|fuel|tolls\.|said|seenversion|setupLater|chmem|tripmonth\.|score\.|build|building|reloaded|rescued)/;
 const SECRET = ["apiKey", "access", "refresh", "syncKey", "syncId", "faceId", "faceLock", "cmdKey", "spinVault", "shares", "calToken", "cars"];
 export function backupJson() {
   const out = { app: "mySkoda", version: 1, at: new Date().toISOString(), data: {} };
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!k.startsWith("myskoda.") || k.startsWith("myskoda.last.")) continue;
+    if (!k.startsWith("myskoda.") || VOLATILE.test(k)) continue;
     let v = localStorage.getItem(k);
     if (k === "myskoda.settings") { const s = safeJson(v); SECRET.forEach((x) => delete s[x]); v = JSON.stringify(s); }
     out.data[k] = v;
@@ -355,7 +357,7 @@ export function restoreJson(text) {
   if (b.app !== "mySkoda" || !b.data) throw new Error("That isn't a mySkoda backup file.");
   let n = 0;
   for (const [k, v] of Object.entries(b.data)) {
-    if (!k.startsWith("myskoda.")) continue;
+    if (!k.startsWith("myskoda.") || VOLATILE.test(k) || typeof v !== "string") continue;
     if (k === "myskoda.settings") {
       // keep this phone's sign-in; take everything else from the backup
       const keep = {}; SECRET.forEach((x) => { if (settings[x]) keep[x] = settings[x]; });

@@ -235,7 +235,7 @@ async function share() {
       const data = { title: carName(), text, url, ...(files.length && navigator.canShare?.({ files }) ? { files } : {}) };
       await navigator.share(data);
     } else { await navigator.clipboard.writeText(text + "\n" + url); toast("Copied", "ok"); }
-  } catch {}
+  } catch (e) { if (e?.name !== "AbortError") toast("Couldn't share it from here.", "bad"); } // closing the share sheet is no error
 }
 // the street as the title, the rest under it (the car's name is already at the top)
 </script>

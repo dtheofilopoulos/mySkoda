@@ -47,10 +47,11 @@
             </ion-segment>
             <ion-button fill="clear" @click="move(-1)" :disabled="offset === 0" aria-label="Later"><ion-icon slot="icon-only" :icon="chevronForward" /></ion-button>
           </div>
+          <!-- the week or month on show, from the pager itself (so an empty one still says which it is) -->
+          <p class="muted small center" style="margin:var(--s3) 0">{{ rangeTxt }}</p>
           <div v-if="loading" class="skeleton" style="margin-top:var(--s4)"></div>
           <div v-else-if="err" class="empty"><ion-icon :icon="warningOutline" /><div>{{ err }}</div></div>
           <template v-else-if="t">
-            <p class="muted small center" style="margin:var(--s3) 0">{{ rangeTxt }}</p>
             <div class="stats">
               <div class="stat"><b>{{ dist.km == null ? "–" : num(dist.km) }}</b><span>km</span></div>
               <div class="stat"><b>{{ minutes(t.totalMinutes) }}</b><span>driving</span></div>
@@ -136,7 +137,12 @@ const maxD = computed(() => Math.max(1, ...(t.value?.days || []).map((d) => d.km
 const dist = computed(() => (offset.value === 0 && period.value === "week" ? weekDistance(t.value) : { km: weekKm(t.value) || (t.value?.totalMinutes ? null : 0) }));
 const tripCount = computed(() => (t.value?.days || []).reduce((a, d) => a + (d.trips || 0), 0));
 const fmtDay = (iso) => { const d = new Date(iso + "T12:00:00"); return period.value === "week" ? d.toLocaleDateString(undefined, { weekday: "short" }).slice(0, 2) : d.getDate(); };
-const rangeTxt = computed(() => { const ds = t.value?.days || []; if (!ds.length) return ""; const f = (x) => new Date(x).toLocaleDateString(undefined, { day: "numeric", month: "short" }); return `${f(ds[0].date)} – ${f(ds[ds.length - 1].date)}`; });
+const rangeTxt = computed(() => {
+  const now = new Date(), f = (x) => x.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (period.value === "month") { const m = new Date(now.getFullYear(), now.getMonth() - offset.value, 1); return m.toLocaleDateString(undefined, { month: "long", year: "numeric" }); }
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 7 * offset.value), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  return offset.value === 0 ? `This week · ${f(mon)} – ${f(sun)}` : `${f(mon)} – ${f(sun)}`;
+});
 const tripWhen = (x) => { const w = parseWhen(x.start, x.date); return w ? w.d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + (w.hasTime ? " · " + w.d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") : "Trip"; };
 const tripRoute = (x) => (x.from && x.to ? `${x.from} → ${x.to}` : x.to ? `To ${x.to}` : x.from ? `From ${x.from}` : "");
 // the tolls saved with a trip (both ways for a return trip)

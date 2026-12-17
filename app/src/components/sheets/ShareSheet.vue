@@ -61,7 +61,7 @@ async function create() {
 }
 async function send(l) {
   const url = viewUrl(l.token), text = `${carName()}: charge, range${l.location ? " and where it is" : ""}, from mySkoda`;
-  try { if (navigator.share) await navigator.share({ title: carName(), text, url }); else { await navigator.clipboard.writeText(url); toast("Link copied", "ok"); } } catch {}
+  try { if (navigator.share) await navigator.share({ title: carName(), text, url }); else { await navigator.clipboard.writeText(url); toast("Link copied", "ok"); } } catch (e) { if (e?.name !== "AbortError") toast("Couldn't share it from here.", "bad"); }
 }
 async function revoke(l) { await revokeLink(l.token); toast(`${l.name}'s link stopped`, "ok"); }
 const slug = () => (carName() || "car").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "car";

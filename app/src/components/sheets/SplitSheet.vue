@@ -24,7 +24,7 @@ const t = computed(() => S.modalArg), n = ref(2), back = ref(false);
 const each = computed(() => (t.value ? (t.value.cost * (back.value ? 2 : 1)) / n.value : 0));
 async function send() {
   const text = `${t.value.route || "Our trip"}${back.value ? " and back" : ""}: ${num(t.value.km * (back.value ? 2 : 1), 1)} km, ${money(t.value.cost * (back.value ? 2 : 1))} of electricity. ${money(each.value)} each for ${n.value} people.`;
-  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Copied", "ok"); } } catch {}
+  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Copied", "ok"); } } catch (e) { if (e?.name !== "AbortError") toast("Couldn't share it from here.", "bad"); }
 }
 </script>
 <style scoped>

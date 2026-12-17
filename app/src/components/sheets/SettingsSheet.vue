@@ -141,6 +141,7 @@ import { forgetAll } from "../../lib/share.js";
 import { badgeSupported, setBadge } from "../../lib/device.js";
 import { officialGuess } from "../../lib/insights.js";
 import { backupJson, restoreJson, shareFile } from "../../lib/extra.js";
+import { alertController } from "@ionic/vue";
 import { S, settings, save, toast, VERSION, keyHint, batteryKwh, newApi, makeApi, start, signOutAll, api, dec, setTheme, quotaNow, applyAppIcon } from "../../lib/store.js";
 function setIcon(o) { settings.appIcon = o; save(); applyAppIcon(); toast("On iPhone: Share › Add to Home Screen to use it (then remove the old icon)."); }
 import { day } from "../../lib/format.js";
@@ -216,7 +217,16 @@ function saveAll(quiet = false) {
 }
 const startF = JSON.stringify(f);
 onBeforeUnmount(() => { if (!saved && settings.apiKey && JSON.stringify(f) !== startF) saveAll(true); });
-async function logout() { saved = true; await forgetAll().catch(() => {}); if (api?.logout) await api.logout(); signOutAll(); }
+// signing out completely is asked first (it also ends the read-only links and the calendar feed), and leaves nothing
+// of the account on this phone: the Face ID S-PIN and the links' tokens go too
+async function logout() {
+  const a = await alertController.create({ header: "Sign out completely?", message: "This also ends your read-only links and the calendar feed, and removes the Face ID S-PIN from this phone. Your logs, trips and notes stay.",
+    buttons: [{ text: "Cancel", role: "cancel" }, { text: "Sign out", role: "destructive" }] });
+  await a.present(); const { role } = await a.onDidDismiss(); if (role !== "destructive") return;
+  saved = true; await forgetAll().catch(() => {}); if (api?.logout) await api.logout().catch(() => {});
+  settings.spinVault = null; settings.shares = []; settings.calToken = ""; save();
+  signOutAll();
+}
 
 // Face ID in place of the S-PIN (lib/spinVault.js)
 const vaultOk = ref(false), vRev = ref(0);

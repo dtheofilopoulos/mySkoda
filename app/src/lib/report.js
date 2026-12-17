@@ -53,7 +53,7 @@ export async function openReport(r) {
   const made = new Date().toLocaleString(undefined, { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" });
   const cell = (c, i, tag = "td") => `<${tag}${r.head[i]?.[1] ? ' class="n"' : ""}>${esc(c ?? "")}</${tag}>`;
   const html = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(r.title)}${r.period ? " · " + esc(r.period) : ""}</title><style>${CSS}</style>
-<div class="top">${pic ? `<img src="${esc(pic)}" alt="" onerror="this.remove()">` : ""}<div class="who"><h1>${esc(r.title)}</h1>
+<div class="top">${pic && /^(data:image\/|https:)/.test(pic) ? `<img src="${esc(pic)}" alt="">` : ""}<div class="who"><h1>${esc(r.title)}</h1>
 <p class="car">${esc(carName())}${plate ? " · " + esc(plate) : ""}</p><p class="meta">${[model, vin ? "VIN " + vin : null, odo != null ? `Odometer ${num(odo)} km` : null].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("")}</p>${r.period ? `<p class="period">${esc(r.period)}</p>` : ""}</div></div>
 ${r.stats?.length ? `<div class="stats">${r.stats.map(([l, v]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("")}</div>` : ""}
 ${(r.notes || []).map((n) => `<p class="note">${esc(n)}</p>`).join("")}

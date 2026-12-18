@@ -659,13 +659,20 @@ async function vehiclePosition(api, vin) {
 }
 
 async function action(api, vin, name, b) {
+  // Locking, unlocking, honk and flash: the MyŠkoda app moved them to v2 (its 8.15, where the S-PIN field became
+  // "spin"). v2 first; v1 only when Škoda says v2 isn't there or the body isn't its shape — the car never got
+  // those, so trying the other is safe. Anything else (sent, refused, timed out) is not tried twice.
+  const access = async (what, v2, v1) => {
+    try { return await api.post(`/v2/vehicle-access/${vin}/${what}`, v2); }
+    catch (e) { if (![400, 404, 405, 415].includes(e.upstream)) throw e; return api.post(`/v1/vehicle-access/${vin}/${what}`, v1); }
+  };
   const ac = `/v2/air-conditioning/${vin}`;
   const ch = `/v1/charging/${vin}`;
   const actions = {
-    lock: () => api.post(`/v1/vehicle-access/${vin}/lock`, { currentSpin: parseSpin(b.spin) }),
-    unlock: () => api.post(`/v1/vehicle-access/${vin}/unlock`, { currentSpin: parseSpin(b.spin) }),
-    honk_flash: async () => api.post(`/v1/vehicle-access/${vin}/honk-and-flash`, { mode: "HONK_AND_FLASH", vehiclePosition: await vehiclePosition(api, vin) }),
-    flash: async () => api.post(`/v1/vehicle-access/${vin}/honk-and-flash`, { mode: "FLASH", vehiclePosition: await vehiclePosition(api, vin) }),
+    lock: () => access("lock", { spin: parseSpin(b.spin) }, { currentSpin: parseSpin(b.spin) }),
+    unlock: () => access("unlock", { spin: parseSpin(b.spin) }, { currentSpin: parseSpin(b.spin) }),
+    honk_flash: async () => { const body = { mode: "HONK_AND_FLASH", vehiclePosition: await vehiclePosition(api, vin) }; return access("honk-and-flash", body, body); },
+    flash: async () => { const body = { mode: "FLASH", vehiclePosition: await vehiclePosition(api, vin) }; return access("honk-and-flash", body, body); },
     wakeup: () => api.post(`/v1/vehicle-wakeup/${vin}?applyRequestLimiter=true`),
     ac_start: () => api.post(`${ac}/start`, { heaterSource: "ELECTRIC", targetTemperature: { temperatureValue: parseTemp(b.temperature), unitInCar: "CELSIUS" } }),
     ac_stop: () => api.post(`${ac}/stop`),

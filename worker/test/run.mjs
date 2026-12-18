@@ -120,11 +120,11 @@ await t("trips + charging history + plans", async () => {
 });
 await t("commands send the right requests", async () => {
   const cases = [
-    ["unlock", { spin: "1234" }, `/v1/vehicle-access/${VIN}/unlock`, { currentSpin: "1234" }],
+    ["unlock", { spin: "1234" }, `/v2/vehicle-access/${VIN}/unlock`, { spin: "1234" }],
     ["ac_start", { temperature: 22.3 }, `/v2/air-conditioning/${VIN}/start`, { heaterSource: "ELECTRIC", targetTemperature: { temperatureValue: 22.5, unitInCar: "CELSIUS" } }],
     ["charge_limit", { limit: 90 }, `/v1/charging/${VIN}/set-charge-limit`, { targetSOCInPercent: 90 }],
     ["camping_start", { temperature: 20 }, `/v2/air-conditioning/${VIN}/camping/start`, { temperatureValue: 20, unitInCar: "CELSIUS" }],
-    ["honk_flash", {}, `/v1/vehicle-access/${VIN}/honk-and-flash`, { mode: "HONK_AND_FLASH", vehiclePosition: { latitude: 37.98, longitude: 23.72 } }],
+    ["honk_flash", {}, `/v2/vehicle-access/${VIN}/honk-and-flash`, { mode: "HONK_AND_FLASH", vehiclePosition: { latitude: 37.98, longitude: 23.72 } }],
     ["battery_care", { enabled: false }, `/v1/charging/${VIN}/set-care-mode`, { chargingCareMode: "DEACTIVATED" }],
   ];
   for (const [name, body, path, expected] of cases) {
@@ -132,6 +132,14 @@ await t("commands send the right requests", async () => {
     assert.equal(r.status, 200, name + " " + JSON.stringify(r.data));
     assert.deepEqual(state.lastBody[path], expected, name);
   }
+});
+await t("locking falls back to Škoda's older route only where the newer one isn't there", async () => {
+  state.gone = [`/v2/vehicle-access/${VIN}/lock`]; delete state.lastBody[`/v1/vehicle-access/${VIN}/lock`];
+  let r = await call("POST", `/api/vehicles/${VIN}/actions/lock`, { ...A(), body: { spin: "1234" } });
+  assert.equal(r.status, 200, JSON.stringify(r.data)); assert.deepEqual(state.lastBody[`/v1/vehicle-access/${VIN}/lock`], { currentSpin: "1234" }, "v1 shape on v1");
+  state.gone = []; delete state.lastBody[`/v1/vehicle-access/${VIN}/lock`];
+  r = await call("POST", `/api/vehicles/${VIN}/actions/lock`, { ...A(), body: { spin: "1234" } });
+  assert.equal(r.status, 200); assert.equal(state.lastBody[`/v1/vehicle-access/${VIN}/lock`], undefined, "v2 worked: v1 not touched");
 });
 await t("new climate & departure settings send the right requests", async () => {
   const cases = [

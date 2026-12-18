@@ -23,8 +23,13 @@ export function scenes() {
     const nt = nextTripCharge(nextDeparture().at);
     if (nt) list.push({ id: "road", icon: navigateOutline, label: "Road trip", sub: `${nt.limit} % for ${nt.name}`, run: () => startTripMode(nt.until, nt.limit, nt.name) });
     const n = nightHome();
-    list.push({ id: "night", icon: moonOutline, label: "Overnight", sub: `Charge to 80 %${n ? `, at home ${settings.nightStart}–${settings.nightEnd}` : ""}`,
-      steps: [["charge_limit", { limit: 80 }, "Charge limit 80 %"], ...(n ? [["charging_profile", { id: n.p.id, times: [{ id: n.slot.id, enabled: true, start: settings.nightStart, end: settings.nightEnd }] }, "Night hours at home"]] : [])] });
+    const nightStep = n ? [["charging_profile", { id: n.p.id, times: [{ id: n.slot.id, enabled: true, start: settings.nightStart, end: settings.nightEnd }] }, "Night hours at home"]] : [];
+    const hours = n ? `, at home ${settings.nightStart}–${settings.nightEnd}` : "";
+    // a saved trip leaving by tomorrow evening that needs more than 80 %: tonight's charge is for it (and back to 80 % after)
+    const trip = nt && nt.name !== "the next trip" && nt.limit > 80 && +nt.until - Date.now() < 36 * 3600e3 ? nt : null;
+    if (trip) list.push({ id: "night", icon: moonOutline, label: "Overnight", sub: `Charge to ${trip.limit} % for ${trip.name}${hours}`,
+      run: async () => { await startTripMode(trip.until, trip.limit, trip.name); for (const [name, body, label] of nightStep) await act(name, body, label); } });
+    else list.push({ id: "night", icon: moonOutline, label: "Overnight", sub: `Charge to 80 %${hours}`, steps: [["charge_limit", { limit: 80 }, "Charge limit 80 %"], ...nightStep] });
   }
   return list;
 }

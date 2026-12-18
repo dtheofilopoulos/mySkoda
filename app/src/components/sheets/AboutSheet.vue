@@ -26,7 +26,7 @@
         <ion-icon slot="start" :icon="logoBitcoin" />
         <ion-label class="ion-text-wrap">Bitcoin<span class="sub btc">{{ BTC }}</span></ion-label>
       </ion-item>
-      <div class="btc-actions">
+      <div class="btc-actions" role="listitem">
         <ion-button class="btn soft" @click="copyBtc"><ion-icon slot="start" :icon="copied ? checkmark : copyOutline" />{{ copied ? "Copied" : "Copy address" }}</ion-button>
         <ion-button class="btn soft" :href="'bitcoin:' + BTC">Open in wallet</ion-button>
       </div>

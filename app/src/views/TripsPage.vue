@@ -201,7 +201,7 @@ const tripCost = (x) => (x.km && x.electric > 3 && kwhPrice.value ? (x.km * x.el
 </script>
 
 <style scoped>
-.tipline b { display: inline-block; min-width: 26px; text-align: center; border-radius: 6px; padding: 0 4px; margin-right: 4px; color: #04140f; }
+.tipline b { display: inline-block; min-width: 26px; text-align: center; border-radius: 6px; padding: 0 4px; margin-right: 4px; color: var(--on-ok); }
 .tipline b.good { background: var(--ok); } .tipline b.mid { background: var(--warn); } .tipline b.low { background: var(--bad); color: #fff; }
 .end { display: inline-flex; align-items: center; gap: var(--s2); }
 .nav { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 17px; background: var(--surface2); color: var(--accent); font-size: 18px; }

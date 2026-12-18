@@ -1,7 +1,7 @@
 // Saved trips: favourites (no date) and upcoming trips (with a date), kept on the phone per car.
 import { reactive } from "vue";
 import { S, settings, safeJson } from "./store.js";
-import { planTrip, consumption } from "./extra.js";
+import { planTrip, consumption, ownModel } from "./extra.js";
 import { weatherAlong } from "./routeWeather.js";
 
 const key = () => "myskoda.saved." + settings.vin;
@@ -49,7 +49,7 @@ export async function refreshTripWeather() {
     for (const t of saved.list) {
       if (!t.when || !t.wx?.length || Date.parse(t.when) < now || Date.parse(t.when) - now > 6.5 * 864e5 || now - (t.wxAt || 0) < 3 * 36e5) continue;
       const c = consumption({ speed: speedOf(t) });
-      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v, heatPump: !!settings.heatPump, off: settings.tripClimate === false }).catch(() => null);
+      const w = await weatherAlong(t.wx, Date.parse(t.when), c.baseTemp, { cabin: Number(S.temp ?? 21), kmh: speedOf(t) || 90, cons: c.v, heatPump: !!settings.heatPump, off: settings.tripClimate === false, model: ownModel() }).catch(() => null);
       if (w) { t.wxf = Math.round(w.factor * (t.rf || 1) * 1000) / 1000; t.wxAt = now; changed = true; } // rf: the road's own share (hills, load)
     }
     if (changed) store();

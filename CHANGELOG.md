@@ -5,6 +5,12 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 ## [Unreleased]
 
 ### Fixed
+- **Accessibility**, checked with axe on every screen in both themes:
+  - icons no longer read out as unnamed pictures;
+  - buttons say what they show;
+  - sheets have names;
+  - lists hold only list items;
+  - text colours meet the contrast for reading, in the light theme (greens, the accent blue, warnings) and on red buttons in the dark one.
 - **Every button, switch and choice tapped**, on every tab and in every sheet, with and without the Škoda ID sign-in. What that found:
   - **Sign out completely** now asks first. It also says that it ends the read-only links and the calendar feed, and it now removes the Face ID S-PIN from the phone. Your logs and trips stay.
   - **Trips you drove**: the pager now names the week or month on show ("This week · Dec 14 – Dec 20", or the dates of an earlier week), even when that week has no trips.
@@ -33,6 +39,13 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 - **Starting after an update could stop at a blank screen**: the phone could keep an earlier copy of the page, which named app files a newer release had already removed. Now the page comes from the web first (the copy on the phone only offline, or after 4 seconds without an answer), the app files of the last 14 days of releases stay published, and a part that won't load starts the app again, fresh. If the app's code doesn't load at all, it clears mySkoda's own cached files and starts once more; if even that fails, it says so with a Try again button instead of a blank screen.
 
 ### Added
+- **Tests on every push** (on GitHub, and on your computer the same way):
+  - the bridge;
+  - the app's arithmetic: charging stops on thousands of made-up trips, charging times, tolls, hills and speed, weather, goals, holidays;
+  - the built app opened in Chromium and in **WebKit, Safari's engine**, on three phone sizes. It checks every tab and sheet for script errors, overflow, the top bar, the climate dial and accessibility.
+- **Overnight is ready for tomorrow's trip**: when a saved trip leaving by tomorrow evening needs more than 80 %, Overnight charges for it and goes back to 80 % afterwards.
+- **A full stop on the way**: when every point at a planned charging stop is taken right now (Greece's live registry), the plan offers the closest stop on that stretch with a free one, one tap away.
+- **Your own winter in the plan**: once Insights has enough days of your driving against the temperature, a trip's cold-weather extra comes from your car's own curve rather than a general estimate ("with the weather as your car takes it").
 - **Avoid tolls** (Trip options in Plan a trip): the whole plan takes the toll-free road, so the distance, drive time, battery, charging stops, weather and tolls are worked out for it, and Google Maps or Apple Maps opens with tolls avoided. It stays on for the next plan until you turn it off.
 - **Škoda Club** (Car details, or Find): your points, your badges, the challenges and rewards, and the daily check-in with this week's days, one tap to check in (beta: Škoda never published what its app sends for it).
 

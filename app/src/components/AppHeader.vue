@@ -4,7 +4,7 @@
       <!-- About (or the way back) on the left; Find and Settings on the right; refreshing is a pull down on any page -->
       <ion-buttons slot="start">
         <!-- back to the section (and sheet) you jumped here from -->
-        <ion-button v-if="backHere" class="back" @click="goBack(router)" :aria-label="`Back to ${B.from.label}`"><ion-icon slot="start" :icon="chevronBack" /><span class="bl">{{ B.from.label }}</span></ion-button>
+        <ion-button v-if="backHere" class="back" @click="goBack(router)" :aria-label="`${B.from.label}: go back`"><ion-icon slot="start" :icon="chevronBack" /><span class="bl">{{ B.from.label }}</span></ion-button>
         <ion-button v-else class="hbtn" @click="openModal('about')" :aria-label="S.update ? `About mySkoda, update ${S.update.version} available` : 'About mySkoda'">
           <ion-icon slot="icon-only" :icon="informationCircleOutline" /><span v-if="S.update" class="dot" />
         </ion-button>

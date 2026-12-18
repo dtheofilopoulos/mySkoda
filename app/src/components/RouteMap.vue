@@ -75,6 +75,6 @@ onBeforeUnmount(stop);
 :global(.rm-pin) { width: 26px; height: 26px; border-radius: 13px; border: 2px solid #fff; display: grid; place-items: center; font: 700 12px/1 -apple-system, system-ui, sans-serif; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); box-sizing: border-box; }
 :global(.rm-pin.start) { background: var(--accent); width: 18px; height: 18px; margin: 4px; }
 :global(.rm-pin.end) { background: var(--bad); }
-:global(.rm-pin.stop) { background: var(--ok); color: #04261b; }
+:global(.rm-pin.stop) { background: var(--ok); color: var(--on-ok); }
 :global(.rm-pin.toll) { background: var(--warn); color: #2b1d00; width: 18px; height: 18px; margin: 4px; font-size: 10px; }
 </style>

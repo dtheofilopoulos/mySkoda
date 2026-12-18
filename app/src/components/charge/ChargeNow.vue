@@ -64,7 +64,7 @@
         <ion-icon slot="start" :icon="speedometerOutline" />
         <ion-label>AC current</ion-label>
       </ion-item>
-      <div v-if="amps" class="seg-in">
+      <div v-if="amps" class="seg-in" role="listitem">
         <ion-segment :key="'a' + S.rev" :value="String(c.maxAmpere)" @ionChange="(e) => act('charge_current', { ampere: Number(e.detail.value) }, `AC current ${e.detail.value} A`)">
           <ion-segment-button v-for="a in [5, 10, 13, 32]" :key="a" :value="String(a)"><ion-label>{{ a }} A</ion-label></ion-segment-button>
         </ion-segment>

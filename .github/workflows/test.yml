@@ -1,0 +1,46 @@
+name: Tests
+
+# On every push: the bridge's tests, the app's own arithmetic, a build, and the built app opened in Chromium and in
+# WebKit (Safari's engine) on three phone sizes against the fake Škoda. Nothing here talks to Škoda or the internet's
+# map and weather services: they answer from the test itself.
+on:
+  push:
+    branches: [main]
+    paths-ignore: [docs/**, "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Bridge
+        run: node worker/test/run.mjs
+      - name: App arithmetic
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+      - name: Build
+        working-directory: app
+        run: npx vite build
+      - name: Browsers
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+      - name: Every tab and sheet, Chromium and Safari's WebKit
+        working-directory: tests
+        run: npm test

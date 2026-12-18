@@ -1,0 +1,12 @@
+{
+  "name": "myskoda-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "1.63.0"
+  }
+}

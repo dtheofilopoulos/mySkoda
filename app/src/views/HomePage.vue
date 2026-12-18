@@ -16,10 +16,11 @@
             <Illus v-else name="car" />
           </div>
           <div class="hero-nums">
-            <button class="pct tap" @click="router.push('/charging')" v-longpress="battMenu" :aria-label="`Battery ${num(pct)} percent, open Charging`">{{ num(pct) }}<small>%</small></button>
-            <button class="rng tap" @click="router.push('/location')" :aria-label="`${num(range)} kilometres of range, see how far you can go`"><b>{{ num(range) }}</b><span>km {{ ev ? "range" : "" }}</span></button>
+            <button class="pct tap" @click="router.push('/charging')" v-longpress="battMenu" :aria-label="`${num(pct)}% battery, open Charging`">{{ num(pct) }}<small>%</small></button>
+            <button class="rng tap" @click="router.push('/location')"><b>{{ num(range) }}</b><span>km {{ ev ? "range" : "" }}</span><span class="vh">, see how far you can go</span></button>
           </div>
-          <button class="tap batt-tap" @click="router.push('/charging')" v-longpress="battMenu" :aria-label="`Battery ${num(pct)} percent${target ? `, limit ${target} percent` : ''}, open Charging`">
+          <button class="tap batt-tap" @click="router.push('/charging')" v-longpress="battMenu">
+            <span class="vh">{{ num(pct) }}%{{ target ? `, limit ${target}%` : "" }}, open Charging. </span>
             <div class="batt">
               <i :style="{ width: Math.max(2, Math.min(100, pct || 0)) + '%' }"></i>
               <em v-if="target && target < 100" :style="{ left: target + '%' }" title="Charge limit"></em>
@@ -28,7 +29,7 @@
           </button>
         </section>
 
-        <button class="checks" :class="{ attn: attention }" @click="openModal('details')" aria-label="Car details">
+        <button class="checks" :class="{ attn: attention }" @click="openModal('details')">
           <span class="checks-h">
             <ion-icon :icon="attention ? warningOutline : checkmarkCircle" />
             {{ attention ? `${attention} thing${attention > 1 ? "s" : ""} to check` : "All good" }}

@@ -1,9 +1,9 @@
 <template>
-  <ion-modal :is-open="!!S.modal" @didDismiss="S.modal = null; shown = null; session++" :initial-breakpoint="1" :breakpoints="[0, 1]" handle-behavior="cycle">
+  <ion-modal :is-open="!!S.modal" :aria-label="title || 'Sheet'" @didDismiss="S.modal = null; shown = null; session++" :initial-breakpoint="1" :breakpoints="[0, 1]" handle-behavior="cycle">
     <ion-header class="ion-no-border">
       <ion-toolbar>
         <!-- back to the sheet you came from (a sheet opened from another one) -->
-        <ion-buttons v-if="stack.length" slot="start"><ion-button class="back" @click="back" :aria-label="`Back to ${titleOf(stack[stack.length - 1].m)}`"><ion-icon slot="start" :icon="chevronBack" />{{ short(stack[stack.length - 1].m) }}</ion-button></ion-buttons>
+        <ion-buttons v-if="stack.length" slot="start"><ion-button class="back" @click="back" :aria-label="`${short(stack[stack.length - 1].m)}: back to ${titleOf(stack[stack.length - 1].m)}`"><ion-icon slot="start" :icon="chevronBack" />{{ short(stack[stack.length - 1].m) }}</ion-button></ion-buttons>
         <ion-title>{{ title }}</ion-title>
         <ion-buttons slot="end"><ion-button @click="S.modal = null" aria-label="Close"><ion-icon slot="icon-only" :icon="closeCircle" class="x" /></ion-button></ion-buttons>
       </ion-toolbar>

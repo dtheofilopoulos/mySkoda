@@ -76,6 +76,12 @@ window.addEventListener("vite:preloadError", (e) => { e.preventDefault?.(); relo
 router.onError((err) => { if (/dynamically imported module|Importing a module script failed|Failed to fetch/i.test(String(err?.message || err))) reloadFresh(); });
 router.isReady().catch(() => {}).then(async () => {
   app.mount("#app");
+  // Icons are decoration next to words that already say it: hidden from VoiceOver unless an icon is given a name
+  // of its own (an icon-only button carries the name on the button). Kept up as screens change.
+  const quiet = (root) => root.querySelectorAll?.("ion-icon:not([aria-label]):not([aria-hidden])").forEach((i) => i.setAttribute("aria-hidden", "true"));
+  quiet(document);
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === "ION-ICON" && !n.hasAttribute("aria-label")) n.setAttribute("aria-hidden", "true"); else quiet(n); } })
+    .observe(document.body, { childList: true, subtree: true });
   // it started: the start-up rescue in index.html stands down
   window.__booted = true; try { sessionStorage.removeItem("myskoda.rescued"); } catch { /* private mode */ }
   await buildTabs().catch(() => {});

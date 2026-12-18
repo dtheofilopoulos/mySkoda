@@ -80,7 +80,7 @@ async function checkIn() {
 .d { display: grid; gap: 4px; justify-items: center; } .d small { color: var(--muted); font-size: 11px; }
 .d small { white-space: nowrap; font-size: min(11px, 3vw); }
 .d span { display: grid; place-items: center; width: min(38px, calc((100vw - 110px) / 7)); height: min(38px, calc((100vw - 110px) / 7)); border-radius: 50%; background: var(--surface2); color: var(--muted); font-weight: 700; font-size: 13px; }
-.d.done span { background: var(--ok); color: #04210f; } .d.today:not(.done) span { box-shadow: 0 0 0 2px var(--accent); color: var(--text); }
+.d.done span { background: var(--ok); color: var(--on-ok); } .d.today:not(.done) span { box-shadow: 0 0 0 2px var(--accent); color: var(--text); }
 .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
 .bd { display: grid; justify-items: center; gap: 6px; text-align: center; }
 .ring { display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%; background: var(--surface2); color: var(--muted); }

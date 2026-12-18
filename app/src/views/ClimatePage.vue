@@ -151,7 +151,7 @@ function seat(side, v) {
 <style scoped>
 .cab { display: grid; gap: var(--s3); padding-bottom: var(--s3); }
 .cab .big { --border-radius: 999px; height: 56px; font-size: 18px; font-weight: 700; margin: 0 var(--s4); }
-.cab .go { --background: var(--ok); --color: #04210f; }
+.cab .go { --background: var(--ok); --color: var(--on-ok); }
 .cab .cap { text-align: center; margin: 0; }
 .wxcard { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
 .wxcard > ion-icon { box-sizing: content-box; font-size: 20px; padding: 8px; border-radius: 10px; background: var(--acc-bg); color: var(--accent); flex: none; }

@@ -53,7 +53,12 @@ export function weatherFactor(hours, baseTemp = null, o = null) {
   const avg = (f) => hours.reduce((a, h) => a + (f(h) || 0), 0) / hours.length;
   const temp = avg((h) => h.temp);
   let cold;
-  if (o?.kmh > 0 && o?.cons > 0) {
+  const m = o?.model, own = (t) => Math.max(8, m[0] + m[1] * t + m[2] * t * t);
+  if (m && !o.off && baseTemp != null) {
+    // your own car's curve (Insights: consumption against the day's temperature, from your trips) says how much more
+    // a colder day takes than the days your usual figure comes from
+    cold = Math.max(-0.15, Math.min(0.5, own(temp) / own(baseTemp) - 1));
+  } else if (o?.kmh > 0 && o?.cons > 0) {
     // the climate: kW for each hour on the road, as kWh per 100 km, against the drive's own consumption
     // (your usual consumption was measured with the cabin at about 21 °C: a warmer or cooler setting now counts)
     const per100 = (t, cabin) => (climateKw(t, cabin, !!o.heatPump) / o.kmh) * 100;
@@ -109,7 +114,7 @@ export function weatherAt(data, pts, departMs, baseTemp, o = null) {
   // the climate on the way: its average draw and what it takes over the whole drive
   const kw = !hours.length ? null : o?.off ? 0 : hours.reduce((a, h) => a + climateKw(h.temp, o?.cabin ?? 21, !!o?.heatPump), 0) / hours.length;
   const driveH = pts.length ? Math.max(...pts.map((p) => p.min || 0)) / 60 : 0;
-  return { hours, hazards, factor: weatherFactor(hours, baseTemp, o), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null,
+  return { hours, hazards, factor: weatherFactor(hours, baseTemp, o), own: !!(o?.model && !o.off && baseTemp != null), min: temps.length ? Math.min(...temps) : null, max: temps.length ? Math.max(...temps) : null,
     climate: kw != null ? { kw, kwh: kw * driveH, cabin: o?.cabin ?? 21, off: !!o?.off } : null };
 }
 /**

@@ -22,7 +22,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 
 ## Features
 
-- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range in health colours with the charge limit marked, and what the charger is doing (power, and when it reaches your limit). A single check line flags anything open, unlocked, a warning light or service due, and opens the full car details. Switches for lock/unlock (with your S-PIN), climate and charging. One "now" card shows the single most useful thing (Ready to leave?, your next saved trip, frost before a departure, your monthly story, an anniversary). **One-tap scenes**: Winter start, Cool down, Road trip, Overnight. Tiles for planning a trip, the charging plan, your week, reports, achievements and insights, and where the car is parked. Also honk & flash, wake, and **read the status aloud**
+- **Home dashboard**: what the car is doing (parked/standby, charging, driving, offline…), battery and range in health colours with the charge limit marked, and what the charger is doing (power, and when it reaches your limit). A single check line flags anything open, unlocked, a warning light or service due, and opens the full car details. Switches for lock/unlock (with your S-PIN), climate and charging. One "now" card shows the single most useful thing (Ready to leave?, your next saved trip, frost before a departure, your monthly story, an anniversary). **One-tap scenes**: Winter start, Cool down, Road trip, Overnight (which charges for a saved trip leaving by tomorrow evening when it needs more than 80 %, then goes back to 80 %). Tiles for planning a trip, the charging plan, your week, reports, achievements and insights, and where the car is parked. Also honk & flash, wake, and **read the status aloud**
 - **Climate**: the cabin temperature on a ring (tap − or +, or drag round it) with the window heating in its gap and one big Start button; the forecast at the car for your next departure, with a hint to warm or cool the cabin (and to put climate on the timer); start or stop climate at a set temperature (16–30 °C), seat heating, start-on-unlock and run-on-battery switches, camping mode (keeps the cabin comfortable while parked), window heating, ventilation and auxiliary heating where the car has them, outside temperature, and **climate timers you can edit**
 - **Charging**, in four sections:
   - *Now*: a **live charging view** while it charges (power and % for the session, and a countdown to your limit), charge level and range, charging power and time to full, start or stop charging, charge limit (50–100 %), when to charge, battery care, AC current (5–32 A), cable release, and charging insights (kWh and cost added this session, average and peak power, kWh, time and cost to your limit, range at the limit). **Plan a trip**: search a destination (or type the km), and see the charge you'll need with a spare margin, whether you need a charging stop, and when to plug in; one tap sets the limit. Save trips with a date or as favourites: they're listed in Trips › Planned with whether the car is ready, and an upcoming one shows on the dashboard. **Full charge for the next trip**: 100 % until you leave, then back to your usual limit
@@ -55,6 +55,7 @@ Built with Ionic 8 and Vue, so it looks and feels like a native iPhone app.</p>
 - **Find anything**: the magnifier at the top searches every section, sheet and setting by the words you'd use ("epass", "logbook", "guests") and opens it, with a way back
 - **Check it's you**: while the car is parked and locked, commands that use its battery (climate, window heating, horn and lights, waking it) run Face ID first, straight from your tap; unlocking always does. Unlocking, locking and auxiliary heating still need your S-PIN, or, if you choose, **Face ID instead of the S-PIN** (kept only encrypted on your iPhone, opened by Face ID)
 - **Škoda account**: who can use the car (main user and guests, and remove a guest), the favourite places in the car's navigation, and your car's owner's manual
+- **Made for everyone**: every screen passes an automatic accessibility check (axe) in both themes. Icons are silent to VoiceOver where the words say it already, and buttons are named by what they show. Colours meet the contrast for text in the light theme and the dark one.
 - **A back button wherever you jumped from**: a sheet opened from another returns to it as you left it; a jump to another section (the battery to Charging, a card to the Planner) returns to where you were
 - **Service**: inspection and oil service due dates, warning lights, your service partner (call or get directions), software update status, the car's equipment and your Škoda Club points
 
@@ -204,6 +205,26 @@ npm run build    # builds into app/dist
 ```
 
 `npm run release` builds and copies the result into `docs/`. `docs/version.json` is what the app checks to offer an update.
+
+### Tests
+
+Every push runs them on GitHub (`.github/workflows/test.yml`), and they run on your own computer the same way:
+
+```sh
+node worker/test/run.mjs          # the bridge, against a fake Škoda
+cd app && npm test                # the app's arithmetic: charging stops, charging times, tolls, hills, weather, goals
+cd app && npm run build
+cd tests && npm install && npx playwright install chromium webkit && npm test
+```
+
+The last one opens the built app in **Chromium and in WebKit (Safari's engine)** on three phone sizes: every tab and every sheet. It checks:
+
+- no script errors, and nothing wider than the screen;
+- the top bar's buttons clear of the car's name;
+- the climate dial whole, also after a half-degree step;
+- no serious accessibility problem (axe), in the dark theme and the light one.
+
+Nothing in the tests talks to Škoda or the map and weather services.
 
 ## Updating
 

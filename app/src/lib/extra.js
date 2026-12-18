@@ -95,6 +95,8 @@ export function consumption({ speed } = {}) {
   if (b) return { v: b.cons, est: false, src: "speed", speed, baseTemp: meanTemp(o, (o.days || []).filter((d) => d.km > 0)) };
   return w > 5 && w < 50 ? { v: w, est: false, src: "week", baseTemp: meanTemp(o, recent) } : { v: 18, est: true, src: "default", baseTemp: null };
 }
+/** Your own consumption-against-temperature curve, once there are enough days to trust it (Insights works it out). */
+export const ownModel = () => (M.o?.temp?.model && (M.o.temp.pts?.length || 0) >= 15 ? M.o.temp.model : null);
 export function planTrip({ km, roundTrip, reservePct = 15, departAt, weather = 1, speed = null }) {
   const cap = batteryKwh(), soc = S.data?.charging?.socPct, base = consumption({ speed });
   if (!cap || soc == null || !(km > 0)) return null;

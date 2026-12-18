@@ -21,7 +21,7 @@
       </div>
       <span v-if="outside != null" class="out">Outside {{ degNum(outside) }}°</span>
     </div>
-    <button v-if="win !== null" class="win" :class="{ active: win }" :disabled="!winCan" @click="$emit('window', !win)" :aria-pressed="!!win" :aria-label="win ? 'Window heating on: turn it off' : 'Turn window heating on'">
+    <button v-if="win !== null" class="win" :class="{ active: win }" :disabled="!winCan" @click="$emit('window', !win)" :aria-pressed="!!win" :aria-label="win ? 'Windows: heating on, tap to turn it off' : 'Windows: turn the heating on'">
       <ion-icon :icon="win ? thermometer : thermometerOutline" /><small>{{ win ? "Windows on" : "Windows" }}</small>
     </button>
   </div>

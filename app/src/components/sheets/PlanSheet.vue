@@ -88,7 +88,7 @@
           <div class="stat"><div class="k">Cost</div><div class="v">{{ cost.total != null ? "≈" + money(cost.total) : "—" }}</div><div class="s">{{ cost.sub }}</div></div>
         </div>
         <div v-if="routeMin && (plan.needStop || traffic.mins >= 5)" class="muted small foot tt">{{ minutes(Math.round(routeMin)) }} driving{{ traffic.mins >= 5 ? ` + ${minutes(traffic.mins)} usual traffic` : "" }}{{ plan.needStop ? ` + ${minutes(Math.round(chargeMin()))} at ${legs.length || "the"} charging stop${legs.length === 1 ? "" : "s"}` : "" }}{{ round ? ", each way" : "" }}</div>
-        <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ (wx?.factor || 1) > 1.03 ? ", with the weather" : (wx?.factor || 1) < 0.97 ? ", with the milder weather" : "" }}{{ routeWhy && Math.abs(routeWhy.pct) >= 2 ? `, ${routeWhy.pct > 0 ? "+" : "−"}${Math.abs(routeWhy.pct)} % for this road${extraKg || settings.tripRoof ? " and load" : ""}` : "" }} · {{ settings.reservePct }} % kept to spare</div>
+        <div class="muted small foot">≈{{ num(plan.needKwh, 1) }} kWh at {{ num(plan.cons.v, 1) }} kWh/100 km{{ plan.cons.est ? " (typical)" : plan.cons.src === "speed" ? ` (what you use at about ${Math.round(plan.cons.speed / 10) * 10} km/h)` : " (this week)" }}{{ (wx?.factor || 1) > 1.03 ? (wx?.own ? ", with the weather as your car takes it" : ", with the weather") : (wx?.factor || 1) < 0.97 ? ", with the milder weather" : "" }}{{ routeWhy && Math.abs(routeWhy.pct) >= 2 ? `, ${routeWhy.pct > 0 ? "+" : "−"}${Math.abs(routeWhy.pct)} % for this road${extraKg || settings.tripRoof ? " and load" : ""}` : "" }} · {{ settings.reservePct }} % kept to spare</div>
       </div>
       <RouteMap v-if="dest && roadShown" :line="roadShown" :stops="via" :tolls="tolls?.list || []" :dest="dest" />
       <ion-button v-if="!plan.enough && S.data?.charging?.targetPct < plan.target" class="btn" expand="block" @click="setTarget"><ion-icon slot="start" :icon="flashOutline" />Set charge limit to {{ plan.target }} %</ion-button>
@@ -109,6 +109,11 @@
                   <span class="chips mini"><span v-if="c.sea" class="chip acc">Service area</span><span v-if="c.usuallyBusy" class="chip warn">Usually busy when you'd arrive</span><span v-if="c.registry" class="chip" :class="c.avail.known ? (c.avail.free ? '' : 'bad') : 'off'">{{ c.avail.known ? `${c.avail.free} of ${c.avail.total} free now` : `${c.avail.total} points` }}</span>
                     <span v-if="c.priceDc != null" class="chip off">{{ money(c.priceDc) }}/kWh</span><span v-if="c.mine" class="chip acc">Your network</span><span v-if="c.registry && chargerHint(c.id)" class="chip" :class="chargerHint(c.id).k">{{ chargerHint(c.id).t }}</span></span></ion-label>
                 <span slot="end" class="chip warn">{{ c.maxKw ? num(c.maxKw) + " kW" : "Fast" }}</span>
+              </ion-item>
+              <!-- every point taken right now at the chosen stop: the nearest one here with a free point, one tap away -->
+              <ion-item v-if="freeAlt(l)" button :detail="false" class="alt-row" @click="pickStop(i, freeAlt(l))">
+                <ion-icon slot="start" :icon="swapHorizontalOutline" color="warning" />
+                <ion-label class="ion-text-wrap">All taken here right now<span class="sub">{{ freeAlt(l).name }} has {{ freeAlt(l).avail.free }} free, {{ freeAlt(l).routeKm > l.stop.routeKm ? `${num(freeAlt(l).routeKm - l.stop.routeKm)} km further` : `${num(l.stop.routeKm - freeAlt(l).routeKm)} km sooner` }}. Tap to stop there instead.</span></ion-label>
               </ion-item>
               <ion-item v-if="l.options.length > 1" button :detail="false" class="more-row" @click="toggleLeg(i)" :aria-expanded="openLegs.includes(i)">
                 <ion-label color="primary">{{ openLegs.includes(i) ? "Fewer chargers" : `Other chargers here (${l.options.length - 1})` }}</ion-label>
@@ -242,7 +247,7 @@ import { documentTextOutline, optionsOutline, starOutline, trendingUpOutline, ca
 import { S, settings, save, act, batteryKwh, dec, toast, money, undoToast, price, api, VERSION } from "../../lib/store.js";
 import { getTrip, saveTrip, deleteTrip, restoreTrip } from "../../lib/plans.js";
 import { N, syncNotify, checkNotify } from "../../lib/notify.js";
-import { planTrip, consumption, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
+import { planTrip, consumption, ownModel, nextDeparture, routeLine, chargersAlong, mapsUrl } from "../../lib/extra.js";
 import { planChain, planCharges } from "../../lib/roadside.js";
 import { remember, chargerHint, busyAt } from "../../lib/chargerMemory.js";
 import { routeWeather, hazardText, samplePoints, nameNow, forecastFor, weatherAt } from "../../lib/routeWeather.js";
@@ -350,7 +355,7 @@ const routeWhy = computed(() => {
 const wx = ref(null), wxLoading = ref(false), wxErr = ref(""), wxLines = ref([]);
 let wxData = null;
 // the climate on the way, at the cabin temperature you use (from the car), for the energy the trip takes
-const climateOpts = () => ({ cabin: Number(S.temp ?? S.data?.climate?.targetC ?? 21), kmh: speed.value || 90, cons: consumption({ speed: speed.value }).v, heatPump: !!settings.heatPump, off: settings.tripClimate === false });
+const climateOpts = () => ({ cabin: Number(S.temp ?? S.data?.climate?.targetC ?? 21), kmh: speed.value || 90, cons: consumption({ speed: speed.value }).v, heatPump: !!settings.heatPump, off: settings.tripClimate === false, model: ownModel() });
 const departMs = () => (dated.value && leave.value ? new Date(leave.value).getTime() : Date.now());
 let wxKey = "";
 watch(() => [dest.value?.lat, dest.value?.lon, dated.value, leave.value, S.temp, settings.tripClimate, settings.heatPump, noTolls.value], async () => {
@@ -481,6 +486,12 @@ const lastLeg = computed(() => {
   return { km: k, arrive: Math.max(0, Math.round((last ? last.target : startPct.value) - pctFor(ek))) };
 });
 const via = computed(() => legs.value.map((l) => l.stop));
+// the live picture at a stop (Greece's registry): when it's full right now, the closest option on the same stretch
+// with a free point, if the trip leaves now (a later trip goes by "usually busy" instead)
+const freeAlt = (l) => {
+  const a = l.stop?.avail; if (dated.value || !a?.known || a.free > 0) return null;
+  return [...(l.options || [])].filter((c) => c.id !== l.stop.id && c.avail?.free > 0).sort((x, y) => Math.abs(x.routeKm - l.stop.routeKm) - Math.abs(y.routeKm - l.stop.routeKm))[0] || null;
+};
 // the best time to set off, within 3 hours earlier to 4 later: typical traffic (rush hours, Friday and holiday
 // exodus, Sunday return), bad weather on the way and the energy the weather costs, all counted in minutes
 const traffic = computed(() => (roadShown.value ? trafficDelay(roadShown.value, departMs()) : { mins: 0, where: [] }));

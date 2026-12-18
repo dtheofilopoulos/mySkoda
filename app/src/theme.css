@@ -7,8 +7,8 @@
   /* light */
   --bg: #f2f6fc; --surface: #ffffff; --surface2: #e8eef8; --line: #d8e1ef;
   --text: #0f1a30; --muted: #5a6a87;
-  --accent: #3b6ef0; --accent2: #2a56c9; --grad: linear-gradient(135deg, #3b6ef0, #0d9ad8); --on-accent: #ffffff;
-  --ok: #0f946c; --warn: #b26a00; --bad: #d23a55;
+  --accent: #2a59d0; --accent2: #2a56c9; --grad: linear-gradient(135deg, #3b6ef0, #0d9ad8); --on-accent: #ffffff;
+  --ok: #0a7050; --warn: #9a5b00; --bad: #d23a55; --on-ok: #ffffff; /* deep enough for text on white, and for white text on them */
   --ok-bg: rgba(15, 148, 108, .12); --warn-bg: rgba(178, 106, 0, .12); --bad-bg: rgba(210, 58, 85, .12); --acc-bg: rgba(59, 110, 240, .12);
   --shadow: 0 1px 2px rgba(15, 26, 48, .06), 0 8px 24px rgba(15, 26, 48, .06);
   --hero: linear-gradient(160deg, #ffffff 0%, #e9f0fd 100%);
@@ -21,7 +21,8 @@
   --bg: #08101f; --surface: #12203a; --surface2: #1a2b4a; --line: #26395e;
   --text: #eef3fc; --muted: #90a2c4;
   --accent: #6e9bff; --accent2: #9dbcff; --grad: linear-gradient(135deg, #6e9bff, #3fd0ff); --on-accent: #06122a;
-  --ok: #3fe0ad; --warn: #ffc04d; --bad: #ff6680;
+  --ok: #3fe0ad; --warn: #ffc04d; --bad: #ff6680; --on-ok: #04140f;
+  --on-bad: #2a0710; /* dark text on the light red: white on it is too faint to read */
   --ok-bg: rgba(63, 224, 173, .14); --warn-bg: rgba(255, 192, 77, .14); --bad-bg: rgba(255, 102, 128, .14); --acc-bg: rgba(110, 155, 255, .16);
   --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 10px 30px rgba(0, 0, 0, .25);
   --hero: radial-gradient(120% 90% at 85% 0%, rgba(63, 208, 255, .14), transparent 60%), linear-gradient(160deg, #15264a 0%, #0f1b33 100%);
@@ -50,9 +51,9 @@
   --ion-color-primary-shade: var(--accent2);
   --ion-color-primary-tint: var(--accent2);
   --ion-color-success: var(--ok);
-  --ion-color-success-contrast: #04140f;
+  --ion-color-success-contrast: var(--on-ok);
   --ion-color-danger: var(--bad);
-  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast: var(--on-bad, #ffffff);
   --ion-color-warning: var(--warn);
   --ion-color-medium: var(--muted);
   --ion-placeholder-color: var(--muted);
@@ -118,7 +119,7 @@ ion-toast.app-toast.t-bad::part(icon) { color: var(--bad); }
 ion-toast.app-toast.t-info::part(icon) { color: var(--accent); }
 ion-toast.app-toast::part(button) { color: var(--accent); font-weight: 700; }
 ion-alert.pin-alert input { text-align: center; letter-spacing: .5em; font-size: 22px !important; }
-.ion-color-success { --ion-color-base: var(--ok) !important; --ion-color-contrast: #04140f !important; }
+.ion-color-success { --ion-color-base: var(--ok) !important; --ion-color-contrast: var(--on-ok) !important; }
 :root:not(.ion-palette-dark) .ion-color-success { --ion-color-contrast: #fff !important; }
 
 /* layout */
@@ -345,3 +346,6 @@ ion-tabs ion-router-outlet > .ion-page > ion-content { will-change: transform; }
 @media (max-width: 400px) {
   ion-modal ion-toolbar ion-title { padding-inline: 48px; font-size: clamp(15px, 4.5vw, 17px); }
 }
+
+/* read by VoiceOver, not shown */
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }

@@ -58,7 +58,9 @@ export async function makeLink({ name, location = true, days = null }) {
   return link;
 }
 export async function revokeLink(t) {
-  await fetch(`${bridgeUrl()}/api/share/${t}/revoke`, { method: "POST" }).catch(() => {});
+  // kept in the list unless the bridge confirms, so a link never looks off while it still works
+  const r = await fetch(`${bridgeUrl()}/api/share/${t}/revoke`, { method: "POST", headers: { "X-Api-Key": settings.apiKey || "" } }).catch(() => null);
+  if (!r?.ok) throw new Error("Couldn't switch the link off. Check your connection and API key, then try again.");
   settings.shares = (settings.shares || []).filter((x) => x.token !== t); save();
 }
 export const viewUrl = (t) => `${location.href.split("#")[0]}#/shared/${t}?b=${encodeURIComponent(bridgeUrl())}`;

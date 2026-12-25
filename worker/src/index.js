@@ -12,7 +12,7 @@ import { withStore, Notifier, b64u, pushReady, vapidPublic, validSub, subscribe,
  * (https://github.com/skodaconnect/myskoda).
  */
 
-export const VERSION = "2.2.0";
+export const VERSION = "2.3.0";
 
 const CLIENT_ID = "7f045eee-7003-4379-9968-9355ed2adb06@apps_vw-dilab_com";
 const REDIRECT_URI = "myskoda://redirect/login/";
@@ -1168,6 +1168,16 @@ const VIN = /^[A-Z0-9]{11,17}$/i;
 
 export { Notifier };
 
+// Failed Škoda ID sign-ins from one address: 8 in 15 minutes, then it waits
+async function loginGate(env, req) {
+  const ip = req.headers.get("CF-Connecting-IP");
+  if (!ip || !pushReady(env)) return { failed: async () => {}, passed: async () => {} };
+  const k = "login:" + (await sha(ip)), was = JSON.parse((await env.NOTIFY.get(k)) || "null");
+  const cur = was && Date.now() - was.since < 15 * 60e3 ? was : { n: 0, since: Date.now() };
+  if (cur.n >= 8) throw new HttpError(429, "Too many failed sign-ins. Try again in 15 minutes.");
+  return { failed: () => env.NOTIFY.put(k, JSON.stringify({ n: cur.n + 1, since: cur.since })), passed: () => env.NOTIFY.delete(k) };
+}
+
 export default {
   // every 15 minutes when notifications are set up: at most 4 of Škoda's 20 hourly requests per car, fewer when the app has just looked
   async scheduled(event, env, ctx) {
@@ -1192,7 +1202,9 @@ export default {
         const b = await req.json().catch(() => ({}));
         const email = String(b.email || "").trim(), password = String(b.password || "");
         if (!email || !password) throw bad("Enter your Škoda ID email and password.");
-        const tokens = await login(email, password);
+        const gate = await loginGate(env, req);
+        const tokens = await login(email, password).catch(async (e) => { if (e.status === 401) await gate.failed(); throw e; });
+        await gate.passed();
         api = new Skoda(tokens);
         const list = await vehicles(api);
         return json({ accessToken: api.tokens.accessToken, refreshToken: api.tokens.refreshToken, vehicles: list }, 200, cors);
@@ -1261,7 +1273,15 @@ export default {
         return json({ token }, 200, cors);
       }
       if ((sm2 = path.match(/^\/api\/share\/([A-Za-z0-9_-]{20,64})\/revoke$/)) && req.method === "POST") {
-        if (pushReady(env)) await env.NOTIFY.delete("share:" + sm2[1]);
+        if (pushReady(env)) {
+          // seeing a link is not enough to switch it off: the key it was made with, or another that works for that car
+          const sh = JSON.parse((await env.NOTIFY.get("share:" + sm2[1])) || "null"), key = (req.headers.get("X-Api-Key") || "").trim();
+          if (sh && key !== sh.apiKey) {
+            if (!key) throw new HttpError(403, "Only the car's owner can switch this link off.");
+            await pubVehicle(new PublicApi(key), sh.vin, "normal");
+          }
+          await env.NOTIFY.delete("share:" + sm2[1]);
+        }
         return json({ ok: true }, 200, cors);
       }
       // device sync: an encrypted blob the bridge can't read (the passphrase never leaves the phones)

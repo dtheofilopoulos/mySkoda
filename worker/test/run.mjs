@@ -133,6 +133,23 @@ await t("commands send the right requests", async () => {
     assert.deepEqual(state.lastBody[path], expected, name);
   }
 });
+await t("a read-only link can't be switched off by whoever merely has it; failed sign-ins are limited", async () => {
+  const kv = new Map(); const NOTIFY = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); } };
+  const token = "t".repeat(32); kv.set("share:" + token, JSON.stringify({ apiKey: "KEY1", vin: VIN }));
+  assert.equal((await call("POST", `/api/share/${token}/revoke`, { env: { NOTIFY } })).status, 403);
+  assert.ok(kv.has("share:" + token));
+  assert.equal((await call("POST", `/api/share/${token}/revoke`, { env: { NOTIFY }, key: "KEY1" })).status, 200);
+  assert.ok(!kv.has("share:" + token));
+});
+await t("after 8 failed sign-ins from one address, the next must wait", async () => {
+  const kv = new Map(); const NOTIFY = { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async (k) => { kv.delete(k); } };
+  const go = async (password) => (await worker.fetch(new Request("https://b.example/api/login", { method: "POST", headers: { "CF-Connecting-IP": "203.0.113.9" }, body: JSON.stringify({ email: "a@b.c", password }) }), { NOTIFY })).status;
+  for (let i = 0; i < 8; i++) assert.equal(await go("wrong"), 401);
+  assert.equal(await go("pw"), 429);
+  for (const k of kv.keys()) kv.set(k, JSON.stringify({ n: 8, since: Date.now() - 16 * 60e3 }));
+  assert.equal(await go("pw"), 200);
+  assert.equal(kv.size, 0, "a good sign-in clears the count");
+});
 await t("locking falls back to Škoda's older route only where the newer one isn't there", async () => {
   state.gone = [`/v2/vehicle-access/${VIN}/lock`]; delete state.lastBody[`/v1/vehicle-access/${VIN}/lock`];
   let r = await call("POST", `/api/vehicles/${VIN}/actions/lock`, { ...A(), body: { spin: "1234" } });
@@ -975,7 +992,7 @@ await t("read-only link and calendar feed", async () => {
   assert.equal(r.data.trip.dest, null, "no places on a link without the location"); assert.ok(!("lat" in r.data.trip.stops[0]));
   await call("POST", `/api/share/${token}/trip`, { env, key: "KEY1", body: { remove: true } });
   assert.ok(!("trip" in (await call("GET", `/api/share/${token}`, { env })).data));
-  await call("POST", `/api/share/${token}/revoke`, { env });
+  await call("POST", `/api/share/${token}/revoke`, { env, key: "KEY1" });
   assert.equal((await call("GET", `/api/share/${token}`, { env })).status, 404);
   const sid = "s".repeat(43);
   assert.deepEqual((await call("GET", `/api/sync/${sid}`, { env })).data, { blob: null, at: null });

@@ -6,7 +6,7 @@ import { nice, rel, weekKm } from "./format.js";
 import { verifyCommand } from "./verify.js";
 import { spinByFaceId } from "./spinVault.js";
 
-export const VERSION = "2.2.0";
+export const VERSION = "2.3.0";
 export const REPO = "https://github.com/dtheofilopoulos/mySkoda";
 const KEY = "myskoda.settings";
 const onPages = /github\.io$/.test(location.hostname);

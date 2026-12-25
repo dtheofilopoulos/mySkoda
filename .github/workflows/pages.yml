@@ -1,0 +1,57 @@
+name: Pages
+
+# Builds the app and publishes it, so releases no longer need committing into docs/.
+# Off until Settings > Pages > Source is "GitHub Actions" and the repository variable PAGES_ACTIONS is "true".
+on:
+  push:
+    branches: [main]
+    paths: [app/**, scripts/release.mjs, .github/workflows/pages.yml]
+  workflow_run:
+    workflows: [Toll stations]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.PAGES_ACTIONS == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Build
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+          npx vite build
+      # phones may still hold yesterday's page: keep the app files of the live site's recent builds
+      - name: Fetch the live app files
+        env:
+          SITE: https://dtheofilopoulos.github.io/mySkoda
+        run: |
+          rm -rf docs && mkdir -p docs/assets
+          curl -fsS "$SITE/assets.json" -o docs/assets.json
+          for f in $(jq -r '.builds[].files[]' docs/assets.json | sort -u); do curl -fsS "$SITE/assets/$f" -o "docs/assets/$f"; done
+      - name: Add the new build
+        run: node scripts/release.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+      - id: pages
+        uses: actions/deploy-pages@v4

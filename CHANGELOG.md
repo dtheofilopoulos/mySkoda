@@ -4,7 +4,12 @@ All notable changes to mySkoda. Versions follow [semantic versioning](https://se
 
 ## [Unreleased]
 
+## [2.3.0] – 2026-12-25
+
 ### Fixed
+- **Old app files left on the phone** after updates are now removed.
+- **Read-only links** can only be switched off by the car's owner, not by whoever has the link.
+- **Failed sign-ins** are limited: 8 from one address in 15 minutes.
 - **Lock, unlock, honk and flash** now use Škoda's current route (the MyŠkoda app moved them to a newer version with a renamed S-PIN field). The bridge falls back to the older route only when Škoda says the newer one isn't there, so the car never gets the same command twice. Found by comparing with vwgroup-connect-ha, which decodes the MyŠkoda app itself.
 - **Accessibility**, checked with axe on every screen in both themes:
   - icons no longer read out as unnamed pictures;

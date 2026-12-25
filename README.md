@@ -204,7 +204,7 @@ npm run dev      # local preview
 npm run build    # builds into app/dist
 ```
 
-`npm run release` builds and copies the result into `docs/`. `docs/version.json` is what the app checks to offer an update.
+`npm run release` builds and copies the result into `docs/`. To have GitHub publish instead, set Settings › Pages › Source to "GitHub Actions" and add the repository variable `PAGES_ACTIONS` = `true` (`.github/workflows/pages.yml`). `docs/version.json` is what the app checks to offer an update.
 
 ### Tests
 

@@ -5,7 +5,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [docs/version.json]
+    paths: [app/package.json]
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
 
       - name: Read version
         id: v
-        run: echo "version=$(jq -r .version docs/version.json)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r .version app/package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Create the release if it doesn't exist yet
         env:

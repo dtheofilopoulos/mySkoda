@@ -1,5 +1,5 @@
 // Keeps the app available offline. Car data is never cached.
-const CACHE = "myskoda-2.2.0";
+const CACHE = "myskoda-2.3.0";
 const SHELL = ["./", "index.html", "config.js", "icon.svg", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "manifest.webmanifest", "manifest-bolt.webmanifest", "bolt-icon.svg", "bolt-apple-touch-icon.png", "bolt-icon-192.png", "bolt-icon-512.png", "bolt-icon-maskable-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
@@ -7,6 +7,18 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => /^myskoda-\d/.test(k) && k !== CACHE).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
+// App files no longer named by any recent build (assets.json, written at each release) leave the phone
+async function prune() {
+  const r = await fetch("assets.json", { cache: "no-cache" });
+  if (!r.ok) return;
+  const keep = new Set((await r.json()).builds.flatMap((b) => b.files));
+  if (!keep.size) return;
+  const c = await caches.open(CACHE);
+  for (const req of await c.keys()) {
+    const path = new URL(req.url).pathname;
+    if (path.includes("/assets/") && !keep.has(path.split("/").pop())) await c.delete(req);
+  }
+}
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
@@ -28,6 +40,7 @@ self.addEventListener("fetch", (e) => {
   // the phone only when offline or after 4 seconds without an answer
   if (e.request.mode === "navigate" || /\/(index\.html)?$/.test(url.pathname)) {
     const net = fetch(url.href, { cache: "no-cache", credentials: "same-origin" }).then(put);
+    e.waitUntil(net.then(prune).catch(() => {}));
     e.respondWith(new Promise((resolve) => {
       const late = setTimeout(() => mine(e.request).then((hit) => hit && resolve(hit)), 4000);
       net.then((r) => { clearTimeout(late); resolve(r); }).catch(() => { clearTimeout(late); mine(e.request).then((hit) => resolve(hit || mine("index.html").then((x) => x || Response.error()))); });
